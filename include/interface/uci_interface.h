@@ -49,7 +49,7 @@ class UCIInterface {
      * depth is number of ply moves to search
      * threads (unused) is number of threads to search with.
      */
-    void process_bench_command(std::string command);
+    void process_bench_command(std::string command, Eval::Eval &evaluator);
 
     UCIInterface(Engine &engine) : engine(engine){};
 

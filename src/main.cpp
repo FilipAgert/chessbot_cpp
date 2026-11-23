@@ -100,7 +100,7 @@ int main(int argc, char *argv[]) {
             } else if (command == "stop") {
                 uci.process_stop_command();
             } else if (command == "bench") {
-                uci.process_bench_command(body);
+                uci.process_bench_command(body, eval);
             } else if (command == "quit") {
                 uci.process_quit_command();
                 std::cout.flush();

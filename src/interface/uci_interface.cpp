@@ -269,12 +269,13 @@ void UCIInterface::process_d_command(Eval::Eval &eval) {
     int evaluation = eval.evaluate(board);
     UCIInterface::uci_response("Board evaluation (0 depth): " + std::to_string(evaluation));
 }
-void UCIInterface::process_bench_command(std::string command) {
+void UCIInterface::process_bench_command(std::string command, Eval::Eval &evaluator) {
     // Should be structured like:
-    // <fentype> <depth> <threads>
+    // <fentype> <depth> <eval>
     std::vector<std::string> parts = Utils::split(command, ' ');
     int depthloc = 1;
-    if (parts.size() == 8) {
+    bool eval = false;
+    if (parts.size() == 8 || parts.size() == 9) {
         std::vector<std::string> fenparts = parts;
         int fenl = 6;
         for (int i = 0; i < fenl; i++)
@@ -282,7 +283,9 @@ void UCIInterface::process_bench_command(std::string command) {
         depthloc = fenl;
         std::string fen = Utils::join(fenparts, ' ');
         engine.set_fen(fen);
-    } else if (parts.size() == 3) {
+        if (parts.size() == 9)
+            eval = true;
+    } else if (parts.size() == 3 || parts.size() == 2) {
         if (parts[0] == "current") {
         } else if (parts[0] == "default") {
             engine.set_startpos();
@@ -290,8 +293,10 @@ void UCIInterface::process_bench_command(std::string command) {
             UCIInterface::uci_response("fentype must be one of: current, default, or a literal <fen> string ");
             return;
         }
+        if (parts.size() == 3)
+            eval = true;
     } else {
-        UCIInterface::uci_response("Invalid bench command structure. Must be <fentype> <depth> <threads>.");
+        UCIInterface::uci_response("Invalid bench command structure. Must be <fentype> <depth> <eval>.");
         return;
     }
 
@@ -299,7 +304,7 @@ void UCIInterface::process_bench_command(std::string command) {
     // int threads = std::stoi(parts[depthloc + 1]);
     UCIInterface::uci_response("Generating moves to depth: " + std::to_string(depth));
     auto start = std::chrono::high_resolution_clock::now();
-    int64_t nummoves = movegen_benchmark::gen_num_moves(engine.get_board(), depth, -1);
+    int64_t nummoves = movegen_benchmark::gen_num_moves(engine.get_board(), depth, -1, eval ? std::make_optional(std::ref(evaluator)) : std::nullopt);
     auto stop = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(stop - start);
     UCIInterface::uci_response(std::to_string(nummoves) + " nodes found at this depth.");

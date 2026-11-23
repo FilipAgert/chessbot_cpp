@@ -2,6 +2,7 @@
 #ifndef MOVEGEN_BENCHMARK_H
 #define MOVEGEN_BENCHMARK_H
 #include "core/board.h"
+#include "eval/eval.h"
 #include <string>
 /**
  * @brief Class to assist with testing of movement generation. Timing
@@ -17,13 +18,15 @@ class movegen_benchmark {
      * for both players
      * @param[in] print_depth How deep to print number of moves found in each
      * branch. -1 for no printing. Default = -1.
+     * @param[in] eval:for evaluating at each board state
      * @return Number of moves at this depth.
      */
-    static int gen_num_moves(std::string FEN, int depth, int print_depth = -1);
-    static int gen_num_moves(Board board, int depth, int print_depth = -1);
+    static int gen_num_moves(std::string FEN, int depth, int print_depth = -1, std::optional<std::reference_wrapper<Eval::Eval>> eval = std::nullopt);
+    static int gen_num_moves(Board board, int depth, int print_depth = -1, std::optional<std::reference_wrapper<Eval::Eval>> eval = std::nullopt);
 
   private:
-    template <bool is_white> static int recurse_moves(Board board, int print_depth, int curr_depth, int to_depth);
+    template <bool is_white>
+    static int recurse_moves(Board &board, int print_depth, int curr_depth, int to_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval);
     static std::array<std::array<Move, max_legal_moves>, 32> move_arr;
 };
 #endif
