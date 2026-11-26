@@ -113,6 +113,17 @@ CXXFLAGS := $(FLAGS)
 LDFLAGS  := $(FLAGS)
 LIBS     := -lgtest -lgtest_main -pthread
 
+# date
+BUILD_DATE := $(shell date +%y%b%d | tr '[:upper:]' '[:lower:]')
+CPPFLAGS   += -DBUILD_DATE=$(BUILD_DATE)
+#desc
+ifdef DESC
+CPPFLAGS += -DBOT_DESC=$(DESC)
+TARGET   := $(BUILD_DATE)_chiral_ebt_$(DESC)
+else
+TARGET   := $(BUILD_DATE)_chiral_ebt
+endif
+
 # ---------- source discovery ----------
 MAIN_SRC  := $(DSRC)/main.cpp
 MAGIC_SRC := $(DSRC)/tools/gen_magic_nums.cpp
@@ -164,7 +175,7 @@ $(JSON_DIR)/json.hpp:
 	@curl -L $(JSON_URL) -o $@
 
 $(ARGPARSE_DIR):
-	@echo "Downloading argparse library..."
+	@echo "Downloading argparse library...".PHONY.PHONY: src/uci_interface.o: src/uci_interface.o
 	@mkdir -p $(ARGPARSE_DIR)/argparse
 	@if command -v curl >/dev/null; then \
 		curl -L $(ARGPARSE_URL) -o $(ARGPARSE_DIR)/argparse/argparse.hpp;\
@@ -231,6 +242,7 @@ pagmo: $(PAGMO_STAMP)
 
 all: $(DEXE)/$(EXE)$(SUFFIX)
 
+.PHONY: $(DOBJ)/src/interface/uci_interface.o
 # ---- link into build/<type>/ ----
 $(DOBJ)/$(EXE): $(CORE_OBJ) $(MAIN_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
@@ -284,3 +296,4 @@ clean:
 	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
 clean_all:
 	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX) libraries
+

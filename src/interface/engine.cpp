@@ -16,7 +16,8 @@
 #include <thread>
 #include <utility>
 Engine::Engine(ConfigSettings settings, Eval::Eval &eval_)
-    : eval(eval_), settings_(settings), tt(hasher, TT_SIZE_MB), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
+    : eval(eval_), settings_(settings), tt(TT_SIZE_MB), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
+    board.read_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     start_game();
 }
 
@@ -38,7 +39,7 @@ void Engine::build_searcher() {
     auto on_info = [this](InfoMsg &&msg) { this->push_msg(std::move(msg)); };
 
     SearchSettings search_settings = {settings_.aspiration_enable};
-    searcher = std::make_unique<Searcher>(eval, tt, hasher, time_manager, stop_requested_, on_info, search_settings);
+    searcher = std::make_unique<Searcher>(eval, tt, time_manager, stop_requested_, on_info, search_settings);
 }
 
 void Engine::start_game() {
@@ -47,6 +48,7 @@ void Engine::start_game() {
     tt.clear();
     tt.reset_age();
     build_searcher();
+    eval.reset();
 }
 
 void Engine::abort_search_and_wait() {
@@ -60,6 +62,7 @@ void Engine::abort_search_and_wait() {
 void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, bool assign_worker) {
     abort_search_and_wait();
 
+    eval.init(board);
     search_finished = false;
     Limits limits = {tc, depth, ponder};
 
@@ -82,7 +85,7 @@ void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, boo
 }
 void Engine::reset_state_stack() {
     state_stack.reset();
-    uint64_t board_hash = hasher.hash_board(board);
+    uint64_t board_hash = ZobroistHasher::instance().hash_board(board);
     state_stack.push({board_hash, board.get_num_pieces()});
 }
 
@@ -120,7 +123,7 @@ void Engine::gui_make_move(Move move) {
         board.do_move_no_flag<false>(move);
     tt.increment_age();
 
-    uint64_t state_hash = hasher.hash_board(board);
+    uint64_t state_hash = ZobroistHasher::instance().hash_board(board);
     state_stack.push({state_hash, board.get_num_pieces()});
 }
 void Engine::set_startpos() { set_fen(NotationInterface::starting_FEN()); }

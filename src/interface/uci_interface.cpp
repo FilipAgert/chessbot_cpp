@@ -275,7 +275,7 @@ void UCIInterface::process_bench_command(std::string command, Eval::Eval &evalua
     std::vector<std::string> parts = Utils::split(command, ' ');
     int depthloc = 1;
     bool eval = false;
-    if (parts.size() == 8 || parts.size() == 9) {
+    if (parts.size() == 7 || parts.size() == 8) {
         std::vector<std::string> fenparts = parts;
         int fenl = 6;
         for (int i = 0; i < fenl; i++)
@@ -283,7 +283,7 @@ void UCIInterface::process_bench_command(std::string command, Eval::Eval &evalua
         depthloc = fenl;
         std::string fen = Utils::join(fenparts, ' ');
         engine.set_fen(fen);
-        if (parts.size() == 9)
+        if (parts.size() == 8)
             eval = true;
     } else if (parts.size() == 3 || parts.size() == 2) {
         if (parts[0] == "current") {

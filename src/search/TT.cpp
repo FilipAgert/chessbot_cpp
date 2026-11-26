@@ -8,7 +8,7 @@
 #include <stack>
 #include <stdexcept>
 #include <sys/mman.h>
-TranspositionTable::TranspositionTable(const ZobroistHasher &hasher, int desired_size_MB) : hasher(hasher) {
+TranspositionTable::TranspositionTable(int desired_size_MB) {
     constexpr size_t HUGE_PAGE = size_t(2) << 20; // 2 MB
 
     size_t num_entries = size_t(desired_size_MB) * 1024 * 1024 / entry_size;

@@ -19,9 +19,14 @@ class ZobroistHasher {
      */
     void initialize_engine();
     void randomize_local_vars();
+    ZobroistHasher();
 
   public:
-    ZobroistHasher();
+    static const ZobroistHasher &instance();
+    ZobroistHasher(const ZobroistHasher &) = delete;
+    ZobroistHasher &operator=(const ZobroistHasher &) = delete;
+    ZobroistHasher(ZobroistHasher &&) = delete;
+    ZobroistHasher &operator=(ZobroistHasher &&) = delete;
 
     std::array<std::array<uint64_t, 64>, 12> piece_numbers; // one number for each piece and square
     std::array<uint64_t, 16> castle_numbers;                // one for each castle combination
@@ -53,13 +58,12 @@ class ZobroistHasher {
      * @return hash of board.
      */
     uint64_t hash_board(const Board &board) const;
-    uint64_t delta(const HashDelta &delta) const;
     /**
-     * @brief Hash can be incremented by XORing the parts that changed. This is color and pieces
-     * moved and castle information.
+     * @brief Computes delta for pawn hash table.
      *
-     * @tparam forward true if move is forwards in time, false if backwards (undo).
-     * @param[in] hash hash updated with the move.
+     * @param delta
+     * @return uint64_t
      */
-    template <bool forward> void update_hash(uint64_t &hash, const Move move) {}
+    uint64_t pawn_delta(const HashDelta &delta) const;
+    uint64_t delta(const HashDelta &delta) const;
 };

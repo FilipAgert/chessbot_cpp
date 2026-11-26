@@ -75,9 +75,9 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     return result;
 }
 // member methods
-Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, ZobroistHasher &hasher, TimeManager &time_manager, const std::atomic<bool> &stop,
-                   std::function<void(InfoMsg &&)> on_info, SearchSettings settings)
-    : stop_requested(stop), on_info(std::move(on_info)), eval(eval), tt(tt), hasher(hasher), time_manager(time_manager), settings(settings) {
+Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, TimeManager &time_manager, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info,
+                   SearchSettings settings)
+    : stop_requested(stop), on_info(std::move(on_info)), eval(eval), tt(tt), time_manager(time_manager), settings(settings) {
     precompute_reduction();
 }
 
@@ -567,6 +567,7 @@ template <bool is_white> void Searcher::make_nullmove() {
     RestoreMoveInfo info = board.do_move<is_white, pieces::none, moveflag::MOVEFLAG_null_move, pieces::none>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
+    eval.push_move(info.delta, nullmove, board);
     move_stack.push(nullmove);
     restore_info_stack.push(info);
     state_stack.push({hash, board.get_num_pieces()}); // same number of pieces due to nullmove
@@ -576,6 +577,7 @@ template <bool is_white> void Searcher::make_move(Move move) {
     RestoreMoveInfo info = board.do_move<is_white>(move);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
+    eval.push_move(info.delta, move, board);
     move_stack.push(move);
     restore_info_stack.push(info);
     state_stack.push({hash, board.get_num_pieces()});
@@ -585,6 +587,7 @@ template <bool is_white> void Searcher::make_move(Move move) {
 template <bool is_white> void Searcher::undo_move() {
     Move move = move_stack.top();
     RestoreMoveInfo info = restore_info_stack.top();
+    eval.pop_move(move, board);
     move_stack.pop();
     restore_info_stack.pop();
     board.undo_move<is_white>(info, move);

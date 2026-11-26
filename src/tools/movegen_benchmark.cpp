@@ -39,7 +39,7 @@ int movegen_benchmark::recurse_moves(Board &state, int print_depth, int curr_dep
         RestoreMoveInfo info = state.do_move<is_white>(move);
 
         if (eval)
-            eval.value().get().push_move(move, state);
+            eval.value().get().push_move(info.delta, move, state);
         int this_move_nbr = recurse_moves<!is_white>(state, print_depth, curr_depth + 1, to_depth, eval);
         if (curr_depth <= print_depth) {
             for (int j = 0; j < curr_depth; j++)

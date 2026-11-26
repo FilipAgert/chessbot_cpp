@@ -4,6 +4,10 @@ ZobroistHasher::ZobroistHasher() {
     initialize_engine();
     randomize_local_vars();
 }
+const ZobroistHasher &ZobroistHasher::instance() {
+    static const ZobroistHasher inst{};
+    return inst;
+}
 void ZobroistHasher::initialize_engine() {
     std::random_device sd;
     engine.seed(sd());
@@ -62,6 +66,16 @@ static constexpr uint8_t key_of(uint8_t piece) {
     uint8_t col_offset = ((piece & pieces::color_mask) == pieces::black) ? 6 : 0;
     return col_offset + (piece & pieces::piece_mask) - 1;
 }
+uint64_t ZobroistHasher::pawn_delta(const HashDelta &delta) const {
+    uint64_t h = 0;
+    if (Piece::get_type(delta.moved_piece) == pieces::pawn)
+        h ^= piece_numbers[key_of(delta.moved_piece)][delta.from];
+    if (Piece::get_type(delta.captured_piece) == pieces::pawn)
+        h ^= piece_numbers[key_of(delta.captured_piece)][delta.capture_sq];
+    if (Piece::get_type(delta.placed_piece) == pieces::pawn)
+        h ^= piece_numbers[key_of(delta.placed_piece)][delta.to];
+    return h;
+}
 uint64_t ZobroistHasher::delta(const HashDelta &d) const {
     uint64_t h = 0;
     h = black_number; // turn flips every move
@@ -88,3 +102,5 @@ void ZobroistHasher::hash_turn(uint64_t &hash, const Board &board) const {
         hash ^= black_number;
     }
 }
+
+template void ZobroistHasher::hash_both_piece<pieces::pawn>(uint64_t &hash, const Board &) const;

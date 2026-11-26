@@ -164,4 +164,25 @@ alignas(64) extern const std::array<BB, 64> three_x_three = []() {
     }
     return arr;
 }();
+alignas(64) extern const std::array<std::array<BB, 64>, 2> behind_3xfill = []() {
+    std::array<std::array<BB, 64>, 2> arr;
+    for (uint8_t c = 0; c <= 1; c++) {
+        for (size_t sq = 0; sq < 64; sq++) {
+            BB out = BitBoard::one_high(sq);
+            out |= (out & ~left) << 1;
+            out |= (out & ~right) >> 1;
+            if (c == 0) {
+                out |= out << 8;
+                out |= out << 16;
+                out |= out << 32;
+            } else {
+                out |= out >> 8;
+                out |= out >> 16;
+                out |= out >> 32;
+            }
+            arr[sq][c] = out;
+        }
+    }
+    return arr;
+}();
 } // namespace masks

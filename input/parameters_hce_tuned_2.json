@@ -879,8 +879,8 @@
             "end_game": 60
         },
         "doubled_pawn_punishment": {
-            "early_game": -2,
-            "end_game": -22
+            "early_game": -3,
+            "end_game": -26
         },
         "king_attacked_square_score": {
             "early_game": -17,
@@ -895,8 +895,32 @@
             "end_game": 8
         },
         "solo_pawn_punishment": {
-            "early_game": -27,
-            "end_game": -7
+            "early_game": -24,
+            "end_game": -4
+        },
+        "king_open_file": {
+            "early_game": -30,
+            "end_game": -2
+        },
+        "king_semiopen_file": {
+            "early_game": -13,
+            "end_game": 0
+        },
+        "rook_open_file": {
+            "early_game": 35,
+            "end_game": 3
+        },
+        "rook_semiopen_file": {
+            "early_game": 6,
+            "end_game": 15
+        },
+        "pawn_support": {
+            "early_game": 5,
+            "end_game": 4
+        },
+        "backwards_pawn": {
+            "early_game": -16,
+            "end_game": 0
         }
     },
     "stats": {

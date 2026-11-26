@@ -15,7 +15,13 @@ namespace Eval::HCE {
     X(doubled_pawn_punishment)                                                                                                                                 \
     X(solo_pawn_punishment)                                                                                                                                    \
     X(king_pawn_proximity_score)                                                                                                                               \
-    X(king_attacked_square_score)
+    X(king_attacked_square_score)                                                                                                                              \
+    X(rook_open_file)                                                                                                                                          \
+    X(rook_semiopen_file)                                                                                                                                      \
+    X(king_open_file)                                                                                                                                          \
+    X(king_semiopen_file)                                                                                                                                      \
+    X(pawn_support)                                                                                                                                            \
+    X(backwards_pawn)
 
 class ParameterConfig;
 

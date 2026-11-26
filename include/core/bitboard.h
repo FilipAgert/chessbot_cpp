@@ -251,5 +251,8 @@ alignas(64) extern const std::array<std::array<BB, 64>, 64> rect_lookup;
 
 // 3x3 blob on top of square.
 alignas(64) extern const std::array<BB, 64> three_x_three;
+// fill array of all squares behind a square and adjacent files. [0] = black [1] = white
+alignas(64) extern const std::array<std::array<BB, 64>, 2> behind_3xfill;
+
 } // namespace masks
 #endif

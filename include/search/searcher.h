@@ -50,8 +50,7 @@ struct SearchSettings {
 
 class Searcher {
   public:
-    Searcher(Eval::Eval &, TranspositionTable &, ZobroistHasher &, TimeManager &, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info,
-             SearchSettings);
+    Searcher(Eval::Eval &, TranspositionTable &, TimeManager &, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info, SearchSettings);
     SearchResult search(const Board &root, const StateStack &state_stack, const Limits &limits);
     void ponderhit();
     void new_game(); // clears move_history, killers; called on ucinewgame
@@ -127,7 +126,7 @@ class Searcher {
     // private members
     Eval::Eval &eval;
     TranspositionTable &tt;
-    ZobroistHasher &hasher;
+    const ZobroistHasher &hasher = ZobroistHasher::instance();
     TimeManager &time_manager;
 
     StateStack state_stack;

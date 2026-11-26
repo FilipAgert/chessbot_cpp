@@ -22,8 +22,7 @@ class Engine {
     ConfigSettings settings_;
     Board board;
     StateStack state_stack;
-    ZobroistHasher hasher;
-    TranspositionTable tt; // after hasher
+    TranspositionTable tt;
     std::atomic<bool> stop_requested_{false};
     std::queue<InfoMsg> info_queue;
     mutable std::mutex queue_mutex;

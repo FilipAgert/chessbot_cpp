@@ -10,9 +10,9 @@ import numpy as np
 from math import nan
 
 # --- Configuration ---
-SCOREBOARD_FILE = "bench/performance_scoreboard.json"
+SCOREBOARD_FILE = "bench/performance_scoreboard_eval.json"
 NUM_RUNS = 10  # Number of times to run the test PER FEN
-BENCHMARK_DEPTHS = [4]  # Search depth for the benchmark
+BENCHMARK_DEPTHS = [5]  # Search depth for the benchmark
 NUM_THREADS = 1  # Number of threads to use (pass to the executable)
 AI_EXECUTABLE_PATH = "./bin/filipbot"
 FEN_CONFIG_FILE = "bench/fen_benchmarks.txt"  # File containing FENs for benchmarking
@@ -166,7 +166,7 @@ def run_perf_test(fens, depths, threads, num_runs):
                     print(f"{progress_label}...", end='\r')
                     
                     # 2. Construct and send the command to stdin
-                    command_line = f"bench {fen} {depth} {threads}\n"
+                    command_line = f"bench {fen} {depth} eval eval\n"
                     process.stdin.write(command_line)
                     process.stdin.flush() # Ensure the command is sent immediately
 

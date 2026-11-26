@@ -54,7 +54,7 @@ struct TranspositionTable {
     TranspositionBucket *arr = nullptr;
     size_t arr_bytes = 0;
     size_t table_size = 0;
-    const ZobroistHasher &hasher;
+    const ZobroistHasher &hasher = ZobroistHasher::instance();
 
   public:
     static constexpr size_t entry_size = sizeof(TranspositionBucket);
@@ -72,7 +72,7 @@ struct TranspositionTable {
      *
      * @param desired_size_MB
      */
-    TranspositionTable(const ZobroistHasher &hasher, int desired_size_MB);
+    TranspositionTable(int desired_size_MB);
     TranspositionTable(const TranspositionTable &) = delete;
     TranspositionTable &operator=(const TranspositionTable &) = delete;
     ~TranspositionTable();
