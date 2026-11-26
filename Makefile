@@ -123,6 +123,15 @@ TARGET   := $(BUILD_DATE)_chiral_ebt_$(DESC)
 else
 TARGET   := $(BUILD_DATE)_chiral_ebt
 endif
+# Track build metadata changes without breaking 'make clean'
+BUILD_META_FILE := $(DOBJ)/.build_meta
+CURRENT_META    := $(BUILD_DATE)_$(DESC)
+
+ifneq ($(file < $(BUILD_META_FILE)),$(CURRENT_META))
+  $(shell mkdir -p $(DOBJ) && printf '%s' '$(CURRENT_META)' > $(BUILD_META_FILE))
+endif
+
+$(DOBJ)/src/interface/uci_interface.o: $(BUILD_META_FILE)
 
 # ---------- source discovery ----------
 MAIN_SRC  := $(DSRC)/main.cpp
@@ -242,7 +251,6 @@ pagmo: $(PAGMO_STAMP)
 
 all: $(DEXE)/$(EXE)$(SUFFIX)
 
-.PHONY: $(DOBJ)/src/interface/uci_interface.o
 # ---- link into build/<type>/ ----
 $(DOBJ)/$(EXE): $(CORE_OBJ) $(MAIN_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
