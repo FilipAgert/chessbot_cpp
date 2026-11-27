@@ -45,7 +45,7 @@ case "$TYPE" in
 esac
 
 GO_CMD="go wtime 1000 btime 1000"
-BIN="bin/filipbot_profile"
+BIN="bin/filipbot_Profile"
 OUT_DIR=".cache/filipbot-profiles"
 TIMEOUT=""
 ANNOTATE=""
