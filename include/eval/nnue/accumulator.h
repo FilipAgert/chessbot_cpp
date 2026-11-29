@@ -18,9 +18,8 @@ struct APSAcc {
 
     Accumulator accumulator;
     FeatureWeights weights;
-    Accumulator biases;
 
-    APSAcc(Board &board);
+    APSAcc(Board &board, Accumulator &&biases, FeatureWeights &&weights);
 
     inline void update(int feature, float sign) { accumulator += sign * weights.row(feature).transpose(); }
 };
