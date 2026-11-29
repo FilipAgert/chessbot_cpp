@@ -338,7 +338,7 @@ template <typename Acc> void HCEval::eval_pawn_structure(const Board &board, Acc
     BB wpawns_cp = wpawns;
     BitLoop(wpawns_cp) {
         int sq = BitBoard::lsb(wpawns_cp);
-        if ((sq & 7) & blackof) {
+        if ((1u << (sq & 7)) & blackof) {
             // pawn is on half-open file: candidate backwards pawn
             // is candidate if there is no pawn next-to or behind this pawn.
             // advancing square should be attacked by pawns.
@@ -353,7 +353,7 @@ template <typename Acc> void HCEval::eval_pawn_structure(const Board &board, Acc
     BB bpawns_cp = bpawns;
     BitLoop(bpawns_cp) {
         int sq = BitBoard::lsb(bpawns_cp);
-        if (((sq & 7) & whiteof)) {
+        if ((1u << (sq & 7)) & whiteof) {
             // pawn is on half-open file: candidate backwards pawn
             // is candidate if there is no pawn next-to or behind this pawn.
             BB adv_support_squares = movegen::pawn_atk_bb<true>(BitBoard::one_high(sq - 8));
