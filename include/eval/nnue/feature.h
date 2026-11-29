@@ -1,6 +1,7 @@
 #pragma once
 #include "core/board.h"
 #include "core/piece.h"
+#include <vector>
 
 /**
  * @brief Accumulators for NNUE.
@@ -16,8 +17,7 @@ struct Feature {
 };
 
 constexpr int MAX_NUM_FEATURES = 32;
-using FeatureArr = std::array<Feature, MAX_NUM_FEATURES>;
 
-int gather_features(FeatureArr &features, Board &board);
+std::vector<Feature> gather_features(Board &board);
 
 } // namespace Eval::NNUE
