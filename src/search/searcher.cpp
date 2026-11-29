@@ -222,7 +222,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
-    if (is_draw(ply)) {
+    if (is_draw(ply, false)) {
         return {0, SearchNodeType::exact}; // Checks if position is a repeat.
     }
     if (depth <= 0) {
@@ -481,7 +481,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
-    if (is_draw(ply))
+    if (is_draw(ply, true))
         return {0, SearchNodeType::exact};
     if (ply >= MAX_PLY - 1) {
         return {eval.evaluate(board), SearchNodeType::exact};
@@ -606,7 +606,12 @@ bool Searcher::is_repetition(int ply) {
     // Checks if we have repeated this board state.
     return state_stack.is_repetition(state_stack.len() - ply - 1);
 }
-bool Searcher::is_draw(int ply) { return is_repetition(ply) || Eval::forced_draw_ply(board) || Eval::insufficient_mating_material(board); }
+bool Searcher::is_draw(int ply, bool quiesence) {
+    if (quiesence)
+        return Eval::insufficient_mating_material(board);
+    else
+        return Eval::insufficient_mating_material(board) || is_repetition(ply) || Eval::forced_draw_ply(board);
+}
 
 int Searcher::calculate_extension(const Move move, uint8_t movenum, int num_extensions, bool enemy_king_checked) const {
     constexpr int max_num_extensions = 16;

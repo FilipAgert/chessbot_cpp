@@ -113,7 +113,16 @@ class Searcher {
      */
     bool is_repetition(int ply);
 
-    bool is_draw(int ply);
+    /**
+     * @brief Checks if drawn. If in quiesence is true, we do not check for ply-moves or board repetitions since these do not occur in qsearch
+     (modolu repeated king checking?)
+     *
+     * @param ply
+     * @param in_quiesence
+     * @return true
+     * @return false
+     */
+    bool is_draw(int ply, bool in_quiesence);
     template <bool can_cutoff> TTProbeResult probe_tt(uint64_t hash, int depth, int ply, int &alpha, int &beta);
     // definitions
     static constexpr int MAX_PLY = 128;
