@@ -112,9 +112,9 @@ template <bool is_white> class MovePicker {
 
   public:
     MovePicker<is_white>(MoveGenContext &&ctx, long &num_moves_generated)
-        : moves_work(ctx.moves_work), scores_work(ctx.scores_work), board(ctx.board), tt_move(ctx.tt_move), killers(ctx.killers),
-          countermove_history(ctx.countermove_history), prevmove(ctx.prevmove), history(ctx.history), in_check(ctx.in_check),
-          num_moves_generated(num_moves_generated), state(MovePickerState::TT_MOVE) {}
+        : moves_work(ctx.moves_work), scores_work(ctx.scores_work), board(ctx.board), tt_move(ctx.tt_move), killers(ctx.killers), prevmove(ctx.prevmove),
+          countermove_history(ctx.countermove_history), history(ctx.history), in_check(ctx.in_check), num_moves_generated(num_moves_generated),
+          state(MovePickerState::TT_MOVE) {}
 
     /**
      * @brief Gets next move in list sorted by score
