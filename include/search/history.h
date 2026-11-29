@@ -6,7 +6,9 @@
 #include <cstdint>
 #include <limits>
 struct History {
-    using HistoryArr = std::array<std::array<int16_t, 64>, 6>;
+    using ValueType = int16_t;
+    constexpr static int MAX_HISTORY = 16384;
+    using HistoryArr = std::array<std::array<ValueType, 64>, 6>;
 
   private:
     HistoryArr white_history;
@@ -18,7 +20,6 @@ struct History {
         }
         return arr;
     }();
-    constexpr static int MAX_HISTORY = 16384;
     static_assert(MAX_HISTORY < std::numeric_limits<int16_t>::max(), "This is used in moveordering where we store morescore as int16_t.");
 
     template <bool is_white> inline HistoryArr &arr() {

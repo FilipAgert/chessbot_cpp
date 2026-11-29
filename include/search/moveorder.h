@@ -3,6 +3,7 @@
 
 #include "core/board.h"
 #include "core/move.h"
+#include "search/countermove_history.h"
 #include "search/history.h"
 #include "search/killers.h"
 #include "search/parameters.h"
@@ -64,6 +65,8 @@ struct MoveGenContext {
     Board &board;
     std::optional<Move> tt_move;
     KillerMoves killers;
+    const CounterMoveHistory countermove_history;
+    Move prevmove;
     const History &history;
     bool in_check;
 };
@@ -87,6 +90,8 @@ template <bool is_white> class MovePicker {
     Board &board;
     std::optional<Move> tt_move;
     KillerMoves killers;
+    Move prevmove;
+    const CounterMoveHistory countermove_history;
     const History &history;
     bool in_check;
 
@@ -107,8 +112,9 @@ template <bool is_white> class MovePicker {
 
   public:
     MovePicker<is_white>(MoveGenContext &&ctx, long &num_moves_generated)
-        : moves_work(ctx.moves_work), scores_work(ctx.scores_work), board(ctx.board), tt_move(ctx.tt_move), killers(ctx.killers), history(ctx.history),
-          in_check(ctx.in_check), num_moves_generated(num_moves_generated), state(MovePickerState::TT_MOVE) {}
+        : moves_work(ctx.moves_work), scores_work(ctx.scores_work), board(ctx.board), tt_move(ctx.tt_move), killers(ctx.killers),
+          countermove_history(ctx.countermove_history), prevmove(ctx.prevmove), history(ctx.history), in_check(ctx.in_check),
+          num_moves_generated(num_moves_generated), state(MovePickerState::TT_MOVE) {}
 
     /**
      * @brief Gets next move in list sorted by score

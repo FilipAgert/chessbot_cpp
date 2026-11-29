@@ -3,9 +3,10 @@
 #include "bitboard.h"
 #include "core/board.h"
 #include "core/move.h"
-#include "killers.h"
-#include "movegen.h"
-#include "piece.h"
+#include "core/movegen.h"
+#include "core/piece.h"
+#include "search/countermove_history.h"
+#include "search/killers.h"
 #include "utils/constants.h"
 #include <algorithm>
 #include <array>
@@ -132,41 +133,6 @@ template <bool is_white> std::pair<int16_t, bool> see(Move move, Board &board) {
     return {value, true};
 }
 
-template <bool is_white>
-void move_heuristics(std::array<Move, max_legal_moves> &moves, std::array<MoveScore, max_legal_moves> &scores, size_t num_moves, Board &board,
-                     std::optional<Move> tt_move, const History &history, const KillerMoves killers) {
-    for (size_t m = 0; m < num_moves; m++) {
-        Move move = moves[m];
-        if (tt_move && move == *tt_move) {
-            scores[m] = make_score(0, ScoreType::TT);
-            continue;
-        }
-        int16_t score = 0;
-        uint8_t flag;
-        auto [SEE, is_loud] = see<is_white>(moves[m], board);
-        if (is_loud) {
-            if (SEE > 0)
-                flag = ScoreType::SEE;
-            else if (SEE == 0)
-                flag = ScoreType::SEE_NEUTRAL;
-            else
-                flag = ScoreType::SEE_BAD;
-            score = SEE;
-        } else {
-            score = history.get<is_white>(board.get_piece_at(move.source).get_type(), move.target);
-            if (SEE >= 0) {
-                flag = ScoreType::QUIET_SAFE;
-            } else {
-                flag = ScoreType::QUIET_UNSAFE;
-            }
-            if (killers.in_killers(moves[m])) {
-                flag |= ScoreType::KILLER;
-                // or equal so we can order with killer move within the respective move type.
-            }
-        }
-        scores[m] = make_score(score, flag);
-    }
-}
 template <bool ascending>
 void partial_move_sort(std::array<Move, max_legal_moves> &moves, std::array<MoveOrder::MoveScore, max_legal_moves> &scores, size_t start, size_t num_moves) {
     if (start >= num_moves)
@@ -302,7 +268,8 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     i--; // since it will be increment again -> we go to the same index
                     continue;
                 }
-                int16_t score = history.get<is_white>(board.get_piece_at(move.source).get_type(), move.target);
+                Piece_t pt = board.get_piece_at(move.source).get_type();
+                int16_t score = history.get<is_white>(pt, move.target) + countermove_history.WEIGHT * countermove_history.get(prevmove, pt, move.target);
                 scores_work[i] = make_score(score, ScoreType::QUIET_SAFE);
             }
             quiet_stop = quiet_start + num_quiets;
@@ -396,8 +363,4 @@ template std::optional<next_val> MovePicker<true>::next<false>(bool);
 template std::optional<next_val> MovePicker<false>::next<false>(bool);
 template std::pair<int16_t, bool> see_bb<true>(Move, Board &);
 template std::pair<int16_t, bool> see_bb<false>(Move, Board &);
-template void move_heuristics<true>(std::array<Move, max_legal_moves> &moves, std::array<MoveScore, max_legal_moves> &scores, size_t num_moves, Board &board,
-                                    std::optional<Move> tt_move, const History &history, const KillerMoves);
-template void move_heuristics<false>(std::array<Move, max_legal_moves> &moves, std::array<MoveScore, max_legal_moves> &scores, size_t num_moves, Board &board,
-                                     std::optional<Move> tt_move, const History &history, const KillerMoves);
 } // namespace MoveOrder

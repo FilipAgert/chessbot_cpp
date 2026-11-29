@@ -2,6 +2,7 @@
 #include "core/board.h"
 #include "core/move.h"
 #include "core/zobrist.h"
+#include "countermove_history.h"
 #include "eval/eval.h"
 #include "killers.h"
 #include "search/TT.h"
@@ -142,6 +143,7 @@ class Searcher {
     StateStack state_stack;
     Board board;
     History move_history;
+    CounterMoveHistory countermove_history;
 
     std::array<std::array<Move, max_legal_moves>, MAX_PLY> move_arr;
     std::array<std::array<MoveOrder::MoveScore, max_legal_moves>, MAX_PLY> move_heuristic_score;
