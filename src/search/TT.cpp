@@ -43,7 +43,7 @@ std::optional<TranspositionEntry> TranspositionTable::get(uint64_t hash) {
     TranspositionBucket &curr = arr[key];
     std::optional<TranspositionEntry> maybe;
     uint64_t shifted = hash >> TranspositionEntry::shift_hash;
-    if (curr.depth_pref.hash == shifted && curr.depth_pref.nodetype != SearchNodeType::invalid) {
+    if (curr.depth_pref.nodetype != SearchNodeType::invalid && curr.depth_pref.hash == shifted) {
         hits++;
         maybe = std::make_optional(curr.depth_pref);
     } else if (curr.always_replace.hash == shifted && curr.always_replace.nodetype != SearchNodeType::invalid) {
