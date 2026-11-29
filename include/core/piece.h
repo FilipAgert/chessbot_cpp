@@ -42,6 +42,7 @@ struct Piece {
      * @return uint8_t
      */
     inline constexpr uint8_t get_color() const { return value & pieces::color_mask; }
+    static constexpr uint8_t get_color(Piece_t p) { return p & pieces::color_mask; }
     /**
      * @brief Get the value of the piece. I.e. the uint8_t containing the type and
      * color information

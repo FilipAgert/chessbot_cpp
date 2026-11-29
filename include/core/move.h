@@ -3,6 +3,7 @@
 #define MOVE_H
 #include "core/notation_interface.h"
 #include "core/piece.h"
+#include "integer_representation.h"
 
 #include <cstdint>
 #include <string>
@@ -30,6 +31,18 @@ template <Flag_t flag> static constexpr bool is_promotion() {
 inline constexpr bool is_promotion(Flag_t flag) {
     return ((flag == MOVEFLAG_promote_queen) || (flag == MOVEFLAG_promote_bishop) || (flag == MOVEFLAG_promote_knight) || (flag == MOVEFLAG_promote_rook));
 }
+inline constexpr bool is_castle(Flag_t flag) { return (flag & (MOVEFLAG_short_castling | MOVEFLAG_long_castling)); }
+template <Flag_t flag> inline constexpr Piece_t promotion_flag() {
+    static_assert(is_promotion<flag>());
+    if constexpr (flag == MOVEFLAG_promote_queen) {
+        return pieces::queen;
+    } else if constexpr (flag == MOVEFLAG_promote_bishop) {
+        return pieces::bishop;
+    } else if constexpr (flag == MOVEFLAG_promote_knight) {
+        return pieces::knight;
+    } else if constexpr (flag == MOVEFLAG_promote_rook)
+        return pieces::rook;
+}
 } // namespace moveflag
 struct Move {
     Flag_t flag : 4 = 0;
@@ -48,6 +61,7 @@ struct Move {
             return pieces::bishop;
         return pieces::none;
     }
+    inline constexpr bool is_castle() const { return moveflag::is_castle(flag); }
 
     explicit Move(std::string move_str) {
         if (move_str.length() < 4 || move_str.length() > 5)
@@ -110,7 +124,7 @@ struct Move {
             out += 'n';
         return out;
     }
-    constexpr inline bool is_valid() { return (flag != moveflag::MOVEFLAG_null_move ? source != target : true); }
+    constexpr inline bool is_valid() const { return (flag != moveflag::MOVEFLAG_null_move ? source != target : true); }
     constexpr inline bool operator==(const Move &other) const { return (source == other.source) && (target == other.target) && (flag == other.flag); }
     constexpr Move() {}
 };

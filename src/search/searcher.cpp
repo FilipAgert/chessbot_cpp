@@ -1,6 +1,9 @@
 #include "search/searcher.h"
 #include "core/integer_representation.h"
 #include "eval/eval.h"
+#include "killers.h"
+#include "move.h"
+#include "moveorder.h"
 #include "search/TT.h"
 #include "search/time_manager.h"
 #include <algorithm>
@@ -24,12 +27,6 @@ inline int score_from_tt(int score, int ply) {
     if (score < -MATE_BOUND)
         return score + ply;
     return score;
-}
-void insert_killer(Move move, std::array<Move, Parameters::NUM_KILLER_MOVES> &killers) {
-    if (killers[0] != move && killers[1] != move) {
-        std::swap(killers[0], killers[1]);
-        killers[0] = move;
-    }
 }
 void Searcher::new_game() {
     reset_killers();
@@ -63,10 +60,10 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     if (pv.size() > 1 && result.bestmove.has_value()) {
         Move ponder_move = pv.at(1);
         Move bm = result.bestmove.value();
-        if (board.is_move_legal(bm)) {
+        if (board.is_move_legal_expensive(bm)) {
 
             RestoreMoveInfo info = board.get_turn_color() ? board.do_move<true>(bm) : board.do_move<false>(bm);
-            bool is_valid = board.is_move_legal(ponder_move);
+            bool is_valid = board.is_move_legal_expensive(ponder_move);
             board.undo_move(info, bm);
             if (is_valid)
                 result.pondermove = std::make_optional(ponder_move);
@@ -83,14 +80,15 @@ Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, TimeManager &time_m
 
 template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits) {
     SearchResult res;
-    int num_moves = board.get_moves<full_search, is_white>(move_arr[0]);
+    bool king_checked = board.king_checked<is_white>();
+    int num_moves = board.get_moves<full_search, is_white>(move_arr[0], king_checked);
     if (num_moves > 0)
         res.bestmove = std::make_optional(move_arr[0][0]);
     else {
         if (num_moves == 0) {
             InfoMsg new_msg;
             new_msg.stringmsg = true;
-            if (board.king_checked<is_white>()) {
+            if (king_checked) {
                 std::string othercol = is_white ? "black" : "white";
                 new_msg.string = "mate detected " + othercol + " has won the game.";
             } else {
@@ -150,7 +148,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
                 time_manager.set_matesearch_off();
             }
         }
-        if (root_best.is_valid() && board.is_move_legal(root_best)) {
+        if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
             res.bestmove = std::make_optional(root_best);
             res.depth = depth;
             res.score = eval;
@@ -235,14 +233,10 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             if (alpha >= MATE_BOUND || beta < -MATE_BOUND) {
                 // winning mate search
                 if (board.king_checked<is_white>()) {
-                    int num_moves = board.get_moves<full_search, is_white>(move_arr[ply]);
+                    int num_moves = board.get_moves<full_search, is_white>(move_arr[ply], true);
                     stats.moves_generated += num_moves;
                     if (num_moves == 0) {
-                        if (board.king_checked<is_white>()) {
-                            return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
-                        } else {
-                            return {0, SearchNodeType::exact};
-                        }
+                        return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
                     }
                 }
                 return {eval.evaluate(board), SearchNodeType::exact};
@@ -314,35 +308,28 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
         }
     }
     // Handle if king is checked or no moves can be made.
-
-    int num_moves = board.get_moves<full_search, is_white>(move_arr[ply]);
-    stats.moves_generated += num_moves;
-    if (num_moves == 0) {
-        if (king_checked) {
-            return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
-        } else {
-            return {0, SearchNodeType::exact};
-        }
-    }
-    std::array<Move, max_legal_moves> &moves = move_arr[ply];
-    std::array<MoveOrder::MoveScore, max_legal_moves> &scores = move_heuristic_score[ply];
-    std::array<Move, Parameters::NUM_KILLER_MOVES> &killers = killer_moves[ply];
-    MoveOrder::move_heuristics<is_white>(eval.get_params().shared.piecevals, moves, scores, num_moves, board, first_move, move_history, killers);
-    MoveOrder::MovePicker picker(moves, scores, num_moves);
+    MoveOrder::MovePicker<is_white> picker(
+        MoveOrder::MoveGenContext(move_arr[ply], move_heuristic_score[ply], board, first_move, killer_moves[ply], move_history, king_checked),
+        stats.moves_generated);
 
     // Multicut pruning.
     // Applies in cut nodes with zero width.
     // Should benchmark later, apparently may be negative impact in some cases.
     // Here, it was 17 +/- 13 elo.
     if constexpr (is_zw && node_type == NodeType::CUT && !is_mate_search) {
-        if (depth >= Parameters::MC_R && num_moves >= Parameters::MC_M) {
+        // how do we check how many moves are available here without generating them??...
+
+        if (depth >= Parameters::MC_R) {
             int c = 0;
             int i = 0;
-            while (picker.has_next() && i < Parameters::MC_M && (Parameters::MC_M - i) >= (Parameters::MC_C - c)) {
+            while (i < Parameters::MC_M && (Parameters::MC_M - i) >= (Parameters::MC_C - c)) {
+                auto picked = picker.template next<false>();
+                if (!picked)
+                    break;
                 i++;
-                auto [_, move] = picker.next();
+                MoveOrder::PickedMove moveres = picked->second;
 
-                make_move<is_white>(move);
+                make_move<is_white>(moveres.move);
                 std::pair<int, SearchNodeType> res = alpha_beta<false, !is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - Parameters::MC_R, ply + 1,
                                                                                                                         -beta, -(beta - 1), num_extensions);
                 undo_move<is_white>();
@@ -361,21 +348,19 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
 
     // Normal move generation.
     //
-    while (picker.has_next()) {
-        const auto [i, move] = picker.next();
-        const MoveOrder::MoveScore &score = scores[i];
-
-        bool move_quiet = board.is_move_quiet(move);
-        make_move<is_white>(move);
+    while (auto picked = picker.template next<true>()) {
+        const auto [i, moveres] = *picked;
+        bool move_quiet = board.is_move_quiet(moveres.move);
+        make_move<is_white>(moveres.move);
         bool enemy_king_checked = board.king_checked<!is_white>();
 
         int extension = 0;
         if constexpr (!is_mate_search) {
-            extension = calculate_extension(move, i, num_extensions, enemy_king_checked);
+            extension = calculate_extension(moveres.move, i, num_extensions, enemy_king_checked);
         } else if (alpha < MATE_BOUND && beta >= -MATE_BOUND) {
             // this branch if we are in a losing mate search.
             // a winning mate search gets no extensions.
-            extension = calculate_extension(move, i, num_extensions, enemy_king_checked);
+            extension = calculate_extension(moveres.move, i, num_extensions, enemy_king_checked);
         }
         int eval;
         std::pair<int, SearchNodeType> res;
@@ -387,10 +372,10 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             //  if move is quiet, and standing pat + margin*depth < alpha,
             //  if move does not check, it will likely not raise alpha.
             if constexpr (node_type != NodeType::PV) {
-                uint8_t mt = score.movetype();
+                uint8_t mt = MoveOrder::get_movetype(moveres.score);
                 int margin = Parameters::FUTILITY_PRUNING_MARGIN;
                 if (depth <= 4 && !king_checked && !enemy_king_checked && (standing_pat + margin * depth <= alpha) &&
-                    ((mt & (MoveOrder::MoveScore::QUIET_SAFE | MoveOrder::MoveScore::QUIET_UNSAFE)) > 0)) {
+                    ((mt & (MoveOrder::ScoreType::QUIET_SAFE | MoveOrder::ScoreType::QUIET_UNSAFE)) > 0)) {
                     undo_move<is_white>();
                     continue;
                 }
@@ -402,7 +387,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             // late move reduction:
             if constexpr (!is_root && !is_mate_search) {
                 if (depth >= 3 && i >= 3 && move_quiet && (!king_checked) && (!enemy_king_checked) && extension == 0 &&
-                    (score.movetype() != MoveOrder::MoveScore::KILLER)) {
+                    (MoveOrder::get_movetype(moveres.score) != MoveOrder::ScoreType::KILLER)) {
                     r = reductions[std::min(depth, REDUCTION_DEPTH_CAP - 1)][i];
                     r = std::min(depth + extension - 2,
                                  r); // clamp to assure we do not go into quiesence.
@@ -445,25 +430,26 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             return res;
         if (eval > bestscore) {
             bestscore = eval;
-            best_curr_move = move;
+            best_curr_move = moveres.move;
         }
         if constexpr (is_root) {
             if (eval > alpha)
-                root_best = move;
+                root_best = moveres.move;
         }
         if (eval >= beta) { // FAIL HIGH.
             tt.store(zob_hash, best_curr_move, score_to_tt(beta, ply), SearchNodeType::lb,
                      depth); // Can update hash to curr depth.
 
             if (move_quiet)
-                insert_killer(move, killers);
-            if (!board.is_move_capture(move)) {
+                killer_moves[ply].insert(moveres.move);
+            if (!board.is_move_capture(moveres.move)) {
                 int bonus = depth * depth;
-                move_history.update<is_white>(board.get_piece_at(move.source).get_type(), move.target, bonus);
-                for (int j = static_cast<int>(i) - 1; j >= 0; j--) {
-                    if (!board.is_move_capture(moves[j])) {
+                move_history.update<is_white>(board.get_piece_at(moveres.move.source).get_type(), moveres.move.target, bonus);
+
+                for (int j = picker.index_of_latest_move() - 1; j >= picker.quiet_first(); j--) {
+                    if (!board.is_move_capture(move_arr[ply][j])) {
                         // penalize old moves.
-                        move_history.update<is_white>(board.get_piece_at(moves[j].source).get_type(), moves[j].target, -bonus);
+                        move_history.update<is_white>(board.get_piece_at(move_arr[ply][j].source).get_type(), move_arr[ply][j].target, -bonus);
                     }
                 }
             }
@@ -476,6 +462,14 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             alpha = eval;   // if alpha is never raised, the value returned will be an
                             // upper bound.
             nodetype = SearchNodeType::exact;
+        }
+    }
+
+    if (picker.processed_count() == 0) {
+        if (king_checked) {
+            return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
+        } else {
+            return {0, SearchNodeType::exact};
         }
     }
     tt.store(zob_hash, nodetype == SearchNodeType::exact ? best_curr_move : Move(), score_to_tt(alpha, ply), nodetype, depth);
@@ -515,29 +509,27 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         }
         alpha = std::max(alpha, standing_pat);
     }
+    bool gen_all = in_check;
+    MoveOrder::MovePicker<is_white> picker(
+        MoveOrder::MoveGenContext(move_arr[ply], move_heuristic_score[ply], board, tt_move, killer_moves[ply], move_history, in_check), stats.moves_generated);
 
-    int num_moves = in_check ? board.get_moves<full_search, is_white>(move_arr[ply]) : board.get_moves<quiesence_search, is_white>(move_arr[ply]);
-    stats.moves_generated += num_moves;
-    if (num_moves == 0 && in_check)
-        return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
-
-    std::array<Move, max_legal_moves> &moves = move_arr[ply];
-    std::array<MoveOrder::MoveScore, max_legal_moves> &scores = move_heuristic_score[ply];
-    std::array<Move, Parameters::NUM_KILLER_MOVES> &killers = killer_moves[ply];
-    MoveOrder::move_heuristics<is_white>(eval.get_params().shared.piecevals, moves, scores, num_moves, board, tt_move, move_history, killers);
-    MoveOrder::MovePicker picker(moves, scores, num_moves);
-    while (picker.has_next()) {
-        const auto [i, move] = picker.next();
-        const MoveOrder::MoveScore score = scores[i];
-        if (!in_check && score.movetype() <= MoveOrder::MoveScore::SEE_BAD)
+    while (auto picked = picker.template next<true>(gen_all)) {
+        const auto [i, moveres] = *picked;
+        if (!in_check && MoveOrder::get_movetype(moveres.score) <= MoveOrder::ScoreType::SEE_BAD)
             break; // do not consider bad captures.
+#ifndef NDEBUG
+        if (!(in_check ||
+              (board.get_piece_at(moveres.move.target).value || moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
+            picked = picker.template next<true>(gen_all);
+        }
+#endif
         // delta pruning:
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
-            int extra = eval.get_params().shared.piecevals[board.get_piece_at(move.target).get_type()];
-            extra += eval.get_params().shared.piecevals[move.get_promotion()]; // doesn't detract pawn
-                                                                               // value if promotion...
-            extra += move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? eval.get_params().shared.piecevals[pieces::pawn] : 0;
+            int extra = eval.get_params().shared.piecevals[board.get_piece_at(moveres.move.target).get_type()];
+            extra += eval.get_params().shared.piecevals[moveres.move.get_promotion()]; // doesn't detract pawn
+                                                                                       // value if promotion...
+            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? eval.get_params().shared.piecevals[pieces::pawn] : 0;
             assert(extra > 0);
 
             // worth checking branch!
@@ -546,25 +538,27 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         }
         // end delta pruning
 
-        make_move<is_white>(move);
+        make_move<is_white>(moveres.move);
         std::pair<int, SearchNodeType> res = quiesence<!is_white, is_mate_search>(ply + 1, -beta, -alpha);
         int eval = -res.first;
         undo_move<is_white>();
         if (res.second == SearchNodeType::timeout)
             return {0, SearchNodeType::timeout};
         if (eval >= beta) {
-            if (board.is_move_quiet(move))
-                insert_killer(move, killers);
+            if (board.is_move_quiet(moveres.move))
+                killer_moves[ply].insert(moveres.move);
             return {beta, SearchNodeType::lb};
         }
         alpha = std::max(eval, alpha);
     }
+    if (picker.processed_count() == 0 && in_check)
+        return {-Eval::MATE_SCORE + ply, SearchNodeType::exact};
 
     return {alpha, SearchNodeType::ub};
 }
 template <bool is_white> void Searcher::make_nullmove() {
     Move nullmove = Move(0, 0, moveflag::MOVEFLAG_null_move);
-    RestoreMoveInfo info = board.do_move<is_white, pieces::none, moveflag::MOVEFLAG_null_move, pieces::none>(nullmove);
+    RestoreMoveInfo info = board.do_move<is_white, moveflag::MOVEFLAG_null_move>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, nullmove, board);
@@ -628,13 +622,7 @@ int Searcher::calculate_extension(const Move move, uint8_t movenum, int num_exte
 }
 
 void Searcher::reset_killers() {
-    static constexpr std::array<Move, Parameters::NUM_KILLER_MOVES> empty = []() {
-        std::array<Move, Parameters::NUM_KILLER_MOVES> mp;
-        for (size_t i = 0; i < Parameters::NUM_KILLER_MOVES; i++) {
-            mp[i] = Move();
-        }
-        return mp;
-    }();
+    static constexpr KillerMoves empty = {std::pair<Move, Move>(Move(), Move())};
     killer_moves.fill(empty);
 }
 

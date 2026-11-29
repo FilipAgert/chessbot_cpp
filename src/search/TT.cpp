@@ -71,7 +71,7 @@ std::vector<Move> TranspositionTable::get_pv(Board &board, int depth, StateStack
 
         const bool white = board.get_turn_color() == pieces::white;
         const Move m = entry->bestmove;
-        bool is_legal = board.is_move_legal(m);
+        bool is_legal = board.is_move_legal_expensive(m);
         if (!is_legal)
             break; // stale entry or hash collision: stop the PV here
 

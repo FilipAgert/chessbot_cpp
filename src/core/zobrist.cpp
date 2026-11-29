@@ -28,7 +28,7 @@ void ZobroistHasher::randomize_local_vars() {
     black_number = rand_uint64_t();
 }
 template <Piece_t p, bool is_white> void ZobroistHasher::hash_piece(uint64_t &hash, const Board &board) const {
-    BB piece_bb = board.get_piece_bb<p, is_white>();
+    BB piece_bb = board.get_piece_bb<is_white>(p);
     constexpr uint8_t key = piece_key<p, is_white>();
     BitLoop(piece_bb) {
         uint8_t LSB = BitBoard::lsb(piece_bb);

@@ -116,8 +116,8 @@ template <typename Acc> void HCEval::eval_rooks(const Board &board, Acc &acc, Op
     uint8_t semi_open_w = wopen & ~bopen;
     uint8_t semi_open_b = bopen & ~wopen;
 
-    BB rooksw = board.get_piece_bb<pieces::rook, true>();
-    BB rooksb = board.get_piece_bb<pieces::rook, false>();
+    BB rooksw = board.get_piece_bb<true>(pieces::rook);
+    BB rooksb = board.get_piece_bb<false>(pieces::rook);
     BitLoop(rooksw) {
         int sq = BitBoard::lsb(rooksw);
         uint8_t file_bit = 1 << (sq & 7);
@@ -139,12 +139,22 @@ template <typename Acc> void HCEval::eval_rooks(const Board &board, Acc &acc, Op
 }
 template <typename Acc> void HCEval::eval_mobility(const Board &board, Acc &acc) {
     constexpr bool omit_pawn = true;
-    int king_mobility = board.get_piece_mobility<pieces::king, omit_pawn, true>() - board.get_piece_mobility<pieces::king, omit_pawn, false>();
-    int bishop_mobility = board.get_piece_mobility<pieces::bishop, omit_pawn, true>() - board.get_piece_mobility<pieces::bishop, omit_pawn, false>();
-    int queen_mobility = board.get_piece_mobility<pieces::queen, omit_pawn, true>() - board.get_piece_mobility<pieces::queen, omit_pawn, false>();
-    int knight_mobility = board.get_piece_mobility<pieces::knight, omit_pawn, true>() - board.get_piece_mobility<pieces::knight, omit_pawn, false>();
-    int rook_mobility = board.get_piece_mobility<pieces::rook, omit_pawn, true>() - board.get_piece_mobility<pieces::rook, omit_pawn, false>();
-    int pawn_mobility = board.get_piece_mobility<pieces::pawn, false, true>() - board.get_piece_mobility<pieces::pawn, false, false>();
+    BB wpawn_bb = board.get_piece_bb<true>(pieces::pawn);
+    BB wpawn_atk = movegen::pawn_atk_bb<true>(wpawn_bb);
+    BB bpawn_bb = board.get_piece_bb<false>(pieces::pawn);
+    BB bpawn_atk = movegen::pawn_atk_bb<false>(bpawn_bb);
+
+    int king_mobility =
+        board.get_piece_mobility<pieces::king, omit_pawn, true>(bpawn_atk) - board.get_piece_mobility<pieces::king, omit_pawn, false>(wpawn_atk);
+    int bishop_mobility =
+        board.get_piece_mobility<pieces::bishop, omit_pawn, true>(bpawn_atk) - board.get_piece_mobility<pieces::bishop, omit_pawn, false>(wpawn_atk);
+    int queen_mobility =
+        board.get_piece_mobility<pieces::queen, omit_pawn, true>(bpawn_atk) - board.get_piece_mobility<pieces::queen, omit_pawn, false>(wpawn_atk);
+    int knight_mobility =
+        board.get_piece_mobility<pieces::knight, omit_pawn, true>(bpawn_atk) - board.get_piece_mobility<pieces::knight, omit_pawn, false>(wpawn_atk);
+    int rook_mobility =
+        board.get_piece_mobility<pieces::rook, omit_pawn, true>(bpawn_atk) - board.get_piece_mobility<pieces::rook, omit_pawn, false>(wpawn_atk);
+    int pawn_mobility = board.get_piece_mobility<pieces::pawn, false, true>(bpawn_atk) - board.get_piece_mobility<pieces::pawn, false, false>(wpawn_atk);
     acc.template add<true, Feature::Moveval, pieces::king>(king_mobility);
     acc.template add<true, Feature::Moveval, pieces::bishop>(bishop_mobility);
     acc.template add<true, Feature::Moveval, pieces::queen>(queen_mobility);
@@ -161,8 +171,8 @@ template <typename Acc, Piece_t p> void HCEval::eval_pst(const Board &board, Acc
 }
 template <typename Acc, Piece_t p> int HCEval::eval_material_diff(const Board &board, Acc &acc) {
     if constexpr (p <= 6) {
-        int wpiece_cnt = board.get_num_pieces<true, p>();
-        int bpiece_cnt = board.get_num_pieces<false, p>();
+        int wpiece_cnt = board.get_num_pieces<true>(p);
+        int bpiece_cnt = board.get_num_pieces<false>(p);
         int diff = (wpiece_cnt - bpiece_cnt);
 
         acc.template add<true, Feature::Pieceval, p>(diff);
@@ -182,8 +192,8 @@ template <typename Acc, Piece_t p> int HCEval::eval_material_diff(const Board &b
     }
 }
 template <typename Acc, Piece_t p> void HCEval::eval_single_pst(const Board &board, Acc &acc) {
-    BB wpieces = board.get_piece_bb<p, true>();
-    BB bpieces = board.get_piece_bb<p, false>();
+    BB wpieces = board.get_piece_bb<true>(p);
+    BB bpieces = board.get_piece_bb<false>(p);
     BitLoop(wpieces) {
         int sq = BitBoard::lsb(wpieces);
         acc.template add<true, Feature::PST, p>(1, sq);
@@ -194,8 +204,8 @@ template <typename Acc, Piece_t p> void HCEval::eval_single_pst(const Board &boa
     }
 }
 template <typename Acc> void HCEval::eval_king_distance(const Board &board, int mat_diff, Acc &acc) {
-    uint8_t white_king_sq = BitBoard::lsb(board.get_piece_bb<pieces::king, true>());
-    uint8_t black_king_sq = BitBoard::lsb(board.get_piece_bb<pieces::king, false>());
+    uint8_t white_king_sq = BitBoard::lsb(board.get_piece_bb<true>(pieces::king));
+    uint8_t black_king_sq = BitBoard::lsb(board.get_piece_bb<false>(pieces::king));
     uint8_t king_dist = Utils::manhattan(white_king_sq, black_king_sq);
     mat_diff = std::clamp(mat_diff, -400, 400);
 
@@ -206,27 +216,27 @@ template <typename Acc> void HCEval::eval_king_safety(const Board &board, Acc &a
     // king safety evaluation...
     // eval if we have friendly pieces near us.
     //    - Pawns in front of us.
-    bool white_has_queen = board.get_piece_bb<pieces::queen, true>() > 0;
-    bool black_has_queen = board.get_piece_bb<pieces::queen, false>() > 0;
+    bool white_has_queen = board.get_piece_bb<true>(pieces::queen) > 0;
+    bool black_has_queen = board.get_piece_bb<false>(pieces::queen) > 0;
 
     int pawn_proximity = 0;
     if (black_has_queen) {
-        int wkingsq = BitBoard::lsb(board.get_piece_bb<pieces::king, true>());
+        int wkingsq = BitBoard::lsb(board.get_piece_bb<true>(pieces::king));
         BB wking_front = masks::NS_wall_lookup[wkingsq + 64];
-        pawn_proximity += BitBoard::bitcount(wking_front & board.get_piece_bb<pieces::pawn, true>());
+        pawn_proximity += BitBoard::bitcount(wking_front & board.get_piece_bb<true>(pieces::pawn));
     }
     if (white_has_queen) {
-        int bkingsq = BitBoard::lsb(board.get_piece_bb<pieces::king, false>());
+        int bkingsq = BitBoard::lsb(board.get_piece_bb<false>(pieces::king));
         BB bking_front = masks::NS_wall_lookup[bkingsq];
-        pawn_proximity -= BitBoard::bitcount(bking_front & board.get_piece_bb<pieces::pawn, false>());
+        pawn_proximity -= BitBoard::bitcount(bking_front & board.get_piece_bb<false>(pieces::pawn));
     }
     acc.template add<true, Feature::king_pawn_proximity_score>(pawn_proximity);
 
     // eval squares under attack near us
     BB white_attacks = board.get_atk_bb<true, false>();
     BB black_attacks = board.get_atk_bb<false, false>();
-    uint8_t wkingsq = BitBoard::lsb(board.get_piece_bb<pieces::king, true>());
-    uint8_t bkingsq = BitBoard::lsb(board.get_piece_bb<pieces::king, false>());
+    uint8_t wkingsq = BitBoard::lsb(board.get_piece_bb<true>(pieces::king));
+    uint8_t bkingsq = BitBoard::lsb(board.get_piece_bb<false>(pieces::king));
     int w_danger = BitBoard::bitcount(black_attacks & masks::three_x_three[wkingsq]);
     int b_danger = BitBoard::bitcount(white_attacks & masks::three_x_three[bkingsq]);
     acc.template add<true, Feature::king_attacked_square_score>(w_danger - b_danger);
@@ -255,8 +265,8 @@ template <typename Acc> void HCEval::eval_pawn_structure(const Board &board, Acc
     constexpr BB AFILE = ~masks::left;
     constexpr BB HFILE = ~masks::right;
 
-    BB wpawns = board.get_piece_bb<pieces::pawn, true>();
-    BB bpawns = board.get_piece_bb<pieces::pawn, false>();
+    BB wpawns = board.get_piece_bb<true>(pieces::pawn);
+    BB bpawns = board.get_piece_bb<false>(pieces::pawn);
 
     BB w_N_fill = wpawns << 8;
     BB b_S_fill = bpawns >> 8;
@@ -343,13 +353,13 @@ template <typename Acc> void HCEval::eval_pawn_structure(const Board &board, Acc
     BB bpawns_cp = bpawns;
     BitLoop(bpawns_cp) {
         int sq = BitBoard::lsb(bpawns_cp);
-        if ((sq & 7) & whiteof) {
+        if (((sq & 7) & whiteof)) {
             // pawn is on half-open file: candidate backwards pawn
             // is candidate if there is no pawn next-to or behind this pawn.
             BB adv_support_squares = movegen::pawn_atk_bb<true>(BitBoard::one_high(sq - 8));
             BB curr_support_squares = movegen::pawn_atk_bb<true>(BitBoard::one_high(sq));
             bool unsupported = ((adv_support_squares | curr_support_squares) & bpawns) == 0;
-            if (unsupported && ((BitBoard::one_high(sq - 8) & w_pawn_atk) > 0))
+            if (unsupported && (BitBoard::one_high(sq - 8) & w_pawn_atk))
                 acc.template add<false, Feature::backwards_pawn>(1);
         }
     }
@@ -366,18 +376,17 @@ constexpr BB fill_files(BB pawns) {
 }
 
 OpenFiles HCEval::compute_open_files(const Board &board) {
-    uint8_t white_no_pawns = ~static_cast<uint8_t>(fill_files(board.get_piece_bb<pieces::pawn, true>()));
-    uint8_t black_no_pawns = ~static_cast<uint8_t>(fill_files(board.get_piece_bb<pieces::pawn, false>()));
+    uint8_t white_no_pawns = ~static_cast<uint8_t>(fill_files(board.get_piece_bb<true>(pieces::pawn)));
+    uint8_t black_no_pawns = ~static_cast<uint8_t>(fill_files(board.get_piece_bb<false>(pieces::pawn)));
     return OpenFiles{white_no_pawns, black_no_pawns};
 }
 template <bool is_white> bool HCEval::delta_futility_pruning_(int standing_pat, int alpha, int threshhold, const Board &board) {
     const int queen = params.shared.piecevals[pieces::queen];
-    Piece_t most_valuable_piece =
-        board.get_piece_bb<pieces::queen, !is_white>() > 0
-            ? pieces::queen
-            : (board.get_piece_bb<pieces::rook, !is_white>() > 0                                                         ? pieces::rook
-               : (board.get_piece_bb<pieces::bishop, !is_white>() | board.get_piece_bb<pieces::knight, !is_white>()) > 0 ? pieces::bishop
-                                                                                                                         : pieces::pawn);
+    Piece_t most_valuable_piece = board.get_piece_bb<!is_white>(pieces::queen) > 0
+                                      ? pieces::queen
+                                      : (board.get_piece_bb<!is_white>(pieces::rook) > 0                                                       ? pieces::rook
+                                         : (board.get_piece_bb<!is_white>(pieces::bishop) | board.get_piece_bb<!is_white>(pieces::knight)) > 0 ? pieces::bishop
+                                                                                                                                               : pieces::pawn);
     int big_delta = params.shared.piecevals[most_valuable_piece] + threshhold;
     if (board.has_pawn_promotion<is_white>()) {
         big_delta += queen - params.shared.piecevals[pieces::pawn];

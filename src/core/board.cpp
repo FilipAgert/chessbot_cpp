@@ -1,7 +1,9 @@
 // Copyright 2025 Filip Agert
 #include "core/board.h"
+#include "bitboard.h"
 #include "core/move.h"
 #include "core/movegen.h"
+#include "notation_interface.h"
 #include "utils/exceptions.h"
 #include "utils/str.h"
 #include <algorithm>
@@ -12,148 +14,6 @@
 using namespace movegen;
 using namespace pieces;
 
-bool Board::board_BB_match() {
-    // --- White Pieces Check ---
-
-    // White Knights
-    BB test_knights_w = white_knights;
-    BitLoop(test_knights_w) {
-        uint8_t lsb = BitBoard::lsb(test_knights_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::knight)) {
-            Display_board();
-            BitBoard::print_full(white_knights);
-            assert(false); // Crash in debug build if mismatch found
-            return false;
-        }
-    }
-
-    // White Pawns
-    BB test_pawns_w = white_pawns;
-    BitLoop(test_pawns_w) {
-        uint8_t lsb = BitBoard::lsb(test_pawns_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::pawn)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // White Rooks
-    BB test_rooks_w = white_rooks;
-    BitLoop(test_rooks_w) {
-        uint8_t lsb = BitBoard::lsb(test_rooks_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::rook)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // White Bishops
-    BB test_bishops_w = white_bishops;
-    BitLoop(test_bishops_w) {
-        uint8_t lsb = BitBoard::lsb(test_bishops_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::bishop)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // White Queen
-    BB test_queen_w = white_queen;
-    BitLoop(test_queen_w) {
-        uint8_t lsb = BitBoard::lsb(test_queen_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::queen)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // White King
-    BB test_king_w = white_king;
-    BitLoop(test_king_w) {
-        uint8_t lsb = BitBoard::lsb(test_king_w);
-        if (get_piece_at(lsb) != Piece(pieces::white | pieces::king)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // --- Black Pieces Check ---
-
-    // Black Knights
-    BB test_knights_b = black_knights;
-    BitLoop(test_knights_b) {
-        uint8_t lsb = BitBoard::lsb(test_knights_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::knight)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // Black Pawns
-    BB test_pawns_b = black_pawns;
-    BitLoop(test_pawns_b) {
-        uint8_t lsb = BitBoard::lsb(test_pawns_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::pawn)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // Black Rooks
-    BB test_rooks_b = black_rooks;
-    BitLoop(test_rooks_b) {
-        uint8_t lsb = BitBoard::lsb(test_rooks_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::rook)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // Black Bishops
-    BB test_bishops_b = black_bishops;
-    BitLoop(test_bishops_b) {
-        uint8_t lsb = BitBoard::lsb(test_bishops_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::bishop)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // Black Queen
-    BB test_queen_b = black_queen;
-    BitLoop(test_queen_b) {
-        uint8_t lsb = BitBoard::lsb(test_queen_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::queen)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // Black King
-    BB test_king_b = black_king;
-    BitLoop(test_king_b) {
-        uint8_t lsb = BitBoard::lsb(test_king_b);
-        if (get_piece_at(lsb) != Piece(pieces::black | pieces::king)) {
-            assert(false);
-            return false;
-        }
-    }
-
-    // --- General Color Bitboard Checks ---
-    BB white_sum = white_pawns | white_knights | white_bishops | white_rooks | white_queen | white_king;
-    if (white_sum != white_pieces) {
-        assert(false);
-        return false;
-    }
-
-    BB black_sum = black_pawns | black_knights | black_bishops | black_rooks | black_queen | black_king;
-    if (black_sum != black_pieces) {
-        assert(false);
-        return false;
-    }
-
-    return true;
-}
 bool Board::is_square_empty(uint8_t square) const { return this->get_piece_at(square) == none_piece; }
 
 uint8_t Board::get_square_color(uint8_t square) const { return this->get_piece_at(square).get_color(); }
@@ -165,20 +25,10 @@ void Board::clear_board() {
     for (size_t i = 0; i < 64; i++) {
         this->game_board[i] = Piece();
     }
-    white_pieces = 0;
-    white_queen = 0;
-    white_king = 0;
-    white_bishops = 0;
-    white_knights = 0;
-    white_rooks = 0;
-    white_pawns = 0;
-    black_pieces = 0;
-    black_queen = 0;
-    black_king = 0;
-    black_bishops = 0;
-    black_knights = 0;
-    black_rooks = 0;
-    black_pawns = 0;
+    for (size_t p = 0; p < 7; p++)
+        piece_bb[p] = 0;
+    color_bb[0] = 0;
+    color_bb[1] = 0;
 }
 
 bool does_move_check(const Move candidate, const uint8_t king_color) {
@@ -195,9 +45,7 @@ bool Board::operator==(const Board &other) const {
         return false;
     if (turn_color != other.turn_color)
         return false;
-    if (en_passant != other.en_passant)
-        return false;
-    if (en_passant && (en_passant_square != other.en_passant_square))
+    if ((en_passant_square != other.en_passant_square))
         return false;
     if (check != other.check)
         return false;
@@ -219,8 +67,7 @@ void Board::Display_board() {
     std::cout << "    " << files << std::endl;
     std::cout << "  +-----------------+" << std::endl;
     uint8_t ep_sq = err_val8;
-    bool ep = en_passant;
-    if (ep)
+    if (en_passant_square)
         ep_sq = en_passant_square;
 
     for (int r = 7; r >= 0; --r) {
@@ -229,7 +76,7 @@ void Board::Display_board() {
             uint8_t idx = NotationInterface::idx(r, c);
             Piece p = get_piece_at(idx);
             char printval = p.get_char();
-            if (printval == ' ' && ep && ep_sq == idx)
+            if (printval == ' ' && ep_sq && ep_sq == idx)
                 printval = 'x';
             std::cout << printval << ' ';
         }
@@ -248,7 +95,7 @@ void Board::Display_board() {
             break;
         }
         case 4: {
-            std::cout << "En passant: " << en_passant;
+            std::cout << "En passant: " << (en_passant_square > 0);
             break;
         }
             // case 3: {
@@ -300,9 +147,9 @@ bool Board::read_fen(const std::string &FEN) {
 
             int idx = NotationInterface::idx(row, col);
             if (p.get_color() == pieces::white)
-                add_piece<true>(idx, p);
+                add_piece<true>(p.get_type(), idx);
             else
-                add_piece<false>(idx, p);
+                add_piece<false>(p.get_type(), idx);
 
             col++;
         }
@@ -357,9 +204,8 @@ bool Board::read_fen(const std::string &FEN) {
 
     // En passant
     if (epPart == "-") {
-        en_passant = false;
+        en_passant_square = 0;
     } else {
-        en_passant = true;
         en_passant_square = NotationInterface::idx_from_string(epPart);
         if (en_passant_square > 63)
             success = false;
@@ -432,7 +278,7 @@ std::string Board::fen_from_state() const {
     // --------------------------------------------------------
     // 4. En passant square
     // --------------------------------------------------------
-    if (en_passant)
+    if (en_passant_square)
         FEN += NotationInterface::string_from_idx(en_passant_square);
     else
         FEN += '-';
@@ -454,10 +300,137 @@ std::string Board::fen_from_state() const {
 }
 Board::Board(const std::string &fen) { read_fen(fen); }
 
-bool Board::is_move_legal(const Move move) {
+bool Board::is_move_legal_expensive(const Move move) {
     bool is_white = get_turn_color() == pieces::white;
     std::array<Move, 218> arr;
-    int n = is_white ? get_moves<full_search, true>(arr) : get_moves<full_search, false>(arr);
+    int n = is_white ? get_moves<full_search, true>(arr, king_checked<true>()) : get_moves<full_search, false>(arr, king_checked<false>());
     auto it = std::find(arr.begin(), arr.begin() + n, move);
     return it != arr.begin() + n;
 }
+template <bool is_white> bool Board::is_move_legal_assume_pseudolegal(const Move move) {
+#ifndef NDEBUG
+    BB occ_pre = occupancy<true>();
+    BB occ_pre_b = occupancy<false>();
+#endif
+    auto info = do_move<is_white>(move);
+    bool is_king_check = king_checked<is_white, true>();
+    undo_move<is_white>(info, move);
+    assert(occ_pre == occupancy<true>());
+    assert(occ_pre_b == occupancy<false>());
+#ifndef NDEBUG
+    assert(is_move_pseudolegal<is_white>(move));
+    if (!is_move_legal_expensive(move) == (!is_king_check)) {
+        bool bla = is_move_pseudolegal<is_white>(move);
+        std::array<Move, 218> arr;
+        int n = get_moves<full_search, is_white>(arr, king_checked<is_white>());
+        std::string fen = fen_from_state();
+        Display_board();
+        std::cerr << "moveflag: " << move.flag << std::endl;
+        for (int i = 0; i < n; ++i) {
+            const Move &generated = arr[i];
+
+            if (generated.source == move.source && generated.target == move.target) {
+                std::cerr << "Same squares, different flags? " << int(generated.flag) << " vs " << int(move.flag) << '\n';
+            }
+        }
+        assert(false);
+    }
+#endif
+    return !is_king_check;
+}
+
+template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
+    Piece piece = get_piece_at(move.source);
+    constexpr Piece_t turn_color = is_white ? pieces::white : pieces::black;
+    if (!(piece.get_color() == turn_color))
+        return false;
+    Piece target = get_piece_at(move.target);
+    if (target.get_color() == turn_color)
+        return false;
+
+    assert(move.is_valid());
+    ASSUME(move.flag >= 0 && move.flag <= 12);
+    BB target_bb = BitBoard::one_high(move.target);
+    BB source_bb = BitBoard::one_high(move.source);
+
+    switch (move.flag) {
+
+    case moveflag::MOVEFLAG_silent:
+        if (piece.get_type() == pieces::pawn) {
+            if (NotationInterface::row(move.target) != (get_pawn_promote_rank<is_white>()) && (!en_passant_square || move.target != en_passant_square) &&
+                std::abs(static_cast<int>(move.target) - static_cast<int>(move.source)) != 16 &&
+                target_bb & pawn_moves<is_white>(source_bb, occupancy<is_white>(), occupancy<!is_white>(), 0))
+                return true;
+            return false;
+        } else if (piece.get_type() == pieces::rook) {
+            constexpr uint8_t friendly_longsq = is_white ? 0 : 56;
+            constexpr uint8_t friendly_shortsq = is_white ? 7 : 63;
+            if ((move.source == friendly_longsq) || (move.source == friendly_shortsq))
+                return false;
+        } else if (piece.get_type() == pieces::king) {
+            uint8_t kingstart = get_castle_from_sq<is_white, pieces::king, moveflag::MOVEFLAG_short_castling>();
+            if (kingstart == move.source)
+                return false;
+        }
+
+        if (target_bb & movegen::get_atk_bb<is_white>(move.source, occupancy(), piece.get_type()))
+            return true;
+
+        break;
+    case moveflag::MOVEFLAG_pawn_double_push:
+        if (piece.get_type() == pieces::pawn && NotationInterface::row(move.source) == get_pawn_pre_promote_rank<!is_white>() &&
+            (target_bb & movegen::pawn_forward_moves<is_white>(source_bb, occupancy()))) {
+            return true;
+        }
+        break;
+    case moveflag::MOVEFLAG_pawn_ep_capture:
+        if (piece.get_type() == pieces::pawn && en_passant_square &&
+            (target_bb & movegen::pawn_attack_moves<is_white>(source_bb, 0, BitBoard::one_high(en_passant_square))))
+            return true;
+        break;
+    case moveflag::MOVEFLAG_promote_queen:
+        [[fallthrough]];
+    case moveflag::MOVEFLAG_promote_bishop:
+        [[fallthrough]];
+    case moveflag::MOVEFLAG_promote_knight:
+        [[fallthrough]];
+    case moveflag::MOVEFLAG_promote_rook:
+        if (piece.get_type() == pieces::pawn && NotationInterface::row(move.source) == get_pawn_pre_promote_rank<is_white>() &&
+            // check it actually can go there...
+            (target_bb & movegen::pawn_moves<is_white>(source_bb, occupancy<is_white>(), occupancy<!is_white>(), 0))) {
+            return true;
+        }
+        break;
+    case moveflag::MOVEFLAG_long_castling:
+        [[fallthrough]];
+    case moveflag::MOVEFLAG_short_castling:
+        if (piece.get_type() == pieces::king &&
+            (target_bb & movegen::king_castle_moves(source_bb, occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
+            return true;
+        }
+        break;
+    case moveflag::MOVEFLAG_remove_all_castle:
+        if (piece.get_type() == pieces::king && (target_bb & movegen::king_atk_bb(source_bb))) {
+            return true;
+        }
+        break;
+    case moveflag::MOVEFLAG_remove_short_castle:
+        [[fallthrough]];
+    case moveflag::MOVEFLAG_remove_long_castle:
+        if (piece.get_type() == pieces::rook && (target_bb & movegen::rook_atk(move.source, occupancy()))) {
+            return true;
+        }
+        break;
+    case moveflag::MOVEFLAG_null_move:
+        assert(false && "Should not be here");
+        break;
+    default:
+        __builtin_unreachable();
+    }
+    return false;
+}
+
+template bool Board::is_move_pseudolegal<true>(const Move);
+template bool Board::is_move_pseudolegal<false>(const Move);
+template bool Board::is_move_legal_assume_pseudolegal<true>(const Move);
+template bool Board::is_move_legal_assume_pseudolegal<false>(const Move);

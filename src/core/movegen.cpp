@@ -77,6 +77,14 @@ alignas(64) const std::array<uint64_t, bishop_magic_table_sz> bishop_magic_bitbo
 } // namespace magic
 namespace movegen {
 
+extern const std::array<std::array<BB, 64>, 2> pawn_attack_lookup = []() {
+    std::array<std::array<BB, 64>, 2> arr{};
+    for (size_t sq = 0; sq < 64; sq++) {
+        arr[0][sq] = pawn_atk_bb<false>(BitBoard::one_high(sq));
+        arr[1][sq] = pawn_atk_bb<true>(BitBoard::one_high(sq));
+    }
+    return arr;
+}();
 uint64_t king_moves(const uint8_t king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
                     const uint8_t turn_color) {
     uint64_t king_bb = BitBoard::one_high(king_loc);

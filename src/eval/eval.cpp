@@ -24,7 +24,7 @@ template <bool is_white> bool side_cannot_win(const Board &board) {
     if (num_pieces == 1)
         return true; // with king only
 
-    return (board.get_piece_bb<pieces::bishop, is_white>() | board.get_piece_bb<pieces::knight, is_white>()) > 0;
+    return (board.get_piece_bb<is_white>(pieces::bishop) | board.get_piece_bb<is_white>(pieces::knight)) > 0;
     // if our only piece is a knight or a bishop, we cannot mate.
 }
 bool insufficient_mating_material(const Board &board) {
@@ -41,8 +41,8 @@ bool insufficient_mating_material(const Board &board) {
             return true;
 
         // 2 pieces each: check if both are same color bishops
-        BB wbishop = board.get_piece_bb<pieces::bishop, true>();
-        BB bbishop = board.get_piece_bb<pieces::bishop, false>();
+        BB wbishop = board.get_piece_bb<true>(pieces::bishop);
+        BB bbishop = board.get_piece_bb<false>(pieces::bishop);
         // if both are on white squares (or neither) we have a forced draw.
         BB both = wbishop | bbishop;
         if (wbishop == 0 | bbishop == 0)
@@ -52,9 +52,9 @@ bool insufficient_mating_material(const Board &board) {
         // one has 1 one has 2
         // drawn if the second piece is a bishop or knight.
         if (white_num_pieces == 1) {
-            return (board.get_piece_bb<pieces::bishop, false>() | board.get_piece_bb<pieces::knight, false>()) > 0;
+            return (board.get_piece_bb<false>(pieces::bishop) | board.get_piece_bb<false>(pieces::knight)) > 0;
         }
-        return (board.get_piece_bb<pieces::bishop, true>() | board.get_piece_bb<pieces::knight, true>()) > 0;
+        return (board.get_piece_bb<true>(pieces::bishop) | board.get_piece_bb<true>(pieces::knight)) > 0;
     }
 }
 

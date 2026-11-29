@@ -120,8 +120,7 @@ void TimeManager::init_search(TimeControl limits, bool is_white) {
     inc = is_white ? limits.winc : limits.binc;
     enemy_inc = is_white ? limits.binc : limits.winc;
     pondering = limits.ponder;
-
-    if (!pondering)
+    if (!pondering && !limits.infinite)
         start_clock(limits.movetime);
 }
 

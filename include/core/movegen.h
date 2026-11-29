@@ -4,6 +4,7 @@
 #include "core/bitboard.h"
 #include "core/notation_interface.h"
 #include "core/piece.h"
+#include "integer_representation.h"
 #include <cstdint>
 struct pininfo {
     uint8_t kingloc;
@@ -520,37 +521,31 @@ constexpr uint64_t queen_moves_sq(const uint8_t sq, const uint64_t friendly_bb, 
 }
 template <bool is_white> constexpr uint64_t pawn_atk_bb(const uint64_t pawn_bb) {
     BB moves;
+    constexpr int UPDOWN = N;
     if constexpr (is_white) {
-        constexpr int dir = N;
-        moves = BitBoard::shift_bb(pawn_bb & ~col(7), dir + 1) | BitBoard::shift_bb(pawn_bb & ~col(0), dir - 1);
+        moves = (pawn_bb & ~col(7)) << (UPDOWN + 1) | (pawn_bb & ~col(0)) << (UPDOWN - 1);
     } else {
-        constexpr int dir = S;
-        moves = BitBoard::shift_bb(pawn_bb & ~col(7), dir + 1) | BitBoard::shift_bb(pawn_bb & ~col(0), dir - 1);
+        moves = (pawn_bb & ~col(0)) >> (UPDOWN + 1) | (pawn_bb & ~col(7)) >> (UPDOWN - 1);
     }
     return moves;
 }
-template <bool is_white> uint64_t pawn_attack_moves(const uint64_t pawn_bb, const uint64_t enemy_bb, const uint64_t ep_bb) {
+template <bool is_white> constexpr uint64_t pawn_attack_moves(const uint64_t pawn_bb, const uint64_t enemy_bb, const uint64_t ep_bb) {
     return pawn_atk_bb<is_white>(pawn_bb) & (enemy_bb | ep_bb);
     // Require enemy or en passant there.
 }
-template <bool is_white> uint64_t pawn_forward_moves(const uint64_t pawn_bb, const uint64_t all_bb) {
-    // TODO: Update the pawn movegen to not have to use shift_bb with negatives since this is a
-    // branching.
-    int dir;
-    uint8_t rowi;
-    if constexpr (is_white) {
-        dir = N;
-        rowi = 1;
-    } else {
-        dir = S;
-        rowi = 6;
-    }
 
-    uint64_t blocker = BitBoard::shift_bb(all_bb, -dir);          // Blocking pieces are one up
-    uint64_t moves = BitBoard::shift_bb(pawn_bb & ~blocker, dir); // All one moves up
-    blocker = blocker | BitBoard::shift_bb(blocker, -dir);        // Pieces now block two moves...
-    moves |= BitBoard::shift_bb(pawn_bb & ~blocker & row(rowi), dir, 2);
-    return moves;
+extern const std::array<std::array<BB, 64>, 2> pawn_attack_lookup;
+template <bool is_white> constexpr uint64_t pawn_forward_moves(const uint64_t pawn_bb, const uint64_t all_bb) noexcept {
+    const uint64_t empty = ~all_bb;
+    if constexpr (is_white) {
+        const uint64_t single_push = (pawn_bb << 8) & empty;
+        const uint64_t double_push = ((single_push & row(2)) << 8) & empty;
+        return single_push | double_push;
+    } else {
+        const uint64_t single_push = (pawn_bb >> 8) & empty;
+        const uint64_t double_push = ((single_push & row(5)) >> 8) & empty;
+        return single_push | double_push;
+    }
 }
 template <bool is_white> uint64_t pawn_moves(const uint64_t pawn_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const uint64_t ep_bb) {
     return pawn_forward_moves<is_white>(pawn_bb, friendly_bb | enemy_bb) | pawn_attack_moves<is_white>(pawn_bb, enemy_bb, ep_bb);
@@ -581,11 +576,34 @@ inline uint64_t bishop_atk_bb(uint64_t bishop_bb, const uint64_t occ) {
     BitLoop(bishop_bb) { out |= bishop_atk(BitBoard::lsb(bishop_bb), occ); }
     return out;
 }
+
+template <Piece_t pval, bool is_white> BB get_atk_bb(BB pcs, uint64_t occ) {
+    constexpr Piece_t ptype = pval & pieces::piece_mask;
+    if constexpr (ptype == pieces::pawn) {
+        return movegen::pawn_atk_bb<is_white>(pcs);
+    } else if constexpr (ptype == pieces::bishop) {
+        return movegen::bishop_atk_bb(pcs, occ);
+    } else if constexpr (ptype == pieces::knight) {
+        return movegen::knight_atk_bb(pcs);
+    } else if constexpr (ptype == pieces::rook) {
+        return movegen::rook_atk_bb(pcs, occ);
+    } else if constexpr (ptype == pieces::queen) {
+        return movegen::rook_atk_bb(pcs, occ) | movegen::bishop_atk_bb(pcs, occ);
+    } else if constexpr (ptype == pieces::king) {
+        return movegen::king_atk_bb(pcs);
+    } else {
+        return 0;
+    }
+    return 0;
+}
 template <Piece_t pval, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
     constexpr Piece_t ptype = pval & pieces::piece_mask;
     if constexpr (ptype == pieces::pawn) {
-        BB pawn_bb = BitBoard::one_high(sq);
-        return movegen::pawn_atk_bb<is_white>(pawn_bb);
+        if constexpr (is_white) {
+            return movegen::pawn_attack_lookup[1][sq];
+        } else {
+            return movegen::pawn_attack_lookup[0][sq];
+        }
     } else if constexpr (ptype == pieces::bishop) {
         return movegen::bishop_atk(sq, occ);
     } else if constexpr (ptype == pieces::knight) {
@@ -600,6 +618,27 @@ template <Piece_t pval, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
         return 0;
     }
     return 0;
+}
+
+template <bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ, Piece_t p) {
+    Piece_t t = Piece::get_type(p);
+    ASSUME(t >= 1 && t <= 6);
+    switch (t) {
+    case pieces::king:
+        return get_atk_bb<pieces::king, is_white>(sq, occ);
+    case pieces::queen:
+        return get_atk_bb<pieces::queen, is_white>(sq, occ);
+    case pieces::rook:
+        return get_atk_bb<pieces::rook, is_white>(sq, occ);
+    case pieces::knight:
+        return get_atk_bb<pieces::knight, is_white>(sq, occ);
+    case pieces::bishop:
+        return get_atk_bb<pieces::bishop, is_white>(sq, occ);
+    case pieces::pawn:
+        return get_atk_bb<pieces::pawn, is_white>(sq, occ);
+    default:
+        __builtin_unreachable();
+    }
 }
 } // namespace movegen
 

@@ -29,7 +29,6 @@ void Engine::set_settings(ConfigSettings settings) {
 
 bool Engine::set_fen(std::string FEN) {
     bool success = board.read_fen(FEN);
-    assert(board.board_BB_match());
     reset_state_stack();
     tt.reset_age();
     return success;

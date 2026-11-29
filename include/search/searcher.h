@@ -3,6 +3,7 @@
 #include "core/move.h"
 #include "core/zobrist.h"
 #include "eval/eval.h"
+#include "killers.h"
 #include "search/TT.h"
 #include "search/history.h"
 #include "search/info.h"
@@ -135,7 +136,7 @@ class Searcher {
 
     std::array<std::array<Move, max_legal_moves>, MAX_PLY> move_arr;
     std::array<std::array<MoveOrder::MoveScore, max_legal_moves>, MAX_PLY> move_heuristic_score;
-    std::array<std::array<Move, Parameters::NUM_KILLER_MOVES>, MAX_PLY> killer_moves;
+    std::array<KillerMoves, MAX_PLY> killer_moves;
     std::array<std::array<int, max_legal_moves>, REDUCTION_DEPTH_CAP> reductions; // move reductions.
     std::stack<Move> move_stack;
     std::stack<RestoreMoveInfo> restore_info_stack;

@@ -1,8 +1,11 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
+#include "utils/attribute.h"
 #include <array>
+#include <bit>
 #include <bitset>
+#include <cassert>
 #include <cstdint>
 #include <immintrin.h>
 #include <iostream>
@@ -55,7 +58,8 @@ alignas(64) static constexpr std::array<BB, 64> one_high_precomputed = [] {
 }();
 [[nodiscard("The return value should be handled as a uint64_t.")]]
 constexpr inline uint64_t one_high(uint8_t sq) {
-    return one_high_precomputed[sq];
+    assert(sq < 64);
+    return 1ULL << sq;
 }
 inline constexpr int bitcount(uint64_t bb) { return __builtin_popcountll(bb); }
 /**
@@ -64,11 +68,30 @@ inline constexpr int bitcount(uint64_t bb) { return __builtin_popcountll(bb); }
  * @param[in] bb Bitboard
  * @return lsb index
  */
-inline constexpr int lsb(uint64_t bb) { return _tzcnt_u64(bb); }
+inline constexpr int lsb(uint64_t bb) {
+    ASSUME(bb != 0);
+    return _tzcnt_u64(bb);
+}
 
 inline constexpr BB lsb_bb(uint64_t bb) { return bb & -bb; }
 
 inline constexpr uint64_t clear_lsb(uint64_t bb) { return _blsr_u64(bb); }
+
+/**
+ * @brief Checks if bitboard is empty
+ *
+ * @tparam T
+ * @param bb
+ */
+template <typename T> inline constexpr bool bb_empty(T bb) { return bb == 0; }
+template <typename T> inline constexpr bool bb_onebit(T bb) { return std::has_single_bit(bb); }
+/**
+ * @brief Checks if at least two bits are set.
+ *
+ * @tparam T
+ * @param bb
+ */
+template <typename T> inline constexpr bool bb_atleast_twobit(T bb) { return (bb & (bb - 1)) != 0; }
 /**
  * @brief For each high bit in the input bitboard, clear it and repeatedly OR the outputs of an
  * input function. return result

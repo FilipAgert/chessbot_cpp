@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 struct HashDelta {
@@ -31,18 +32,17 @@ struct RestoreMoveInfo {
     Piece_t captured = 0;
     HashDelta delta;
 };
-struct Board {
+struct alignas(64) Board {
   private:
+    std::array<BB, 7> piece_bb{};
+    std::array<BB, 2> color_bb{}; // black:0
     std::array<Piece, 64> game_board;
-    BB white_rooks, white_pawns, white_knights, white_bishops, white_queen, white_king, white_pieces;
-    BB black_rooks, black_pawns, black_knights, black_bishops, black_queen, black_king, black_pieces;
     int full_moves;
     uint8_t castleinfo = err_val8;
     uint8_t turn_color = err_val8; // 0b01000 for white 0b10000 for black
     uint8_t en_passant_square = 0;
     uint8_t check = 0; // 0 For no check, white for white checked, black for black checked.
     uint8_t ply_moves;
-    bool en_passant = false;
     // Color                 W          B
     // Bitboards: Pieces: [9-14]   [17-22].
     //            Attack: 15         23
@@ -53,65 +53,41 @@ struct Board {
     ~Board();
     uint8_t get_turn_color() const { return turn_color; }
     uint8_t get_ply_moves() const { return ply_moves; }
-    bool get_en_passant() const { return en_passant; }
+    bool get_en_passant() const { return en_passant_square > 0; }
     uint8_t get_en_passant_square() const { return en_passant_square; }
     uint8_t get_castling() const { return castleinfo; }
     int get_full_moves() const { return full_moves; }
     bool is_move_quiet(const Move move) const;
     bool is_move_capture(const Move move) const;
     uint8_t get_check() const { return check; }
-    bool board_BB_match();
-    bool is_move_legal(const Move move);
+    bool is_move_legal_expensive(const Move move);
     /**
-     * @brief Does a move. Required: From and to square. Promotion. Changes board state accordingly
-     * and stores information into move.
+     * @brief Checks if move is legal, but assumes that is_move_pseudolegal is already called and passed.
      *
      * @param move
-     * @return * void
+     * @return true
+     * @return false
      */
-    template <bool is_white> void add_piece(const uint8_t square, Piece p) {
-        switch (p.get_type()) {
-        case (pieces::pawn):
-            add_piece<is_white, pieces::pawn>(square);
-            break;
-        case (pieces::knight):
-            add_piece<is_white, pieces::knight>(square);
-            break;
-        case (pieces::rook):
-            add_piece<is_white, pieces::rook>(square);
-            break;
-        case (pieces::queen):
-            add_piece<is_white, pieces::queen>(square);
-            break;
-        case (pieces::king):
-            add_piece<is_white, pieces::king>(square);
-            break;
-        case (pieces::bishop):
-            add_piece<is_white, pieces::bishop>(square);
-            break;
-        default:
-            throw std::runtime_error("Error, trying to add invalid piece");
-            break;
-        }
-    }
+    template <bool is_white> bool is_move_legal_assume_pseudolegal(const Move move);
+    template <bool is_white> bool is_move_pseudolegal(const Move move);
 
-    template <bool is_white, Piece_t type> inline constexpr void remove_piece(const uint8_t square) {
-        bb_remove<is_white, type>(square);
+    template <bool is_white> inline constexpr void remove_piece(Piece_t type, const uint8_t square) {
+        bb_remove<is_white>(type, square);
         game_board[square] = none_piece;
     }
-    template <bool is_white, Piece_t type> inline constexpr void move_piece(const uint8_t source, const uint8_t target) {
-        bb_move<is_white, type>(source, target);
+    template <bool is_white> inline constexpr void move_piece(Piece_t type, const uint8_t source, const uint8_t target) {
+        bb_move<is_white>(type, source, target);
         game_board[target] = game_board[source];
         game_board[source] = none_piece;
     }
 
-    template <bool is_white, Piece_t type> constexpr void add_piece(const uint8_t square) {
+    template <bool is_white> constexpr void add_piece(Piece_t type, const uint8_t square) {
         if constexpr (is_white) {
             game_board[square] = Piece(pieces::white | type);
         } else {
             game_board[square] = Piece(pieces::black | type);
         }
-        bb_add<is_white, type>(square);
+        bb_add<is_white>(type, square);
     }
     /**
      * @brief Use this if moveflag not defined yet.
@@ -160,89 +136,37 @@ struct Board {
 
         return do_move<white_to_move>(move);
     }
-    template <bool white_to_move> RestoreMoveInfo constexpr inline do_move(Move move) {
+    template <bool white_to_move> constexpr inline RestoreMoveInfo do_move(Move move) {
         assert(move.is_valid());
-        Piece_t moved = get_piece_at(move.source).get_type();
-        ASSUME(moved >= 1 && moved <= 6);
         ASSUME(move.flag >= 0 && move.flag <= 12);
-        switch (moved) {
-        case pieces::pawn:
-            switch (move.flag) {
-            case moveflag::MOVEFLAG_silent:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_silent>(move);
-            case moveflag::MOVEFLAG_pawn_double_push:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_pawn_double_push, pieces::none>(move);
-            case moveflag::MOVEFLAG_pawn_ep_capture:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_pawn_ep_capture, pieces::none>(move);
-            case moveflag::MOVEFLAG_promote_queen:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_promote_queen>(move);
-            case moveflag::MOVEFLAG_promote_bishop:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_promote_bishop>(move);
-            case moveflag::MOVEFLAG_promote_rook:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_promote_rook>(move);
-            case moveflag::MOVEFLAG_promote_knight:
-                return do_move<white_to_move, pieces::pawn, moveflag::MOVEFLAG_promote_knight>(move);
-            }
-            break;
-        case pieces::bishop:
-            return do_move<white_to_move, pieces::bishop, moveflag::MOVEFLAG_silent>(move);
-        case pieces::knight:
-            return do_move<white_to_move, pieces::knight, moveflag::MOVEFLAG_silent>(move);
-        case pieces::rook:
-            switch (move.flag) {
-            case moveflag::MOVEFLAG_silent:
-                return do_move<white_to_move, pieces::rook, moveflag::MOVEFLAG_silent>(move);
-            case moveflag::MOVEFLAG_remove_long_castle:
-                return do_move<white_to_move, pieces::rook, moveflag::MOVEFLAG_remove_long_castle>(move);
-            case moveflag::MOVEFLAG_remove_short_castle:
-                return do_move<white_to_move, pieces::rook, moveflag::MOVEFLAG_remove_short_castle>(move);
-            }
-            break;
-        case pieces::queen:
-            return do_move<white_to_move, pieces::queen, moveflag::MOVEFLAG_silent>(move);
-        case pieces::king:
-            switch (move.flag) {
-            case moveflag::MOVEFLAG_silent:
-                return do_move<white_to_move, pieces::king, moveflag::MOVEFLAG_silent>(move);
-            case moveflag::MOVEFLAG_remove_all_castle:
-                return do_move<white_to_move, pieces::king, moveflag::MOVEFLAG_remove_all_castle>(move);
-            case moveflag::MOVEFLAG_long_castling:
-                return do_move<white_to_move, pieces::king, moveflag::MOVEFLAG_long_castling, pieces::none>(move);
-            case moveflag::MOVEFLAG_short_castling:
-                return do_move<white_to_move, pieces::king, moveflag::MOVEFLAG_short_castling, pieces::none>(move);
-            }
-            break;
-        default:
-            __builtin_unreachable();
-        }
-        return {};
-    }
-    /**
-     * @brief Intermediary do_move to select captured and enter templated function.
-     *
-     * @tparam white_to_move [TODO:description]
-     * @tparam Piece_t [TODO:description]
-     * @tparam Flag_t [TODO:description]
-     * @param[[TODO:direction]] move [TODO:description]
-     * @param[[TODO:direction]] captured [TODO:description]
-     * @return [TODO:description]
-     */
-    template <bool white_to_move, Piece_t moved, Flag_t flag> RestoreMoveInfo constexpr inline do_move(Move move) {
-        Piece_t captured = get_piece_at(move.target).get_type();
-        ASSUME(captured >= 0 && captured <= 6 && captured != 1);
-        switch (captured) {
-        case pieces::none:
-            return do_move<white_to_move, moved, flag, pieces::none>(move);
-        case pieces::pawn:
-            return do_move<white_to_move, moved, flag, pieces::pawn>(move);
-        case pieces::bishop:
-            return do_move<white_to_move, moved, flag, pieces::bishop>(move);
-        case pieces::knight:
-            return do_move<white_to_move, moved, flag, pieces::knight>(move);
-        case pieces::rook:
-            return do_move<white_to_move, moved, flag, pieces::rook>(move);
-        case pieces::queen:
-            return do_move<white_to_move, moved, flag, pieces::queen>(move);
+
+        switch (move.flag) {
+        case moveflag::MOVEFLAG_silent:
+            return do_move<white_to_move, moveflag::MOVEFLAG_silent>(move);
+        case moveflag::MOVEFLAG_pawn_double_push:
+            return do_move<white_to_move, moveflag::MOVEFLAG_pawn_double_push>(move);
+        case moveflag::MOVEFLAG_pawn_ep_capture:
+            return do_move<white_to_move, moveflag::MOVEFLAG_pawn_ep_capture>(move);
+        case moveflag::MOVEFLAG_promote_queen:
+            return do_move<white_to_move, moveflag::MOVEFLAG_promote_queen>(move);
+        case moveflag::MOVEFLAG_promote_bishop:
+            return do_move<white_to_move, moveflag::MOVEFLAG_promote_bishop>(move);
+        case moveflag::MOVEFLAG_promote_knight:
+            return do_move<white_to_move, moveflag::MOVEFLAG_promote_knight>(move);
+        case moveflag::MOVEFLAG_promote_rook:
+            return do_move<white_to_move, moveflag::MOVEFLAG_promote_rook>(move);
+        case moveflag::MOVEFLAG_long_castling:
+            return do_move<white_to_move, moveflag::MOVEFLAG_long_castling>(move);
+        case moveflag::MOVEFLAG_short_castling:
+            return do_move<white_to_move, moveflag::MOVEFLAG_short_castling>(move);
+        case moveflag::MOVEFLAG_remove_short_castle:
+            return do_move<white_to_move, moveflag::MOVEFLAG_remove_short_castle>(move);
+        case moveflag::MOVEFLAG_remove_all_castle:
+            return do_move<white_to_move, moveflag::MOVEFLAG_remove_all_castle>(move);
+        case moveflag::MOVEFLAG_remove_long_castle:
+            return do_move<white_to_move, moveflag::MOVEFLAG_remove_long_castle>(move);
+        case moveflag::MOVEFLAG_null_move:
+            return do_move<white_to_move, moveflag::MOVEFLAG_null_move>(move);
         default:
             __builtin_unreachable();
         }
@@ -282,18 +206,36 @@ struct Board {
      * @param[[TODO:direction]] move [TODO:description]
      * @return [TODO:description]
      */
-    template <bool white_to_move, Piece_t moved, Flag_t flag, Piece_t captured> RestoreMoveInfo constexpr inline do_move(Move move) {
+    template <bool white_to_move, Flag_t flag> RestoreMoveInfo constexpr inline do_move(Move move) {
+        Piece_t captured;
+        if constexpr (flag != moveflag::MOVEFLAG_null_move) {
+            captured = get_piece_at(move.target).get_type();
+        } else {
+            captured = pieces::none;
+        }
+        constexpr Piece_t known_moved = []() -> Piece_t {
+            if constexpr (flag == moveflag::MOVEFLAG_pawn_double_push || flag == moveflag::MOVEFLAG_pawn_ep_capture || moveflag::is_promotion<flag>())
+                return pieces::pawn;
+            else if constexpr (flag == moveflag::MOVEFLAG_remove_long_castle || flag == moveflag::MOVEFLAG_remove_short_castle)
+                return pieces::rook;
+            else if constexpr (flag == moveflag::MOVEFLAG_remove_all_castle || flag == moveflag::MOVEFLAG_long_castling ||
+                               flag == moveflag::MOVEFLAG_short_castling)
+                return pieces::king;
+            else
+                return pieces::none;
+        }();
+        const Piece_t moved = (known_moved != pieces::none) ? known_moved : get_piece_at(move.source).get_type();
+
         RestoreMoveInfo info = {ply_moves, en_passant_square, castleinfo, captured};
         uint8_t old_ep = en_passant_square;
-        en_passant = false;
         en_passant_square = 0;
         assert(turn_color == white_to_move ? pieces::white : pieces::black);
         change_turn(); // Changes turn color from white <-> black.
         //
         if constexpr (flag != moveflag::MOVEFLAG_null_move) {
-            if constexpr (captured != pieces::none)
+            if (captured != pieces::none)
                 this->ply_moves = 0;
-            else if constexpr (moved == pieces::pawn)
+            else if (moved == pieces::pawn)
                 this->ply_moves = 0;
             else
                 this->ply_moves += 1;
@@ -301,16 +243,15 @@ struct Board {
             if constexpr (!white_to_move)
                 full_moves += 1;
             assert(get_piece_at(move.source).get_color() == white_to_move ? pieces::white : pieces::black);
-
-            if constexpr (captured != pieces::none) {
-                remove_piece<!white_to_move, captured>(move.target);
+            if (captured != pieces::none) {
+                remove_piece<!white_to_move>(captured, move.target);
                 // Only need to check if a rook was captured SINCE if a piece wasnt captured and
                 // we hit a rook square, the castleflag is already removed.
-                if constexpr (captured == pieces::rook)
+                if (captured == pieces::rook)
                     remove_castle_flag_if_capture_rook<white_to_move>(move.target);
             }
 
-            move_piece<white_to_move, moved>(move.source, move.target);
+            move_piece<white_to_move>(moved, move.source, move.target);
 
             if constexpr (flag == moveflag::MOVEFLAG_remove_all_castle || flag == moveflag::MOVEFLAG_short_castling ||
                           flag == moveflag::MOVEFLAG_long_castling) {
@@ -333,38 +274,29 @@ struct Board {
 
             if constexpr (flag == moveflag::MOVEFLAG_long_castling || flag == moveflag::MOVEFLAG_short_castling) {
                 assert(abs(static_cast<int>(move.source) - static_cast<int>(move.target)) == 2);
-                move_piece<white_to_move, pieces::rook>(get_castle_from_sq<white_to_move, pieces::rook, flag>(),
-                                                        get_castle_to_sq<white_to_move, pieces::rook, flag>());
+                move_piece<white_to_move>(pieces::rook, get_castle_from_sq<white_to_move, pieces::rook, flag>(),
+                                          get_castle_to_sq<white_to_move, pieces::rook, flag>());
             }
 
             if constexpr (flag == moveflag::MOVEFLAG_pawn_double_push) {
-                en_passant = true;
                 en_passant_square = (move.source + move.target) / 2;
             }
 
             if constexpr (flag == moveflag::MOVEFLAG_pawn_ep_capture) {
                 if constexpr (white_to_move) { // if white to move, the enemy pawn is on square
                                                // - 8
-                    remove_piece<!white_to_move, pieces::pawn>(old_ep - 8);
+                    remove_piece<!white_to_move>(pieces::pawn, old_ep - 8);
                 } else {
-                    remove_piece<!white_to_move, pieces::pawn>(old_ep + 8);
+                    remove_piece<!white_to_move>(pieces::pawn, old_ep + 8);
                 }
             }
-            if constexpr (flag == moveflag::MOVEFLAG_promote_queen) {
-                remove_piece<white_to_move, pieces::pawn>(move.target);
-                add_piece<white_to_move, pieces::queen>(move.target);
-            } else if constexpr (flag == moveflag::MOVEFLAG_promote_knight) {
-                remove_piece<white_to_move, pieces::pawn>(move.target);
-                add_piece<white_to_move, pieces::knight>(move.target);
-            } else if constexpr (flag == moveflag::MOVEFLAG_promote_bishop) {
-                remove_piece<white_to_move, pieces::pawn>(move.target);
-                add_piece<white_to_move, pieces::bishop>(move.target);
-            } else if constexpr (flag == moveflag::MOVEFLAG_promote_rook) {
-                remove_piece<white_to_move, pieces::pawn>(move.target);
-                add_piece<white_to_move, pieces::rook>(move.target);
+            if constexpr (moveflag::is_promotion(flag)) {
+                Piece_t tpiece = moveflag::promotion_flag<flag>();
+                remove_piece<white_to_move>(pieces::pawn, move.target);
+                add_piece<white_to_move>(tpiece, move.target);
             }
         }
-        info.delta = make_hash_delta<white_to_move, moved, flag, captured>(move, old_ep, info.castleinfo);
+        info.delta = make_hash_delta<white_to_move, flag>(move, old_ep, info.castleinfo, moved, captured);
         return info;
     }
 
@@ -431,8 +363,8 @@ struct Board {
             return pieces::none;
     }
 
-    template <bool white_to_move, Piece_t moved, Flag_t flag, Piece_t captured>
-    constexpr inline HashDelta make_hash_delta(Move move, uint8_t old_ep, uint8_t old_castle) {
+    template <bool white_to_move, Flag_t flag>
+    constexpr inline HashDelta make_hash_delta(Move move, uint8_t old_ep, uint8_t old_castle, Piece_t moved, Piece_t captured) {
         constexpr uint8_t us = white_to_move ? pieces::white : pieces::black;
         constexpr uint8_t them = white_to_move ? pieces::black : pieces::white;
 
@@ -452,7 +384,7 @@ struct Board {
         if constexpr (promo_type<flag>() != pieces::none)
             d.placed_piece = us | promo_type<flag>();
 
-        if constexpr (captured != pieces::none) {
+        if (captured != pieces::none) {
             d.captured_piece = them | captured;
             d.capture_sq = move.target;
         }
@@ -477,48 +409,54 @@ struct Board {
         castleinfo = info.castleinfo;
         if (info.ep_square != 0) {
             en_passant_square = info.ep_square;
-            en_passant = true;
         } else {
-            en_passant = false;
             en_passant_square = 0;
         }
         if constexpr (!white_moved)
             full_moves -= 1;
         change_turn();
-        Piece_t captured = info.captured;
 
         ASSUME(move.flag >= 0 && move.flag <= 12);
         switch (move.flag) {
+            Piece_t captured, moved;
         case moveflag::MOVEFLAG_silent:
-            undo_move<white_moved, moveflag::MOVEFLAG_silent>(move, captured);
+            captured = info.captured;
+            moved = get_piece_at(move.target).get_type();
+            undo_move<white_moved, moveflag::MOVEFLAG_silent>(move, moved, captured);
             break;
         case moveflag::MOVEFLAG_pawn_ep_capture:
-            undo_move<white_moved, pieces::pawn, moveflag::MOVEFLAG_pawn_ep_capture, pieces::none>(move);
+            undo_move<white_moved, moveflag::MOVEFLAG_pawn_ep_capture>(move, pieces::pawn, pieces::none);
             break;
         case moveflag::MOVEFLAG_long_castling:
-            undo_move<white_moved, pieces::king, moveflag::MOVEFLAG_long_castling, pieces::none>(move);
+            undo_move<white_moved, moveflag::MOVEFLAG_long_castling>(move, pieces::king, pieces::none);
             break;
         case moveflag::MOVEFLAG_short_castling:
-            undo_move<white_moved, pieces::king, moveflag::MOVEFLAG_short_castling, pieces::none>(move);
+            undo_move<white_moved, moveflag::MOVEFLAG_short_castling>(move, pieces::king, pieces::none);
             break;
         case moveflag::MOVEFLAG_promote_queen:
-            undo_move<white_moved, pieces::pawn, moveflag::MOVEFLAG_promote_queen>(move, captured);
+            captured = info.captured;
+            undo_move<white_moved, moveflag::MOVEFLAG_promote_queen>(move, pieces::pawn, captured);
             break;
         case moveflag::MOVEFLAG_promote_knight:
-            undo_move<white_moved, pieces::pawn, moveflag::MOVEFLAG_promote_knight>(move, captured);
+            captured = info.captured;
+            undo_move<white_moved, moveflag::MOVEFLAG_promote_knight>(move, pieces::pawn, captured);
             break;
         case moveflag::MOVEFLAG_promote_bishop:
-            undo_move<white_moved, pieces::pawn, moveflag::MOVEFLAG_promote_bishop>(move, captured);
+            captured = info.captured;
+            undo_move<white_moved, moveflag::MOVEFLAG_promote_bishop>(move, pieces::pawn, captured);
             break;
         case moveflag::MOVEFLAG_promote_rook:
-            undo_move<white_moved, pieces::pawn, moveflag::MOVEFLAG_promote_rook>(move, captured);
+            captured = info.captured;
+            undo_move<white_moved, moveflag::MOVEFLAG_promote_rook>(move, pieces::pawn, captured);
             break;
         case moveflag::MOVEFLAG_null_move:
             if constexpr (!white_moved)
                 full_moves += 1;
             break; // do nothing.
         default:
-            undo_move<white_moved, moveflag::MOVEFLAG_silent>(move, captured);
+            moved = get_piece_at(move.target).get_type();
+            captured = info.captured;
+            undo_move<white_moved, moveflag::MOVEFLAG_silent>(move, moved, captured);
             break;
         }
     }
@@ -536,20 +474,22 @@ struct Board {
      * @param[in] turn_color Color of the king to be check if in check
      * @return True if checked, false if not in check
      */
-    template <bool is_white> constexpr inline bool king_checked() const {
-        BB king_bb = get_piece_bb<pieces::king, is_white>();
+    template <bool is_white, bool include_king = false> constexpr inline bool king_checked() const {
+        BB king_bb = get_piece_bb<is_white>(pieces::king);
         uint8_t kingsq = BitBoard::lsb(king_bb);
         BB occ = occupancy();
-        if ((movegen::knight_atk(kingsq) & get_piece_bb<pieces::knight, !is_white>()) > 0)
+        if ((movegen::knight_atk(kingsq) & get_piece_bb<!is_white>(pieces::knight)))
             return true;
-        if ((movegen::bishop_atk(kingsq, occ) & (get_piece_bb<pieces::bishop, !is_white>() | get_piece_bb<pieces::queen, !is_white>())) > 0)
+        if ((movegen::bishop_atk(kingsq, occ) & (get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::queen))))
             return true;
-        if ((movegen::rook_atk(kingsq, occ) & (get_piece_bb<pieces::rook, !is_white>() | get_piece_bb<pieces::queen, !is_white>())) > 0)
+        if ((movegen::rook_atk(kingsq, occ) & (get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen))))
             return true;
-        if ((movegen::pawn_atk_bb<is_white>(king_bb) & get_piece_bb<pieces::pawn, !is_white>()) > 0)
+        if ((movegen::pawn_atk_bb<is_white>(king_bb) & get_piece_bb<!is_white>(pieces::pawn)))
             return true;
-        if ((movegen::king_atk(kingsq) & get_piece_bb<pieces::king, !is_white>()) > 0)
-            return true;
+        if constexpr (include_king) {
+            if ((movegen::king_atk(kingsq) & get_piece_bb<!is_white>(pieces::king)))
+                return true;
+        }
         return false;
     }
     /**
@@ -561,13 +501,13 @@ struct Board {
      * @return BB of the pieces checking the king.
      */
     template <bool is_white> constexpr inline BB king_checkers() const {
-        BB king_bb = get_piece_bb<pieces::king, is_white>();
+        BB king_bb = get_piece_bb<is_white>(pieces::king);
         uint8_t kingsq = BitBoard::lsb(king_bb);
         BB occ = occupancy();
-        BB checkers = (movegen::knight_atk(kingsq) & get_piece_bb<pieces::knight, !is_white>());
-        checkers |= movegen::bishop_atk(kingsq, occ) & (get_piece_bb<pieces::bishop, !is_white>() | get_piece_bb<pieces::queen, !is_white>());
-        checkers |= movegen::rook_atk(kingsq, occ) & (get_piece_bb<pieces::rook, !is_white>() | get_piece_bb<pieces::queen, !is_white>());
-        checkers |= movegen::pawn_atk_bb<is_white>(king_bb) & get_piece_bb<pieces::pawn, !is_white>();
+        BB checkers = (movegen::knight_atk(kingsq) & get_piece_bb<!is_white>(pieces::knight));
+        checkers |= movegen::bishop_atk(kingsq, occ) & (get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::queen));
+        checkers |= movegen::rook_atk(kingsq, occ) & (get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen));
+        checkers |= movegen::pawn_atk_bb<is_white>(king_bb) & get_piece_bb<!is_white>(pieces::pawn);
         return checkers;
     }
 
@@ -579,24 +519,27 @@ struct Board {
      * @param moves array containing moves
      * @return * size_t: number of legal moves in array.
      */
-    template <SearchType stype, bool is_white> size_t get_moves(std::array<Move, max_legal_moves> &moves) {
-        BB king_attackers = king_checkers<is_white>();
-        uint8_t count = BitBoard::bitcount(king_attackers);
-        if (count == 0) {
-            return get_moves<stype, no_check, is_white>(moves, king_attackers);
-        } else if (count == 1) {
-            if (king_attackers &
-                (get_piece_bb<pieces::bishop, !is_white>() | get_piece_bb<pieces::rook, !is_white>() | get_piece_bb<pieces::queen, !is_white>())) {
-                return get_moves<stype, slider_check, is_white>(moves, king_attackers);
-            } else {
-                return get_moves<stype, single_check, is_white>(moves, king_attackers);
-            }
+    template <SearchType stype, bool is_white> size_t get_moves(std::span<Move> moves, bool in_check) {
+        if (!in_check) {
+            return get_moves<stype, no_check, is_white>(moves, 0);
         } else {
-            return get_moves<stype, double_check, is_white>(moves, king_attackers);
+            BB king_attackers = king_checkers<is_white>();
+            if (BitBoard::bb_onebit(king_attackers)) {
+                if (king_attackers &
+                    (get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen))) {
+                    return get_moves<stype, slider_check, is_white>(moves, king_attackers);
+                } else {
+                    return get_moves<stype, single_check, is_white>(moves, king_attackers);
+                }
+            } else {
+                return get_moves<stype, double_check, is_white>(moves, king_attackers);
+            }
         }
     }
-    template <SearchType stype, check_type ctype, bool is_white> size_t get_moves(std::array<Move, max_legal_moves> &moves, BB king_attackers) {
-        uint8_t kingsq = BitBoard::lsb(get_piece_bb<pieces::king, is_white>());
+
+    template <SearchType stype, check_type ctype, bool is_white> size_t get_moves(std::span<Move> moves, BB king_attackers) {
+
+        uint8_t kingsq = BitBoard::lsb(get_piece_bb<is_white>(pieces::king));
         uint8_t color = is_white ? pieces::white : pieces::black;
         BB friendly_bb = occupancy<is_white>();
         BB enemy_bb = occupancy<!is_white>();
@@ -604,7 +547,7 @@ struct Board {
                                             color); // Already disqualifies squares that are attacked by the enemy so do not need to check for move legality.
         size_t num_moves = 0;
         if constexpr (!stype.gen_captures()) {
-            to_squares &= (!enemy_bb);
+            to_squares &= (~enemy_bb);
         }
         if constexpr (!stype.gen_quiet()) {
             to_squares &= enemy_bb;
@@ -615,18 +558,18 @@ struct Board {
             return num_moves;
         } else { // In case of check, valid moves are: Move king, block the checker if a ray piece, or capture the piece.
             BB occ = friendly_bb | enemy_bb;
-            BB queen_bb = get_piece_bb<pieces::queen, is_white>();
-            BB bishop_bb = get_piece_bb<pieces::bishop, is_white>();
-            BB rook_bb = get_piece_bb<pieces::rook, is_white>();
-            BB pawn_bb = get_piece_bb<pieces::pawn, is_white>();
-            BB knight_bb = get_piece_bb<pieces::knight, is_white>();
-            BB ep_bb = en_passant ? BitBoard::one_high(en_passant_square) : 0;
+            BB queen_bb = get_piece_bb<is_white>(pieces::queen);
+            BB bishop_bb = get_piece_bb<is_white>(pieces::bishop);
+            BB rook_bb = get_piece_bb<is_white>(pieces::rook);
+            BB pawn_bb = get_piece_bb<is_white>(pieces::pawn);
+            BB knight_bb = get_piece_bb<is_white>(pieces::knight);
+            BB ep_bb = en_passant_square ? BitBoard::one_high(en_passant_square) : 0;
 
             // Compute pins
             BB rook_xraymask = magic::get_rook_xray_atk_bb(kingsq, occ);
             BB bishop_xraymask = magic::get_bishop_xray_atk_bb(kingsq, occ);
-            BB enemy_rooks = get_piece_bb<pieces::rook, !is_white>() | get_piece_bb<pieces::queen, !is_white>();
-            BB enemy_bishops = get_piece_bb<pieces::bishop, !is_white>() | get_piece_bb<pieces::queen, !is_white>();
+            BB enemy_rooks = get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen);
+            BB enemy_bishops = get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::queen);
             // If any enemy queens, bishops or rooks are present in these masks, pieces are pinned.
             BB pinning_rooks = enemy_rooks & rook_xraymask;
             BB pinrooktemp = pinning_rooks;
@@ -673,7 +616,7 @@ struct Board {
         if constexpr (p == pieces::none) {
             return std::nullopt;
         } else if constexpr (p == pieces::king) {
-            uint8_t kingloc = BitBoard::lsb(get_piece_bb<pieces::king, is_white>());
+            uint8_t kingloc = BitBoard::lsb(get_piece_bb<is_white>(pieces::king));
             BB king_atk = movegen::king_atk(kingloc) & ~(get_atk_bb<!is_white, false>());
             if ((king_atk & BitBoard::one_high(to_sq)) > 0) {
                 return Move(kingloc, to_sq);
@@ -688,7 +631,7 @@ struct Board {
             } else {
                 atk = movegen::get_atk_bb<p, is_white>(to_sq, occ);
             }
-            BB overlap = atk & get_piece_bb<p, is_white>();
+            BB overlap = atk & get_piece_bb<is_white>(p);
             if (overlap > 0) {
                 uint8_t from = BitBoard::lsb(overlap);
                 if constexpr (p == pieces::pawn)
@@ -712,7 +655,6 @@ struct Board {
     void reset() {
         castleinfo = err_val8;
         turn_color = err_val8;
-        en_passant = false;
         en_passant_square = 0;
         check = 0;
         ply_moves = err_val8;
@@ -741,7 +683,10 @@ struct Board {
 
     inline Piece get_piece_at(uint8_t row, uint8_t col) const { return get_piece_at(NotationInterface::idx(row, col)); }
 
-    inline Piece get_piece_at(uint8_t square) const { return game_board[square]; }
+    inline Piece get_piece_at(uint8_t square) const {
+        ASSUME(square < 64);
+        return game_board[square];
+    }
 
     bool is_square_empty(uint8_t square) const;
 
@@ -773,7 +718,7 @@ struct Board {
      * @tparam p
      * @return constexpr uint8_t
      */
-    template <bool is_white, Piece_t p> inline constexpr uint8_t get_num_pieces() const { return BitBoard::bitcount(get_piece_bb<p, is_white>()); }
+    template <bool is_white> inline constexpr uint8_t get_num_pieces(Piece_t p) const { return BitBoard::bitcount(get_piece_bb<is_white>(p)); }
     void print_piece_loc() const;
 
     /**
@@ -789,13 +734,13 @@ struct Board {
         BB enemy_pieces = occupancy<!for_white>();
         BB occ = (friendly_pieces | enemy_pieces);
         if constexpr (exclude_kingocc)
-            occ &= ~(get_piece_bb<pieces::king, !for_white>());
-        BB queen_bb = get_piece_bb<pieces::queen, for_white>();
-        BB bishop_bb = get_piece_bb<pieces::bishop, for_white>();
-        BB rook_bb = get_piece_bb<pieces::rook, for_white>();
-        BB pawn_bb = get_piece_bb<pieces::pawn, for_white>();
-        BB king_bb = get_piece_bb<pieces::king, for_white>();
-        BB knight_bb = get_piece_bb<pieces::knight, for_white>();
+            occ &= ~(get_piece_bb<!for_white>(pieces::king));
+        BB queen_bb = get_piece_bb<for_white>(pieces::queen);
+        BB bishop_bb = get_piece_bb<for_white>(pieces::bishop);
+        BB rook_bb = get_piece_bb<for_white>(pieces::rook);
+        BB pawn_bb = get_piece_bb<for_white>(pieces::pawn);
+        BB king_bb = get_piece_bb<for_white>(pieces::king);
+        BB knight_bb = get_piece_bb<for_white>(pieces::knight);
 
         bishop_bb = movegen::bishop_atk_bb(bishop_bb | queen_bb, occ);
         rook_bb = movegen::rook_atk_bb(rook_bb | queen_bb, occ);
@@ -812,46 +757,20 @@ struct Board {
      * @tparam is_white get white or black piece
      * @return Bitboard of piece
      */
-    template <Piece_t pval, bool is_white> constexpr inline BB get_piece_bb() const {
-        constexpr uint8_t type = pval & pieces::piece_mask;
-        if constexpr (is_white) {
-            if constexpr (type == pieces::pawn)
-                return white_pawns;
-            else if constexpr (type == pieces::knight)
-                return white_knights;
-            else if constexpr (type == pieces::rook)
-                return white_rooks;
-            else if constexpr (type == pieces::bishop)
-                return white_bishops;
-            else if constexpr (type == pieces::queen)
-                return white_queen;
-            else if constexpr (type == pieces::king)
-                return white_king;
-        } else {
-            if constexpr (type == pieces::pawn)
-                return black_pawns;
-            else if constexpr (type == pieces::knight)
-                return black_knights;
-            else if constexpr (type == pieces::rook)
-                return black_rooks;
-            else if constexpr (type == pieces::bishop)
-                return black_bishops;
-            else if constexpr (type == pieces::queen)
-                return black_queen;
-            else if constexpr (type == pieces::king)
-                return black_king;
-        }
+    template <bool is_white> constexpr inline BB get_piece_bb(Piece_t p) const {
+        ASSUME(p <= pieces::pawn);
+        return color_bb[is_white] & piece_bb[p];
     }
     /**
      * @brief Gets piece bitboard compile time.
      * @tparam pval [Value of piece]
      * @return Bitboard of piece
      */
-    template <Piece_t pval> constexpr inline BB get_piece_bb(uint8_t col) const {
+    constexpr inline BB get_piece_bb(Piece_t p, uint8_t col) const {
         if (col == pieces::white)
-            return get_piece_bb<pval, true>();
+            return get_piece_bb<true>(p);
         else
-            return get_piece_bb<pval, false>();
+            return get_piece_bb<false>(p);
     }
     /**
      * @brief Gets number of pieces of a type and color on the board.
@@ -860,36 +779,34 @@ struct Board {
      * @tparam is_white flag if white or not
      * @return Number of pieces
      */
-    template <Piece_t piece, bool is_white> constexpr inline uint8_t get_piece_cnt() const { return BitBoard::bitcount(get_piece_bb<piece, is_white>()); }
+    template <Piece_t piece, bool is_white> constexpr inline uint8_t get_piece_cnt() const { return BitBoard::bitcount(get_piece_bb<is_white>(piece)); }
 
     constexpr inline BB occupancy() const { return occupancy<true>() | occupancy<false>(); }
     template <bool is_white> constexpr inline BB occupancy() const {
         if constexpr (is_white)
-            return white_pieces;
+            return color_bb[1];
         else
-            return black_pieces;
+            return color_bb[0];
     }
     /**
-     * @brief Gets piece mobility for a given piece type
-     *
+     * @brief Gets piece mobility for a given piece type. Excludes squares if they are targeted by the same piece.
+     *  I.e. to knights going to the same square is only counted once.
      * @tparam Piece_t piece type
      * @tparam omit_pawn_controlled flag if we should omit squares controlled by enemy
      * pawns from the mobility count
      * @tparam is_white flag if piece to check is white or not
      * @return number of squares piece of this type and color can move to.
      */
-    template <Piece_t pval, bool omit_pawn_controlled, bool is_white> constexpr int get_piece_mobility() const { // TODO: Add EP squares, add castling.
-        BB piece_bb = get_piece_bb<pval, is_white>();
-
+    template <Piece_t pval, bool omit_pawn_controlled, bool is_white>
+    constexpr int get_piece_mobility(BB enemy_pawn_atk_bb) const { // TODO: Add EP squares, add castling.
+        BB piece_bb = get_piece_bb<is_white>(pval);
         int mobility = 0;
         BB occ = occupancy();
         BB friendly = occupancy<is_white>();
         if constexpr (omit_pawn_controlled) {
-            BB enemy_pawn_bb = get_piece_bb<pieces::pawn, !is_white>();
-            BB enemy_pawn_atk = movegen::pawn_atk_bb<!is_white>(enemy_pawn_bb);
             BitLoop(piece_bb) {
                 uint8_t sq = BitBoard::lsb(piece_bb);
-                BB piece_atk_bb = movegen::get_atk_bb<pval, is_white>(sq, occ) & ~(friendly | enemy_pawn_atk);
+                BB piece_atk_bb = movegen::get_atk_bb<pval, is_white>(sq, occ) & ~(friendly | enemy_pawn_atk_bb);
                 mobility += BitBoard::bitcount(piece_atk_bb);
             }
         } else {
@@ -902,7 +819,7 @@ struct Board {
         return mobility;
     }
     template <bool is_white> bool has_pawn_promotion() const {
-        BB possible_pawn_promos = movegen::pawn_moves<is_white>(get_piece_bb<pieces::pawn, is_white>() & get_pawn_pre_promote_rank<is_white>(),
+        BB possible_pawn_promos = movegen::pawn_moves<is_white>(get_piece_bb<is_white>(pieces::pawn) & get_pawn_pre_promote_rank<is_white>(),
                                                                 occupancy<is_white>(), occupancy<!is_white>(), 0x0);
         return possible_pawn_promos > 0;
     }
@@ -937,8 +854,7 @@ struct Board {
      * calling this routine
      * @param[in] from from square.
      */
-    template <bool is_white, Piece_t type, SearchType stype>
-    void add_moves(std::array<Move, max_legal_moves> &moves, size_t &num_moves, uint64_t &to_bb, const uint8_t from) {
+    template <bool is_white, Piece_t type, SearchType stype> void add_moves(std::span<Move> moves, size_t &num_moves, uint64_t &to_bb, const uint8_t from) {
         constexpr uint8_t friendly_longsq = is_white ? 0 : 56;
         constexpr uint8_t friendly_shortsq = is_white ? 7 : 63;
         BitLoop(to_bb) {
@@ -961,7 +877,7 @@ struct Board {
                         flag = moveflag::MOVEFLAG_pawn_ep_capture;
                         // Need to check for if move is legal or not.
                         Move testmove = Move(from, lsb, flag);
-                        auto info = do_move<is_white, pieces::pawn, moveflag::MOVEFLAG_pawn_ep_capture, pieces::none>(testmove);
+                        auto info = do_move<is_white, moveflag::MOVEFLAG_pawn_ep_capture>(testmove);
                         bool iskingcheck = king_checked<is_white>();
                         undo_move<is_white>(info, testmove);
                         if (iskingcheck)
@@ -1009,8 +925,8 @@ struct Board {
      * @param[in] turn_color color of player
      */
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
-    void gen_add_all_moves(std::array<Move, max_legal_moves> &moves, size_t &num_moves, uint64_t &piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
-                           const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
+    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t &piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
+                           const uint64_t ep_bb, const BB king_attacker) {
         BB checker_mask = ~0;
         if constexpr (ctype.slider_check) {
             checker_mask = rect_lookup[pi.kingloc][BitBoard::lsb(king_attacker)]; // Allowed to go in between, or to capture
@@ -1028,8 +944,8 @@ struct Board {
         }
         BitLoop(piece_bb) {
             // Compute pins --------------------------
-            BB pin_mask = ~0;                     // mask of allowed squares due to pins
-            BB sqbb = BitBoard::lsb_bb(piece_bb); // BB with only lsb.
+            BB pin_mask = ~0;               // mask of allowed squares due to pins
+            BB sqbb = piece_bb & -piece_bb; // BB with only lsb.
             if (pi.rook_pinmask & sqbb) {
                 // Need to find which piece is pinning us by looping through offending pieces
                 BB temp_rooks = pi.rook_pinners;
@@ -1073,7 +989,7 @@ struct Board {
      * @param[in] friendly_bb Bit board of all friendly pieces
      * @param[in] enemy_bb Bit board of all enemy pieces
      * @param[in] ep_bb En passant bit board
-     * @param[in] castleinfo Integer containing castle information
+     * @param[in castleinfo Integer containing castle information
      * @param[in] turn_color Color of player to eval
      * @return bitboard containing ones in the squares where this piece (or
      * pieces) can move to.
@@ -1124,37 +1040,15 @@ struct Board {
      * @param[in] from index of from square
      * @param[in] to index of to square
      */
-    template <bool is_white, Piece_t piece> constexpr inline void bb_move(const uint8_t from, const uint8_t to) {
+    template <bool is_white> constexpr inline void bb_move(Piece_t p, const uint8_t from, const uint8_t to) {
+        assert(p <= pieces::pawn);
+        ASSUME(from < 64);
+        ASSUME(to < 64);
+        ASSUME(p <= pieces::pawn);
         BB change = BitBoard::one_high(from) | BitBoard::one_high(to);
-        if constexpr (is_white) {
-            white_pieces ^= change;
-            if constexpr (piece == pieces::pawn)
-                white_pawns ^= change;
-            else if constexpr (piece == pieces::bishop)
-                white_bishops ^= change;
-            else if constexpr (piece == pieces::rook)
-                white_rooks ^= change;
-            else if constexpr (piece == pieces::knight)
-                white_knights ^= change;
-            else if constexpr (piece == pieces::queen)
-                white_queen ^= change;
-            else if constexpr (piece == pieces::king)
-                white_king ^= change;
-        } else {
-            black_pieces ^= change;
-            if constexpr (piece == pieces::pawn)
-                black_pawns ^= change;
-            else if constexpr (piece == pieces::bishop)
-                black_bishops ^= change;
-            else if constexpr (piece == pieces::rook)
-                black_rooks ^= change;
-            else if constexpr (piece == pieces::knight)
-                black_knights ^= change;
-            else if constexpr (piece == pieces::queen)
-                black_queen ^= change;
-            else if constexpr (piece == pieces::king)
-                black_king ^= change;
-        }
+
+        piece_bb[p] ^= change;
+        color_bb[is_white] ^= change;
     }
     /**
      * @brief Handles removing piece on bitboard.
@@ -1163,37 +1057,12 @@ struct Board {
      * @param[in] sq index of square to remove piece from
      * @param[in] piece to add
      */
-    template <bool is_white, Piece_t piece> constexpr inline void bb_remove(const uint8_t sq) {
+    template <bool is_white> constexpr inline void bb_remove(Piece_t p, const uint8_t sq) {
+        ASSUME(sq < 64);
+        ASSUME(p <= pieces::pawn);
         BB bb = BitBoard::one_high(sq);
-        if constexpr (is_white) {
-            white_pieces &= ~bb;
-            if constexpr (piece == pieces::pawn)
-                white_pawns &= ~bb;
-            else if constexpr (piece == pieces::bishop)
-                white_bishops &= ~bb;
-            else if constexpr (piece == pieces::rook)
-                white_rooks &= ~bb;
-            else if constexpr (piece == pieces::knight)
-                white_knights &= ~bb;
-            else if constexpr (piece == pieces::queen)
-                white_queen &= ~bb;
-            else if constexpr (piece == pieces::king)
-                white_king &= ~bb;
-        } else {
-            black_pieces &= ~bb;
-            if constexpr (piece == pieces::pawn)
-                black_pawns &= ~bb;
-            else if constexpr (piece == pieces::bishop)
-                black_bishops &= ~bb;
-            else if constexpr (piece == pieces::rook)
-                black_rooks &= ~bb;
-            else if constexpr (piece == pieces::knight)
-                black_knights &= ~bb;
-            else if constexpr (piece == pieces::queen)
-                black_queen &= ~bb;
-            else if constexpr (piece == pieces::king)
-                black_king &= ~bb;
-        }
+        piece_bb[p] &= ~bb;
+        color_bb[is_white] &= ~bb;
     }
     /**
      * @brief Handles moving piece on bitboard.
@@ -1202,37 +1071,12 @@ struct Board {
      * @param[in] from index of from square
      * @param[in] piece to add
      */
-    template <bool is_white, Piece_t piece> constexpr inline void bb_add(const uint8_t sq) {
+    template <bool is_white> constexpr inline void bb_add(Piece_t p, const uint8_t sq) {
+        ASSUME(sq < 64);
+        ASSUME(p <= pieces::pawn);
         BB bb = BitBoard::one_high(sq);
-        if constexpr (is_white) {
-            white_pieces |= bb;
-            if constexpr (piece == pieces::pawn)
-                white_pawns |= bb;
-            else if constexpr (piece == pieces::bishop)
-                white_bishops |= bb;
-            else if constexpr (piece == pieces::rook)
-                white_rooks |= bb;
-            else if constexpr (piece == pieces::knight)
-                white_knights |= bb;
-            else if constexpr (piece == pieces::queen)
-                white_queen |= bb;
-            else if constexpr (piece == pieces::king)
-                white_king |= bb;
-        } else {
-            black_pieces |= bb;
-            if constexpr (piece == pieces::pawn)
-                black_pawns |= bb;
-            else if constexpr (piece == pieces::bishop)
-                black_bishops |= bb;
-            else if constexpr (piece == pieces::rook)
-                black_rooks |= bb;
-            else if constexpr (piece == pieces::knight)
-                black_knights |= bb;
-            else if constexpr (piece == pieces::queen)
-                black_queen |= bb;
-            else if constexpr (piece == pieces::king)
-                black_king |= bb;
-        }
+        piece_bb[p] |= bb;
+        color_bb[is_white] |= bb;
     }
     /**
      * @brief Loud undo moves. These are: Promotion, castling or ep capture.
@@ -1243,93 +1087,31 @@ struct Board {
      * @tparam capture type of piece captured (during promotion)
      * @param[in] move move to restore
      */
-    template <bool white_moved, Piece_t piece, Flag_t flag, Piece_t captured> constexpr void undo_move(const Move move) {
-        if constexpr (flag == moveflag::MOVEFLAG_promote_queen) {
-            add_piece<white_moved, pieces::pawn>(move.source);
-            remove_piece<white_moved, pieces::queen>(move.target);
-        } else if constexpr (flag == moveflag::MOVEFLAG_promote_knight) {
-            add_piece<white_moved, pieces::pawn>(move.source);
-            remove_piece<white_moved, pieces::knight>(move.target);
-        } else if constexpr (flag == moveflag::MOVEFLAG_promote_rook) {
-            add_piece<white_moved, pieces::pawn>(move.source);
-            remove_piece<white_moved, pieces::rook>(move.target);
-        } else if constexpr (flag == moveflag::MOVEFLAG_promote_bishop) {
-            add_piece<white_moved, pieces::pawn>(move.source);
-            remove_piece<white_moved, pieces::bishop>(move.target);
+    template <bool white_moved, Flag_t flag> constexpr void undo_move(const Move move, Piece_t moved, Piece_t captured) {
+        if constexpr (moveflag::is_promotion(flag)) {
+            add_piece<white_moved>(pieces::pawn, move.source);
+            remove_piece<white_moved>(moveflag::promotion_flag<flag>(), move.target);
         } else {
-            move_piece<white_moved, piece>(move.target, move.source);
+            move_piece<white_moved>(moved, move.target, move.source);
         }
         if constexpr (flag == moveflag::MOVEFLAG_pawn_ep_capture) {
             if constexpr (white_moved) // if white to move, the enemy pawn was on square - 8
-                add_piece<!white_moved, pieces::pawn>(move.target - 8);
+                add_piece<!white_moved>(pieces::pawn, move.target - 8);
             else
-                add_piece<!white_moved, pieces::pawn>(move.target + 8);
+                add_piece<!white_moved>(pieces::pawn, move.target + 8);
 
-        } else if constexpr (captured != pieces::none) {
+        } else if (captured != pieces::none) {
             // If capture: restore captured piece
-            add_piece<!white_moved, captured>(move.target);
+            add_piece<!white_moved>(captured, move.target);
         }
 
         if constexpr (flag == moveflag::MOVEFLAG_long_castling) {
-            move_piece<white_moved, pieces::rook>(get_castle_to_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_long_castling>(),
-                                                  get_castle_from_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_long_castling>());
+            move_piece<white_moved>(pieces::rook, get_castle_to_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_long_castling>(),
+                                    get_castle_from_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_long_castling>());
         }
         if constexpr (flag == moveflag::MOVEFLAG_short_castling) {
-            move_piece<white_moved, pieces::rook>(get_castle_to_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_short_castling>(),
-                                                  get_castle_from_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_short_castling>());
-        }
-    }
-
-    template <bool white_moved, Flag_t flag> constexpr void undo_move(const Move move, const Piece_t captured) {
-        Piece_t moved = get_piece_at(move.target).get_type();
-        ASSUME(moved >= 1 && moved <= 6);
-        assert(moved >= 1 && moved <= 6);
-        switch (moved) {
-        case pieces::pawn:
-            undo_move<white_moved, pieces::pawn, flag>(move, captured);
-            break;
-        case pieces::bishop:
-            undo_move<white_moved, pieces::bishop, flag>(move, captured);
-            break;
-        case pieces::knight:
-            undo_move<white_moved, pieces::knight, flag>(move, captured);
-            break;
-        case pieces::rook:
-            undo_move<white_moved, pieces::rook, flag>(move, captured);
-            break;
-        case pieces::queen:
-            undo_move<white_moved, pieces::queen, flag>(move, captured);
-            break;
-        case pieces::king:
-            undo_move<white_moved, pieces::king, flag>(move, captured);
-            break;
-        default:
-            __builtin_unreachable();
-        }
-    }
-    template <bool white_moved, Piece_t piece, Flag_t flag> constexpr void undo_move(const Move move, const Piece_t captured) {
-        ASSUME(captured >= 0 && captured <= 6 && captured != 1);
-        switch (captured) {
-        case pieces::none:
-            undo_move<white_moved, piece, flag, pieces::none>(move);
-            break;
-        case pieces::pawn:
-            undo_move<white_moved, piece, flag, pieces::pawn>(move);
-            break;
-        case pieces::bishop:
-            undo_move<white_moved, piece, flag, pieces::bishop>(move);
-            break;
-        case pieces::knight:
-            undo_move<white_moved, piece, flag, pieces::knight>(move);
-            break;
-        case pieces::rook:
-            undo_move<white_moved, piece, flag, pieces::rook>(move);
-            break;
-        case pieces::queen:
-            undo_move<white_moved, piece, flag, pieces::queen>(move);
-            break;
-        default:
-            __builtin_unreachable();
+            move_piece<white_moved>(pieces::rook, get_castle_to_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_short_castling>(),
+                                    get_castle_from_sq<white_moved, pieces::rook, moveflag::MOVEFLAG_short_castling>());
         }
     }
 };

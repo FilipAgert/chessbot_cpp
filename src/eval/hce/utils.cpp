@@ -10,18 +10,18 @@ template <bool one_sided, bool is_white> int get_phase(const Board &board) {
     constexpr int max = one_sided ? 128 : 256;
     int phase = one_sided ? total_phase / 2 : total_phase;
     if constexpr ((one_sided && is_white) || !one_sided) {
-        phase -= board.get_num_pieces<true, pieces::queen>() * queen_phase;
-        phase -= board.get_num_pieces<true, pieces::rook>() * rook_phase;
-        phase -= board.get_num_pieces<true, pieces::knight>() * knight_phase;
-        phase -= board.get_num_pieces<true, pieces::bishop>() * bishop_phase;
-        phase -= board.get_num_pieces<true, pieces::pawn>() * pawn_phase;
+        phase -= board.get_num_pieces<true>(pieces::queen) * queen_phase;
+        phase -= board.get_num_pieces<true>(pieces::rook) * rook_phase;
+        phase -= board.get_num_pieces<true>(pieces::knight) * knight_phase;
+        phase -= board.get_num_pieces<true>(pieces::bishop) * bishop_phase;
+        phase -= board.get_num_pieces<true>(pieces::pawn) * pawn_phase;
     }
     if constexpr ((one_sided && (!is_white)) || (!one_sided)) {
-        phase -= board.get_num_pieces<false, pieces::queen>() * queen_phase;
-        phase -= board.get_num_pieces<false, pieces::rook>() * rook_phase;
-        phase -= board.get_num_pieces<false, pieces::knight>() * knight_phase;
-        phase -= board.get_num_pieces<false, pieces::bishop>() * bishop_phase;
-        phase -= board.get_num_pieces<false, pieces::pawn>() * pawn_phase;
+        phase -= board.get_num_pieces<false>(pieces::queen) * queen_phase;
+        phase -= board.get_num_pieces<false>(pieces::rook) * rook_phase;
+        phase -= board.get_num_pieces<false>(pieces::knight) * knight_phase;
+        phase -= board.get_num_pieces<false>(pieces::bishop) * bishop_phase;
+        phase -= board.get_num_pieces<false>(pieces::pawn) * pawn_phase;
     }
     phase = std::max(0, phase);
     return (phase * max + (total_phase / 2)) / total_phase;

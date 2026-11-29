@@ -177,7 +177,8 @@ void UCIInterface::process_go_command(std::string command, bool assign_worker) {
             }
         }
     }
-    TimeControl rem_time = TimeControl({.wtime = wtime, .btime = btime, .winc = winc, .binc = binc, .ponder = ponder, .movetime = movetime});
+    TimeControl rem_time =
+        TimeControl({.wtime = wtime, .btime = btime, .winc = winc, .binc = binc, .ponder = ponder, .infinite = depth.has_value(), .movetime = movetime});
     engine.start_thinking(rem_time, depth, rem_time.ponder, assign_worker); // Enter ponder loop
     // UCIInterface::send_info_if_has();
     // UCIInterface::send_bestmove();
@@ -251,7 +252,7 @@ void UCIInterface::process_ponderhit_command() { engine.ponderhit(); }
 void UCIInterface::send_bestmove(bool pondering) {
     Move bestmove = engine.get_bestmove();
     assert(bestmove.is_valid());
-    if (!bestmove.is_valid() || !engine.get_board().is_move_legal(bestmove)) {
+    if (!bestmove.is_valid() || !engine.get_board().is_move_legal_expensive(bestmove)) {
         throw std::runtime_error("Invalid move!" + bestmove.toString());
     }
     Move pondermove = engine.get_pondermove();
@@ -335,9 +336,9 @@ void UCIInterface::process_self_command(Eval::Eval &eval, std::string command) {
     for (int i = 0; i < nummoves; i++) {
         process_go_command("wtime 1000 btime 1000 winc 0 binc 0", false);
         Move bestmove = engine.get_bestmove();
-        if (bestmove.is_valid() && engine.get_board().is_move_legal(bestmove))
+        if (bestmove.is_valid() && engine.get_board().is_move_legal_expensive(bestmove))
             comm.append(" " + bestmove.toString());
-        else if (!engine.get_board().is_move_legal((bestmove))) {
+        else if (!engine.get_board().is_move_legal_expensive((bestmove))) {
 
             std::cout << "Bestmove sent was not legal: " << bestmove.toString() << std::endl;
             comm = fen + " moves";
