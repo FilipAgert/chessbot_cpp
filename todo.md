@@ -1,3 +1,11 @@
+# to benchmark:
+- Benchmark adding SEE break early condition. It may affect delta_pruning in qsearch.
+- Tune search parameters. How?
+- Shift killer moves instead of destroying them on new search.
+- SEE on quiets?
+- Benchmark bad captures before quiets but after killers.
+    We would avoid move generation for quiets.
+
 # Toolkits
 
 - Make a new executeable which directly runs searches. We can track depth reached, quiesence depth reached, total nodes evaluated and time taken.
@@ -14,20 +22,9 @@ Manage time better
   PV stable over several iterations
   If high effort spent in PV node, can use as signal (e.g. mark effort in each node by order in root search.)
   Do not allow when root is failing low.
-  
+
 - If unstable search, extend
   PV changed or cp changed by > 20, extend time
-
-# Search
-
-High priority
-
-- Save move generation if possible. We can try to use TT or killer moves first - if legal.
-    The savings may be negligble as the move generation is fairly quick.
-
-## Quiesence
-
-- Null move pruning?
 
 ## Move ordering
 
@@ -36,27 +33,6 @@ High priority
     Causing a beta-cutoff with value saying we will get a mate. These are ranked higher than killers.
 
 # Evaluation
-
-High priority:
-
-- Pawn structure eval. Use a transposition table keyed only on pawns for this.
-  - Update hash incrementally.
-- Full tapered eval.
-
-- Rooks on open files / doubled rooks
-
-- King safety
-  - Pawn shield only for castled king
-  - Open files near king bad
-
-Medium priority
-
-Make eval handle a loss of material better:
-If only opponent has material to win:
-clamp score in ]-inf, -1]
-this gives us incentive to draw.
-E.g. one game I saw we had knight vs pawn.
-We can never win, so its worth it to sack the knight for the pawn.
 
 - Replace eval by neural network.
 
