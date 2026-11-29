@@ -8,8 +8,8 @@ fastchess/
 opening_books/
 engines
 results
-
-
+uci_interface.txt
+tools/bench/fen_benchmarks.txt
 # Build folders
 bin/
 build/
