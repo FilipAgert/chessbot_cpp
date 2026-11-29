@@ -10,11 +10,16 @@
  *
  */
 #pragma once
-#include "texel/core.h"
 #include <optional>
 #include <string>
 #include <vector>
-namespace Texel {
+namespace Utils {
+enum class Result { White = 1, Draw = 0, Black = -1 };
+struct Position {
+    std::string fen;
+    Result res;
+    std::optional<int> eval;
+};
 static const char DEL = ',';
 std::vector<Position> read_dataset(const std::string &filename, std::optional<int> num_fens);
-}  // namespace Texel
+} // namespace Utils

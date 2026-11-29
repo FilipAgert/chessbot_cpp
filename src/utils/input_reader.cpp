@@ -1,5 +1,4 @@
-#include "texel/input_reader.h"
-#include "texel/core.h"
+#include "utils/input_reader.h"
 #include "utils/file.h"
 #include "utils/str.h"
 
@@ -7,7 +6,7 @@
 #include <optional>
 #include <stdexcept>
 
-namespace Texel {
+namespace Utils {
 
 namespace {
 
@@ -111,4 +110,4 @@ std::vector<Position> read_dataset(const std::string &filename, std::optional<in
     return positions;
 }
 
-} // namespace Texel
+} // namespace Utils

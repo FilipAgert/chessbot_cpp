@@ -40,6 +40,8 @@ constexpr MoveScore make_score(int16_t score, uint8_t movetype) { return MoveSco
 
 constexpr uint8_t get_movetype(MoveScore s) { return uint32_t(s) >> 16; }
 
+template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board);
+template <bool is_white> std::pair<int16_t, bool> see(Move move, Board &board);
 static const std::array<uint16_t, 7> moveorder_piecevals = {0, std::numeric_limits<int16_t>::max() / 2, 900, 500, 300, 300, 100};
 /**
  * @brief Rate move by Heuristics

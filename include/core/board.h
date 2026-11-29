@@ -772,6 +772,7 @@ struct alignas(64) Board {
         else
             return get_piece_bb<false>(p);
     }
+    constexpr inline BB get_piece_bb(Piece_t p) const { return piece_bb[p]; }
     /**
      * @brief Gets number of pieces of a type and color on the board.
      *

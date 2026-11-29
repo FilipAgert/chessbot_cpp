@@ -1,9 +1,11 @@
 // Copyright 2025 Filip Agert
 #include "search/moveorder.h"
+#include "bitboard.h"
 #include "core/board.h"
 #include "core/move.h"
 #include "killers.h"
 #include "movegen.h"
+#include "piece.h"
 #include "utils/constants.h"
 #include <algorithm>
 #include <array>
@@ -18,18 +20,113 @@ template <bool is_white> int16_t see(int to, Board &board) {
 
         uint8_t captured = move.value().flag != moveflag::MOVEFLAG_pawn_ep_capture ? info.captured : pieces::pawn;
         assert(info.captured <= 6);
-        uint8_t promoscore = move.value().is_promotion() ? moveorder_piecevals[move.value().get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
+        int16_t promoscore = move.value().is_promotion() ? moveorder_piecevals[move.value().get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
         value = std::max(0, moveorder_piecevals[captured] + promoscore - see<!is_white>(to, board));
         board.undo_move<is_white>(info, move.value());
     }
     return value;
 }
+
+template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board) {
+    uint8_t captured = move.flag != moveflag::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.target).get_type() : pieces::pawn;
+    uint8_t moved = board.get_piece_at(move.source).get_type();
+    uint8_t piece_on_square = !move.is_promotion() ? moved : move.get_promotion();
+    int16_t promoscore = move.is_promotion() ? moveorder_piecevals[move.get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
+    int16_t value = moveorder_piecevals[captured] + promoscore;
+
+    // SEE-loop: Start from pawns: compute atk bb. If any
+    BB occupancy = (board.occupancy() ^ BitBoard::one_high(move.source)) &
+                   ~(move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? BitBoard::one_high(move.target + (is_white ? (-8) : 8)) : 0);
+    BB queens = board.get_piece_bb(pieces::queen);
+    BB rooks = board.get_piece_bb(pieces::rook) | queens;
+    BB bishops = board.get_piece_bb(pieces::bishop) | queens;
+
+    BB attackers = (movegen::get_atk_bb<false>(move.target, 0, pieces::pawn) & board.get_piece_bb<true>(pieces::pawn)) |
+                   (movegen::get_atk_bb<true>(move.target, 0, pieces::pawn) & board.get_piece_bb<false>(pieces::pawn)) |
+                   (movegen::get_atk_bb<true>(move.target, 0, pieces::knight) & board.get_piece_bb(pieces::knight)) |
+                   (movegen::get_atk_bb<true>(move.target, 0, pieces::king) & (board.get_piece_bb(pieces::king))) |
+                   (movegen::get_atk_bb<true>(move.target, occupancy, pieces::bishop) & bishops) |
+                   (movegen::get_atk_bb<true>(move.target, occupancy, pieces::rook) & rooks);
+
+    attackers &= occupancy;
+    BB stm_occ[2] = {board.occupancy<false>() & occupancy, board.occupancy<true>() & occupancy};
+    bool stm = !is_white;
+    // exit early if no enemy attackers.
+    if (!(attackers & stm_occ[stm]))
+        return {value, board.is_move_quiet(move)};
+
+    int16_t gain[32];
+
+    int row = NotationInterface::row(move.target);
+    gain[0] = value;
+    int turn = 1;
+    for (; turn < 32; turn++, stm = !stm) {
+        BB our_attackers = attackers & stm_occ[stm];
+        if (!our_attackers)
+            break;
+
+        uint8_t next_piece = 0;
+        int16_t capture_val = moveorder_piecevals[piece_on_square];
+        BB lsb = 0;
+
+        for (uint8_t p : {pieces::pawn, pieces::knight, pieces::bishop, pieces::rook, pieces::queen, pieces::king}) {
+            BB subset = our_attackers & board.get_piece_bb(p, stm ? pieces::white : pieces::black);
+            if (subset) {
+                if (p == pieces::king && (attackers & stm_occ[!stm])) {
+                    // Opponent still has attackers, king cannot capture!
+                    next_piece = 0;
+                } else {
+                    lsb = BitBoard::clear_lsb(subset) ^ subset;
+                    next_piece = p;
+                }
+                break;
+            }
+        }
+        if (!next_piece)
+            break;
+        // promotion.
+        if (next_piece == pieces::pawn && (row == 0 || row == 7)) {
+            capture_val += moveorder_piecevals[pieces::queen] - moveorder_piecevals[pieces::pawn];
+            next_piece = pieces::queen;
+        }
+
+        gain[turn] = capture_val - gain[turn - 1];
+        // exit early.
+        // if we were in the red, and this capture still has us in the red, there is no point in us continuing,
+        // since we wouldn't take this exchange anyway (stack unwinding later).
+        // if (std::max<int16_t>(-gain[turn - 1], gain[turn]) < 0) {
+        //     turn++;
+        //     break;
+        // }
+
+        occupancy ^= lsb;
+        stm_occ[stm] ^= lsb;
+        // only recompute attackers if the piece moved changed anything.
+        if (next_piece == pieces::pawn || next_piece == pieces::bishop || next_piece == pieces::queen) {
+            attackers |= movegen::get_atk_bb<true>(move.target, occupancy, pieces::bishop) & bishops;
+        }
+        if (next_piece == pieces::rook || next_piece == pieces::queen) {
+            attackers |= movegen::get_atk_bb<true>(move.target, occupancy, pieces::rook) & rooks;
+        }
+        attackers &= occupancy;
+
+        piece_on_square = next_piece;
+    }
+    // stack unwinding:
+    // players can decide to stop trading early if it benefits them.
+    while (--turn > 0) {
+        gain[turn - 1] = -std::max<int16_t>(-gain[turn - 1], gain[turn]);
+    }
+
+    return {gain[0], board.is_move_quiet(move)};
+}
+
 template <bool is_white> std::pair<int16_t, bool> see(Move move, Board &board) {
     RestoreMoveInfo info = board.do_move<is_white>(move);
     // TODO: Do not build hash delta here. maybe template parameter.
     uint8_t captured = move.flag != moveflag::MOVEFLAG_pawn_ep_capture ? info.captured : pieces::pawn;
 
-    uint8_t promoscore = move.is_promotion() ? moveorder_piecevals[move.get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
+    int16_t promoscore = move.is_promotion() ? moveorder_piecevals[move.get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
     int16_t value = moveorder_piecevals[captured] + promoscore - see<!is_white>(move.target, board);
     board.undo_move<is_white>(info, move);
     return {value, true};
@@ -132,7 +229,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     i--;
                     continue; // recheck.
                 }
-                auto [score, _] = see<is_white>(move, board);
+                auto [score, _] = see_bb<is_white>(move, board);
                 uint8_t flag = 0;
                 if (score > 0)
                     flag = ScoreType::SEE;
@@ -297,6 +394,8 @@ template std::optional<next_val> MovePicker<true>::next<true>(bool);
 template std::optional<next_val> MovePicker<false>::next<true>(bool);
 template std::optional<next_val> MovePicker<true>::next<false>(bool);
 template std::optional<next_val> MovePicker<false>::next<false>(bool);
+template std::pair<int16_t, bool> see_bb<true>(Move, Board &);
+template std::pair<int16_t, bool> see_bb<false>(Move, Board &);
 template void move_heuristics<true>(std::array<Move, max_legal_moves> &moves, std::array<MoveScore, max_legal_moves> &scores, size_t num_moves, Board &board,
                                     std::optional<Move> tt_move, const History &history, const KillerMoves);
 template void move_heuristics<false>(std::array<Move, max_legal_moves> &moves, std::array<MoveScore, max_legal_moves> &scores, size_t num_moves, Board &board,
