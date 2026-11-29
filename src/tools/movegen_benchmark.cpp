@@ -2,6 +2,7 @@
 #include "tools/movegen_benchmark.h"
 #include "core/board.h"
 #include "core/move.h"
+#include "countermove_history.h"
 #include "eval/eval.h"
 #include "killers.h"
 #include "moveorder.h"
@@ -26,6 +27,8 @@ int movegen_benchmark::gen_num_moves(Board state, int depth, int print_depth, st
         return recurse_moves<false>(state, print_depth, 1, depth, eval);
 }
 const static History history;
+const static CounterMoveHistory hst;
+const static Move prevmove;
 static std::array<MoveOrder::MoveScore, max_legal_moves> scores_work;
 std::array<std::array<Move, max_legal_moves>, 32> movegen_benchmark::move_arr;
 static KillerMoves killers_work;
@@ -36,7 +39,7 @@ int movegen_benchmark::recurse_moves(Board &state, int print_depth, int curr_dep
     bool checked = state.king_checked<is_white>();
     if (curr_depth == to_depth)
         return state.get_moves<full_search, is_white>(movegen_benchmark::move_arr[curr_depth], checked);
-    MoveOrder::MoveGenContext ctx(movegen_benchmark::move_arr[curr_depth], scores_work, state, std::nullopt, killers_work, history, checked);
+    MoveOrder::MoveGenContext ctx(movegen_benchmark::move_arr[curr_depth], scores_work, state, std::nullopt, killers_work, hst, prevmove, history, checked);
     long bla;
     MoveOrder::MovePicker<is_white> picker(std::move(ctx), bla);
     long total_moves = 0;
