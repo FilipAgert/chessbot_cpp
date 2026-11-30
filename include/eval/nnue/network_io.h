@@ -1,7 +1,25 @@
 #pragma once
 #include <Eigen/Core>
 #include <ostream>
+#include <stdexcept>
 namespace Eval::NNUE {
+
+template <typename S> struct ScalarType {};
+
+template <> struct ScalarType<double> {
+    constexpr static std::string_view name = "DOUBLE";
+    static bool convertable(std::string_view from) { return true; }
+};
+template <> struct ScalarType<float> {
+    constexpr static std::string_view name = "FLOAT";
+    static bool convertible(std::string_view from) {
+        if (from == "DOUBLE")
+            return false;
+        return true;
+    }
+};
+
+template <typename T> T convert(double value) {}
 
 struct NetworkWriter {
     explicit NetworkWriter(std::ostream &stream);
@@ -10,7 +28,9 @@ struct NetworkWriter {
     template <typename ValueType> void value(std::string_view name, ValueType v) const { stream << "% " << name << ' ' << '\n'; }
 
     template <typename Derived> void write_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix) const {
-        stream << "% " << name << ' ' << matrix.rows() << ' ' << matrix.cols() << "\n";
+        using Scalar = typename Derived::Scalar;
+
+        stream << "% " << name << ' ' << matrix.rows() << ' ' << matrix.cols() << ' ' << ScalarType<Scalar>::name << "\n";
         for (int row = 0; row < matrix.rows(); ++row) {
             for (int col = 0; col < matrix.cols(); ++col) {
                 stream << matrix(row, col) << '\n';
@@ -28,12 +48,16 @@ struct NetworkReader {
     void expect(std::string_view s) const;
     template <typename ValueType> void expect_value(std::string_view s, ValueType v) const;
     template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix) const {
-        std::string header;
-        int rows, cols;
+        std::string header, scalarname;
 
-        if (!(stream >> header >> rows >> cols) || header != "%" + std::string(name)) {
+        int rows, cols;
+        using Scalar = typename Derived::Scalar;
+
+        if (!(stream >> header >> rows >> cols >> scalarname) || header != "%" + std::string(name)) {
             throw std::runtime_error("Unexpected matrix header");
         }
+        if (!ScalarType<Scalar>::convertible(scalarname))
+            throw std::runtime_error("Incompatible value types!");
 
         if (rows != matrix.rows() || cols != matrix.cols()) {
             throw std::runtime_error("Matrix dimensions do not match");
@@ -41,9 +65,11 @@ struct NetworkReader {
 
         for (int row = 0; row < rows; ++row) {
             for (int col = 0; col < cols; ++col) {
-                if (!(stream >> matrix.derived().coeffRef(row, col))) {
+                double value;
+                if (!(stream >> value))
                     throw std::runtime_error("Failed to read matrix data");
-                }
+
+                matrix.derived().coeffRef(row, col) = convert<Scalar>(scalarname, value);
             }
         }
     }
