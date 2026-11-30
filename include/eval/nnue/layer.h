@@ -10,6 +10,21 @@ struct ClippedReLU {
         return x.template cast<ScalarOut>().cWiseMax(0).cWiseMin(127).eval();
     }
 };
+struct QuantMoid4 {
+    // https://official-stockfish.github.io/docs/nnue-pytorch-wiki/docs/nnue.html#quantmoid4
+    template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
+        auto xa = x.array();
+        auto term = (xa.abs().min(127.0f) - 127.0f).square() / 256.0f;
+        return (xa > 0.0f).select(126.0f - term, term).matrix();
+    }
+};
+template <double k> struct Sigmoid {
+    template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
+        auto xa = x.array();
+        auto term = 1. / (1 + (-k * xa).exp());
+        return term.eval();
+    }
+};
 
 template <int N, typename Activation, typename ScalarIn, typename ScalarOut = ScalarIn> struct ActivationLayer {
     using Input = Eigen::Matrix<ScalarIn, N, 1>;
