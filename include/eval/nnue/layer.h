@@ -32,7 +32,7 @@ template <int N, typename Activation> struct ActivationOp {
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) { return Activation::template apply<ScalarOut>(x); }
 };
 
-template <int N, typename Operation, typename ScalarIn, typename ScalarOut = ScalarIn> struct NonlinearLayer {
+template <int N, typename Operation, typename ScalarIn, typename ScalarOut = ScalarIn> struct TransformLayer {
     static_assert(N % Operation::input_size == 0, "Input size must be divisible by operation input size.");
 
     using Input = Eigen::Matrix<ScalarIn, N, 1>;
