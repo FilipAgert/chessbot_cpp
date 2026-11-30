@@ -2,4 +2,30 @@
 
 #include <Eigen/Core>
 
-namespace Eval::NNUE {}
+namespace Eval::NNUE {
+template <typename... Layers> struct AreCompatible;
+
+template <typename A, typename B, typename... Rest> struct AreCompatible<A, B, Rest...> {
+    static constexpr bool value = A::output_size == B::input_size && std::is_same_v<typename A::Output, typename B::Input> && AreCompatible<B, Rest...>::value;
+};
+
+template <typename A> struct AreCompatible<A> {
+    static constexpr bool value = true;
+};
+
+template <> struct AreCompatible<> {
+    static constexpr bool value = true;
+};
+
+template <typename Accumulator, typename... Layers> struct Network {
+    using FirstLayer = std::tuple_element_t<0, std::tuple<Layers...>>;
+    using LastLayer = std::tuple_element_t<sizeof...(Layers) - 1, std::tuple<Layers...>>;
+    static_assert(std::is_same_v<typename Accumulator::Output, typename FirstLayer::Input>, "Accumulator output does not match first layer input.");
+    static_assert(AreCompatible<Layers...>::value, "Incompatible layers. Check input/output types and sizes.");
+    static_assert(LastLayer::output_size == 1, "Last layer must have size 1");
+
+    Accumulator accumulator;
+    std::tuple<Layers...> layers;
+};
+
+} // namespace Eval::NNUE
