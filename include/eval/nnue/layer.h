@@ -1,34 +1,57 @@
 #pragma once
 #include "eval/nnue/network_io.h"
 #include <Eigen/Core>
+#include <type_traits>
 
 namespace Eval::NNUE {
 struct Identity {
+    static constexpr std::string_view name = "Identity";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) { return x.template cast<ScalarOut>().eval(); }
+
+    static void read(NetworkReader &reader) { reader.expect(name); }
+    static void write(NetworkWriter &writer) { writer.header(name); }
 };
 struct ClippedReLU {
+    static constexpr std::string_view name = "ClippedReLU";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         return x.template cast<ScalarOut>().cWiseMax(0).cWiseMin(127).eval();
     }
+    static void read(NetworkReader &reader) { reader.expect(name); }
+    static void write(NetworkWriter &writer) { writer.header(name); }
 };
 struct QuantMoid4 {
+    static constexpr std::string_view name = "QuantMoid4";
     // https://official-stockfish.github.io/docs/nnue-pytorch-wiki/docs/nnue.html#quantmoid4
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         auto xa = x.array();
         auto term = (xa.abs().min(127.0f) - 127.0f).square() / 256.0f;
         return (xa > 0.0f).select(126.0f - term, term).matrix();
     }
+    static void read(NetworkReader &reader) { reader.expect(name); }
+    static void write(NetworkWriter &writer) { writer.header(name); }
 };
 template <double k> struct Sigmoid {
+    static constexpr std::string_view name = "Sigmoid";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         auto xa = x.array();
         auto term = 1. / (1 + (-k * xa).exp());
         return term.eval();
     }
+    static void read(NetworkReader &reader) {
+        reader.expect(name);
+        reader.expect_value("K", k);
+    }
+    static void write(NetworkWriter &writer) {
+        writer.header(name);
+        writer.value("K", k);
+    }
 };
 template <int N, typename Activation> struct ActivationOp {
     static constexpr int input_size = N;
     static constexpr int output_size = N;
+    static void read(NetworkReader &reader) { Activation::read(reader); }
+    static void write(NetworkWriter &writer) { Activation::write(writer); }
+
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) { return Activation::template apply<ScalarOut>(x); }
 };
 
@@ -41,12 +64,25 @@ template <int N, typename Operation, typename ScalarIn, typename ScalarOut = Sca
     static constexpr int output_size = (N / Operation::input_size) * Operation::output_size;
 
     using Output = Eigen::Matrix<ScalarOut, output_size, 1>;
-    template <typename Stream> void read(Stream &stream) {}        // no-op
-    template <typename Stream> void write(Stream &stream) const {} // no-op
+    static void read(NetworkReader &reader) {
+        reader.expect("TRANSFORM");
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+        reader.expect("OPERATION");
+        Operation::read(reader);
+    }
+    static void write(NetworkWriter &writer) {
+        writer.header("TRANSFORM");
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
+        writer.header("OPERATION");
+        Operation::write(writer);
+    }
     static Output forward(const Input &input) { return Operation::template apply<ScalarOut>(input); }
 };
 
 template <int N> struct MaxPool {
+    static constexpr std::string_view name = "MAXPOOL";
     static constexpr int input_size = N;
     static constexpr int output_size = 1;
 
@@ -63,11 +99,32 @@ template <int N> struct MaxPool {
 
         return result;
     }
+    static void read(NetworkReader &reader) {
+        reader.expect(name);
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+    }
+    static void write(NetworkWriter &writer) {
+        writer.header(name);
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
+    }
 };
 
 template <int N> struct AveragePool {
+    static constexpr std::string_view name = "AVERAGEPOOL";
     static constexpr int input_size = N;
     static constexpr int output_size = 1;
+    static void read(NetworkReader &reader) {
+        reader.expect(name);
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+    }
+    static void write(NetworkWriter &writer) {
+        writer.header(name);
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
+    }
 
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         constexpr int M = Derived::SizeAtCompileTime;
@@ -85,6 +142,7 @@ template <int N> struct AveragePool {
 };
 
 template <int N> struct ProdPool {
+    static constexpr std::string_view name = "PRODPOOL";
     static constexpr int input_size = N;
     static constexpr int output_size = 1;
 
@@ -104,6 +162,16 @@ template <int N> struct ProdPool {
         }
 
         return result;
+    }
+    static void read(NetworkReader &reader) {
+        reader.expect(name);
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+    }
+    static void write(NetworkWriter &writer) {
+        writer.header(name);
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
     }
 };
 
@@ -134,6 +202,11 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
         return PostOp::template apply<ScalarOut>(x);
     }
     void read(NetworkReader &reader) {
+        reader.expect("DENSE");
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+        reader.expect("POSTOP");
+        PostOp::read(reader);
         reader.expect("BIASES");
         reader.read_matrix(biases);
 
@@ -142,6 +215,11 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
     }
 
     void write(NetworkWriter &writer) const {
+        writer.header("DENSE");
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
+        writer.header("POSTOP");
+        PostOp::write(writer);
         writer.header("BIASES");
         writer.write_matrix(biases);
 

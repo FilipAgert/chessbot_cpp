@@ -45,7 +45,7 @@ template <typename... Layers> struct Network {
         std::apply(
             [&](const auto &...layer) {
                 int index = 0;
-                ((writer.header("LAYER " + std::to_string(++index)), layer.write(writer)), ...);
+                ((writer.value("LAYER", ++index), layer.write(writer)), ...);
             },
             layers);
     }
@@ -59,7 +59,7 @@ template <typename... Layers> struct Network {
         std::apply(
             [&](auto &...layer) {
                 int index = 0;
-                ((reader.expect("LAYER " + std::to_string(++index)), layer.read(reader)), ...);
+                ((reader.expect_value("LAYER", ++index), layer.read(reader)), ...);
             },
             layers);
     }
