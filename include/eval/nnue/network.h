@@ -1,5 +1,6 @@
 #pragma once
 
+#include "eval/nnue/network_io.h"
 #include <Eigen/Core>
 
 namespace Eval::NNUE {
@@ -37,6 +38,31 @@ template <typename... Layers> struct Network {
 
     std::tuple<Layers...> layers;
     template <typename Input> auto forward(const Input &input) const { return forward_impl<0>(input, layers); }
+
+    void write(NetworkWriter &writer) const {
+        writer.value("NLAYERS", sizeof...(Layers));
+
+        std::apply(
+            [&](const auto &...layer) {
+                int index = 0;
+                ((writer.header("LAYER " + std::to_string(++index)), layer.write(writer)), ...);
+            },
+            layers);
+    }
+
+    void read(NetworkReader &reader) {
+        const int n_layers = reader.template read_value<int>("NLAYERS");
+
+        if (n_layers != sizeof...(Layers))
+            throw std::runtime_error("Network layer count mismatch");
+
+        std::apply(
+            [&](auto &...layer) {
+                int index = 0;
+                ((reader.expect("LAYER " + std::to_string(++index)), layer.read(reader)), ...);
+            },
+            layers);
+    }
 };
 
 } // namespace Eval::NNUE

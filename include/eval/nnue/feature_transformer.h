@@ -1,5 +1,6 @@
 #pragma once
 #include "eval/nnue/feature.h"
+#include "eval/nnue/network_io.h"
 #include <Eigen/Core>
 
 namespace Eval::NNUE {
@@ -24,5 +25,21 @@ template <typename Accumulator> struct FeatureTransformer {
 
     void refresh(Accumulator &acc, const Board &board) const;
     void update(Accumulator &acc, const Feature feature, Scalar sign) const;
+
+    void write(NetworkWriter &writer) const {
+        writer.header("BIASES");
+        writer.write_matrix(biases);
+
+        writer.header("WEIGHTS");
+        writer.write_matrix(weights);
+    }
+
+    void read(NetworkReader &reader) const {
+        reader.expect("BIASES");
+        reader.read_matrix(biases);
+
+        reader.expect("WEIGHTS");
+        reader.read_matrix(weights);
+    }
 };
 } // namespace Eval::NNUE

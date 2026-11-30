@@ -1,4 +1,5 @@
 #pragma once
+#include "eval/nnue/network_io.h"
 #include <Eigen/Core>
 
 namespace Eval::NNUE {
@@ -28,7 +29,6 @@ template <double k> struct Sigmoid {
 template <int N, typename Activation> struct ActivationOp {
     static constexpr int input_size = N;
     static constexpr int output_size = N;
-
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) { return Activation::template apply<ScalarOut>(x); }
 };
 
@@ -41,7 +41,8 @@ template <int N, typename Operation, typename ScalarIn, typename ScalarOut = Sca
     static constexpr int output_size = (N / Operation::input_size) * Operation::output_size;
 
     using Output = Eigen::Matrix<ScalarOut, output_size, 1>;
-
+    template <typename Stream> void read(Stream &stream) {}        // no-op
+    template <typename Stream> void write(Stream &stream) const {} // no-op
     static Output forward(const Input &input) { return Operation::template apply<ScalarOut>(input); }
 };
 
@@ -131,6 +132,21 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
         auto x = biases + weights * input.template cast<ScalarOut>();
 
         return PostOp::template apply<ScalarOut>(x);
+    }
+    void read(NetworkReader &reader) {
+        reader.expect("BIASES");
+        reader.read_matrix(biases);
+
+        reader.expect("WEIGHTS");
+        reader.read_matrix(weights);
+    }
+
+    void write(NetworkWriter &writer) const {
+        writer.header("BIASES");
+        writer.write_matrix(biases);
+
+        writer.header("WEIGHTS");
+        writer.write_matrix(weights);
     }
 };
 } // namespace Eval::NNUE

@@ -1,0 +1,36 @@
+#pragma once
+#include "eval/nnue/network_io.h"
+#include <stdexcept>
+
+namespace Eval::NNUE {
+template <typename FeatureTransformer, typename Network> struct NNUE {
+    FeatureTransformer feature_transformer;
+    Network network;
+
+    constexpr static int IO_VERSION = 1;
+
+    template <typename Accumulator> auto evaluate(const Accumulator &accumulator) const { return network.forward(accumulator.output); }
+    void write(NetworkWriter &writer) const {
+        writer.header("NNUE");
+        writer.value("VERSION", IO_VERSION);
+
+        writer.header("FEATURE_TRANSFORMER");
+        feature_transformer.write(writer);
+
+        writer.header("NETWORK");
+        network.write(writer);
+    }
+
+    void read(NetworkReader &reader) {
+        reader.expect("NNUE");
+        const int version = reader.read_value<int>("VERSION");
+        if (version != IO_VERSION)
+            throw std::runtime_error("Wrong i/o version in loaded file");
+
+        reader.expect("FEATURE_TRANSFORMER");
+        feature_transformer.read(reader);
+        reader.expect("NETWORK");
+        network.read(reader);
+    }
+};
+} // namespace Eval::NNUE
