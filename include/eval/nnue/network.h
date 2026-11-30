@@ -18,6 +18,7 @@ template <> struct AreCompatible<> {
 };
 
 template <typename Accumulator, typename... Layers> struct Network {
+    static_assert(sizeof...(Layers) > 0);
     using FirstLayer = std::tuple_element_t<0, std::tuple<Layers...>>;
     using LastLayer = std::tuple_element_t<sizeof...(Layers) - 1, std::tuple<Layers...>>;
     static_assert(std::is_same_v<typename Accumulator::Output, typename FirstLayer::Input>, "Accumulator output does not match first layer input.");
