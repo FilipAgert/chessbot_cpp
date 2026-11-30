@@ -207,11 +207,8 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
         reader.expect_value("OUTPUT_SIZE", output_size);
         reader.expect("POSTOP");
         PostOp::read(reader);
-        reader.expect("BIASES");
-        reader.read_matrix(biases);
-
-        reader.expect("WEIGHTS");
-        reader.read_matrix(weights);
+        reader.read_matrix("BIASES", biases);
+        reader.read_matrix("WEIGHTS", weights);
     }
 
     void write(NetworkWriter &writer) const {
@@ -220,11 +217,8 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
         writer.value("OUTPUT_SIZE", output_size);
         writer.header("POSTOP");
         PostOp::write(writer);
-        writer.header("BIASES");
-        writer.write_matrix(biases);
-
-        writer.header("WEIGHTS");
-        writer.write_matrix(weights);
+        writer.write_matrix("BIASES", biases);
+        writer.write_matrix("WEIGHTS", weights);
     }
 };
 } // namespace Eval::NNUE

@@ -29,22 +29,18 @@ template <typename Accumulator> struct FeatureTransformer {
     void write(NetworkWriter &writer) const {
         writer.header("ACCUMULATOR");
         Accumulator::write(writer);
-        writer.header("BIASES");
-        writer.write_matrix(biases);
 
-        writer.header("WEIGHTS");
-        writer.write_matrix(weights);
+        writer.write_matrix("BIASES", biases);
+        writer.write_matrix("WEIGHTS", weights);
     }
 
     void read(NetworkReader &reader) const {
         Accumulator::read(reader);
         reader.expect_value("INPUT_SIZE", input_size);
         reader.expect_value("OUTPUT_SIZE", output_size);
-        reader.expect("BIASES");
-        reader.read_matrix(biases);
 
-        reader.expect("WEIGHTS");
-        reader.read_matrix(weights);
+        reader.read_matrix("BIASES", biases);
+        reader.read_matrix("WEIGHTS", weights);
     }
 };
 } // namespace Eval::NNUE
