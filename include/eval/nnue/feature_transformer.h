@@ -29,8 +29,6 @@ template <typename Accumulator> struct FeatureTransformer {
     void write(NetworkWriter &writer) const {
         writer.header("ACCUMULATOR");
         Accumulator::write(writer);
-        writer.value("INPUT_SIZE", input_size);
-        writer.value("OUTPUT_SIZE", output_size);
         writer.header("BIASES");
         writer.write_matrix(biases);
 
