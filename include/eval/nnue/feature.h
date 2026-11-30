@@ -16,8 +16,6 @@ struct Feature {
     uint8_t sq;
 };
 
-constexpr int MAX_NUM_FEATURES = 32;
-
-std::vector<Feature> gather_features(Board &board);
+std::vector<Feature> gather_features(const Board &board);
 
 } // namespace Eval::NNUE

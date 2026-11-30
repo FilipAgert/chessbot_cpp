@@ -1,7 +1,7 @@
 #include "eval/nnue/feature.h"
 
 namespace Eval::NNUE {
-std::vector<Feature> gather_features(Board &board) {
+std::vector<Feature> gather_features(const Board &board) {
     std::vector<Feature> out;
     uint8_t white_king = BitBoard::one_high(board.get_piece_bb<true>(pieces::king));
     uint8_t black_king = BitBoard::one_high(board.get_piece_bb<false>(pieces::king));
