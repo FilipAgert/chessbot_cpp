@@ -36,10 +36,7 @@ template <typename... Layers> struct Network {
     static_assert(LastLayer::output_size == 1, "Last layer must have size 1");
 
     std::tuple<Layers...> layers;
-    template <typename Accumulator> auto forward(const Accumulator &accumulator) const {
-        static_assert(std::is_same_v<typename Accumulator::Output, typename FirstLayer::Input>, "Accumulator output does not match first layer input.");
-        return forward_impl<0>(accumulator.output(), layers);
-    }
+    template <typename Input> auto forward(const Input &input) const { return forward_impl<0>(input, layers); }
 };
 
 } // namespace Eval::NNUE
