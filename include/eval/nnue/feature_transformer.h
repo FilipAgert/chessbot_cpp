@@ -15,10 +15,10 @@ template <typename Accumulator> struct FeatureTransformer {
     using Scalar = typename Accumulator::ScalarType;
     using Output = typename Accumulator::Output;
 
-    static constexpr int NUM_FEATURES = Accumulator::NUM_FEATURES;
-    static constexpr int SIZE = Accumulator::SIZE;
+    static constexpr int input_size = Accumulator::input_size;
+    static constexpr int output_size = Accumulator::output_size;
 
-    using Weights = Eigen::Matrix<Scalar, NUM_FEATURES, N, Eigen::RowMajor>;
+    using Weights = Eigen::Matrix<Scalar, input_size, output_size, Eigen::RowMajor>;
 
     Output biases;
     Weights weights;
@@ -27,6 +27,10 @@ template <typename Accumulator> struct FeatureTransformer {
     void update(Accumulator &acc, const Feature feature, Scalar sign) const;
 
     void write(NetworkWriter &writer) const {
+        writer.header("ACCUMULATOR");
+        Accumulator::write(writer);
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
         writer.header("BIASES");
         writer.write_matrix(biases);
 
@@ -35,6 +39,9 @@ template <typename Accumulator> struct FeatureTransformer {
     }
 
     void read(NetworkReader &reader) const {
+        Accumulator::read(reader);
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
         reader.expect("BIASES");
         reader.read_matrix(biases);
 
