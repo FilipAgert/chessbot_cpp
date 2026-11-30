@@ -1,6 +1,5 @@
 #pragma once
 #include <Eigen/Core>
-#include <cstddef>
 
 namespace Eval::NNUE {
 struct Identity {
