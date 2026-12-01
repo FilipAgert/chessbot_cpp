@@ -1,6 +1,7 @@
 #pragma once
 #include "eval/nnue/feature.h"
 #include "eval/nnue/network_io.h"
+#include "eval/nnue/quantization.h"
 #include <Eigen/Core>
 
 namespace Eval::NNUE {
@@ -39,9 +40,9 @@ template <typename Accumulator, typename ScalarWeight = typename Accumulator::Sc
         Accumulator::read(reader);
         reader.expect_value("INPUT_SIZE", input_size);
         reader.expect_value("OUTPUT_SIZE", output_size);
-
-        reader.read_matrix("BIASES", biases);
-        reader.read_matrix("WEIGHTS", weights);
+        constexpr double scale = QuantScale<ScalarAcc>::activation;
+        reader.read_matrix("BIASES", biases, scale);
+        reader.read_matrix("WEIGHTS", weights, scale);
     }
 };
 } // namespace Eval::NNUE

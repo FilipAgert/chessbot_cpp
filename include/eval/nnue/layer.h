@@ -1,5 +1,6 @@
 #pragma once
 #include "eval/nnue/network_io.h"
+#include "quantization.h"
 #include <Eigen/Core>
 #include <type_traits>
 
@@ -176,11 +177,13 @@ template <int N> struct ProdPool {
 };
 
 // A dense layer is a linear operation (matrix multiplication) plus a nonlinear layer after.
-template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut = ScalarIn> struct DenseLayer {
+template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut = ScalarIn,
+          typename ScalarAcc = std::conditional_t<std::is_integral_v<ScalarOut>, int32_t, ScalarOut>>
+struct DenseLayer {
     using Input = Eigen::Matrix<ScalarIn, Nin, 1>;
 
     using Weights = Eigen::Matrix<ScalarWeight, Nout, Nin>;
-    using Biases = Eigen::Matrix<ScalarOut, Nout, 1>;
+    using Biases = Eigen::Matrix<ScalarAcc, Nout, 1>;
 
     static constexpr int input_size = Nin;
     static constexpr int dense_output_size = Nout;
@@ -197,7 +200,14 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
     Biases biases;
 
     Output forward(const Input &input) const {
-        auto x = biases + weights * input.template cast<ScalarOut>();
+        auto x = biases + weights * input.template cast<ScalarAcc>();
+        if constexpr (std::is_integral_v<ScalarWeight>) {
+            constexpr int shift = QuantScale<ScalarWeight>::weight_shift;
+            if constexpr (shift > 0) {
+                auto unscaled = x.unaryExpr([](ScalarAcc v) { return v >> shift; });
+                return PostOp::template apply<ScalarOut>(unscaled);
+            }
+        }
 
         return PostOp::template apply<ScalarOut>(x);
     }
@@ -207,8 +217,12 @@ template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename Scalar
         reader.expect_value("OUTPUT_SIZE", output_size);
         reader.expect("POSTOP");
         PostOp::read(reader);
-        reader.read_matrix("BIASES", biases);
-        reader.read_matrix("WEIGHTS", weights);
+        constexpr double s_A = QuantScale<ScalarIn>::activation;
+        constexpr double s_W = QuantScale<ScalarWeight>::weight;
+        constexpr double s_O = QuantScale<ScalarOut>::activation;
+
+        reader.read_matrix("BIASES", biases, s_W * s_O);
+        reader.read_matrix("WEIGHTS", weights, (s_W * s_O) / s_A);
     }
 
     void write(NetworkWriter &writer) const {
