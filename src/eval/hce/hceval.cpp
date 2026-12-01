@@ -380,26 +380,6 @@ OpenFiles HCEval::compute_open_files(const Board &board) {
     uint8_t black_no_pawns = ~static_cast<uint8_t>(fill_files(board.get_piece_bb<false>(pieces::pawn)));
     return OpenFiles{white_no_pawns, black_no_pawns};
 }
-template <bool is_white> bool HCEval::delta_futility_pruning_(int standing_pat, int alpha, int threshhold, const Board &board) {
-    const int queen = params.shared.piecevals[pieces::queen];
-    Piece_t most_valuable_piece = board.get_piece_bb<!is_white>(pieces::queen) > 0
-                                      ? pieces::queen
-                                      : (board.get_piece_bb<!is_white>(pieces::rook) > 0                                                       ? pieces::rook
-                                         : (board.get_piece_bb<!is_white>(pieces::bishop) | board.get_piece_bb<!is_white>(pieces::knight)) > 0 ? pieces::bishop
-                                                                                                                                               : pieces::pawn);
-    int big_delta = params.shared.piecevals[most_valuable_piece] + threshhold;
-    if (board.has_pawn_promotion<is_white>()) {
-        big_delta += queen - params.shared.piecevals[pieces::pawn];
-    }
-    return standing_pat + big_delta < alpha;
-}
-bool HCEval::delta_futility_pruning(int standing_pat, int alpha, int threshhold, const Board &board) {
-    bool is_white = board.get_turn_color() == pieces::white;
-    if (is_white)
-        return delta_futility_pruning_<true>(standing_pat, alpha, threshhold, board);
-
-    return delta_futility_pruning_<false>(standing_pat, alpha, threshhold, board);
-}
 
 template void HCEval::acc_features(const Board &board, ScoreAccumulator &acc);
 template void HCEval::acc_features(const Board &board, FeatureAccumulator &acc);

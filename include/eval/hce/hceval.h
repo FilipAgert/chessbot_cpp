@@ -98,7 +98,6 @@ class HCEval : public Eval {
     template <typename Acc> void acc_features_state(const Board &board, Acc &acc);
     void push_move(const HashDelta &delta, Move move, const Board &board) override;
     void pop_move(Move move, const Board &board) override;
-    bool delta_futility_pruning(int standing_pat, int alpha, int threshhold, const Board &board) override;
 
     const HCE::EvalParameters &get_params() const override;
 
@@ -122,7 +121,6 @@ class HCEval : public Eval {
     PawnTable pawn_table;
     StateStack pawn_stack;
 
-    template <bool is_white> bool delta_futility_pruning_(int standing_pat, int alpha, int threshhold, const Board &board);
     template <typename Acc, Piece_t p = 1> static void eval_pst(const Board &board, Acc &acc);
     template <typename Acc, Piece_t p> static void eval_single_pst(const Board &board, Acc &acc);
     template <typename Acc, Piece_t p = 1> static int eval_material_diff(const Board &board, Acc &acc);

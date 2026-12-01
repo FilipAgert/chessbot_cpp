@@ -15,6 +15,19 @@
 // non member functions
 constexpr int MATE_BOUND = Eval::MATE_SCORE - 256; // anything beyond this is a mate score
 
+template <bool is_white> bool delta_futility_pruning(int standing_pat, int alpha, int threshhold, const Board &board) {
+    static constexpr std::array<int, 7> piecevals = {0, 0, 900, 500, 300, 300, 100};
+    Piece_t most_valuable_piece = board.get_piece_bb<!is_white>(pieces::queen) > 0
+                                      ? pieces::queen
+                                      : (board.get_piece_bb<!is_white>(pieces::rook) > 0                                                       ? pieces::rook
+                                         : (board.get_piece_bb<!is_white>(pieces::bishop) | board.get_piece_bb<!is_white>(pieces::knight)) > 0 ? pieces::bishop
+                                                                                                                                               : pieces::pawn);
+    int big_delta = piecevals[most_valuable_piece] + threshhold;
+    if (board.has_pawn_promotion<is_white>()) {
+        big_delta += piecevals[pieces::queen] - piecevals[pieces::pawn];
+    }
+    return standing_pat + big_delta < alpha;
+}
 inline int score_to_tt(int score, int ply) {
     if (score > MATE_BOUND)
         return std::min(Eval::MATE_SCORE, score + ply);
@@ -514,7 +527,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         // delta futility pruning
         // prune branch if we cannot improve score even with best capture and
         // promotion.
-        if (eval.delta_futility_pruning(standing_pat, alpha, Parameters::DELTA_THRESHHOLD, board)) {
+        if (delta_futility_pruning<is_white>(standing_pat, alpha, Parameters::DELTA_THRESHHOLD, board)) {
             return {alpha, SearchNodeType::ub};
         }
         alpha = std::max(alpha, standing_pat);
