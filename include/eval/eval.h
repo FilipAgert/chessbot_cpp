@@ -7,7 +7,6 @@ constexpr int MATE_SCORE = 30000;
 
 class Eval {
   public:
-    virtual const HCE::EvalParameters &get_params() const = 0;
     virtual ~Eval() = default;
 
     virtual int evaluate(const Board &board) = 0;

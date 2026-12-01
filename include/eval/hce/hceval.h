@@ -99,7 +99,7 @@ class HCEval : public Eval {
     void push_move(const HashDelta &delta, Move move, const Board &board) override;
     void pop_move(Move move, const Board &board) override;
 
-    const HCE::EvalParameters &get_params() const override;
+    const HCE::EvalParameters &get_params() const;
 
     /**
      * @brief Called on starting search. clears state stack and pushes board.
