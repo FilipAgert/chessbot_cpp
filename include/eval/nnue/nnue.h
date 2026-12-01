@@ -9,7 +9,7 @@ template <typename FeatureTransformer, typename Network> struct NNUE {
 
     constexpr static int IO_VERSION = 1;
 
-    template <typename Accumulator> auto evaluate(const Accumulator &accumulator) const { return network.forward(accumulator.output); }
+    auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const { return network.forward(accumulator.output); }
     void write(NetworkWriter &writer) const {
         writer.header("NNUE");
         writer.value("VERSION", IO_VERSION);
