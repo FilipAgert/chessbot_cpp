@@ -76,6 +76,7 @@ class NNUEval : public Eval {
             int p = acc_stack.top_idx;
             bool is_white = board.get_turn_color();
             while (!acc_stack[p].computed && p > 0) {
+                is_white = !is_white;
                 p--;
             }
             if (p == 0 && !acc_stack[p].computed)
@@ -83,10 +84,8 @@ class NNUEval : public Eval {
 
             // now we know acc_stack[p] is computed and we start from here.
             // start at p + 1 since ply p is comptued.
-            is_white = acc_stack.top_idx - p % 2 ? is_white : !is_white;
-            for (p++; p <= acc_stack.top_idx; p++) {
+            for (p++, is_white = !is_white; p <= acc_stack.top_idx; p++, is_white = !is_white) {
                 // copy weights from last acc
-                is_white = !is_white;
                 acc_stack[p].accumulator.output = acc_stack[p - 1].accumulator.output;
                 update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].delta, is_white);
                 acc_stack[p].computed = true;
