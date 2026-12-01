@@ -1,0 +1,28 @@
+#pragma once
+
+#include <cstdint>
+namespace Eval::NNUE {
+template <typename T> struct QuantScale {
+    static constexpr double activation = 1.0;
+    static constexpr int weight_shift = 0;
+    static constexpr double weight = 1.0;
+};
+
+template <> struct QuantScale<int8_t> {
+    static constexpr double activation = 127.0; // [0.0, 1.0] -> [0, 127]
+    static constexpr int weight_shift = 6;      // 2^6 = 64 -> [-1.98, 1.98] fits in [-127, 127]
+    static constexpr double weight = static_cast<double>(1 << weight_shift);
+};
+
+template <> struct QuantScale<uint8_t> {
+    static constexpr double activation = 127.0; // ClippedReLU still clamps to 127 so maddubs never overflows int16
+    static constexpr int weight_shift = 6;
+    static constexpr double weight = static_cast<double>(1 << weight_shift);
+};
+
+template <> struct QuantScale<int16_t> {
+    static constexpr double activation = 127.0; // FT accumulator scale (or 256.0 if using shift 8)
+    static constexpr int weight_shift = 8;      // 2^8 = 256 -> [-128.0, 127.99] fits in int16_t
+    static constexpr double weight = static_cast<double>(1 << weight_shift);
+};
+} // namespace Eval::NNUE

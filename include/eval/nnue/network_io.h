@@ -3,37 +3,39 @@
 #include <ostream>
 #include <stdexcept>
 namespace Eval::NNUE {
-
-template <typename S> struct ScalarType {};
-
-template <> struct ScalarType<double> {
-    constexpr static std::string_view name = "DOUBLE";
-    static bool convertable(std::string_view from) { return true; }
-};
-template <> struct ScalarType<float> {
-    constexpr static std::string_view name = "FLOAT";
-    static bool convertible(std::string_view from) {
-        if (from == "DOUBLE")
-            return false;
-        return true;
-    }
-};
-
-template <typename T> T convert(double value) {}
-
+template <typename T> constexpr std::string_view scalar_type_name() {
+    if constexpr (std::is_same_v<T, double>)
+        return "DOUBLE";
+    else if constexpr (std::is_same_v<T, float>)
+        return "FLOAT";
+    else if constexpr (std::is_same_v<T, int8_t>)
+        return "INT8";
+    else if constexpr (std::is_same_v<T, uint8_t>)
+        return "UINT8";
+    else if constexpr (std::is_same_v<T, int16_t>)
+        return "INT16";
+    else if constexpr (std::is_same_v<T, int32_t>)
+        return "INT32";
+    else
+        static_assert(sizeof(T) == 0, "Unsupported scalar type");
+}
 struct NetworkWriter {
     explicit NetworkWriter(std::ostream &stream);
     void header(std::string_view h) const;
 
-    template <typename ValueType> void value(std::string_view name, ValueType v) const { stream << "% " << name << ' ' << '\n'; }
+    template <typename ValueType> void value(std::string_view name, ValueType v) const { stream << "% " << name << ' ' << v << '\n'; }
 
-    template <typename Derived> void write_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix) const {
+    template <typename Derived> void write_matrix(std::string_view name, const Eigen::MatrixBase<Derived> &matrix) const {
         using Scalar = typename Derived::Scalar;
 
-        stream << "% " << name << ' ' << matrix.rows() << ' ' << matrix.cols() << ' ' << ScalarType<Scalar>::name << "\n";
+        stream << "% " << name << ' ' << matrix.rows() << ' ' << matrix.cols() << ' ' << scalar_type_name<Scalar>() << "\n";
         for (int row = 0; row < matrix.rows(); ++row) {
             for (int col = 0; col < matrix.cols(); ++col) {
-                stream << matrix(row, col) << '\n';
+                if constexpr (std::is_integral_v<Scalar>) {
+                    stream << static_cast<int64_t>(matrix(row, col)) << '\n';
+                } else {
+                    stream << matrix(row, col) << '\n';
+                }
             }
         }
     }
@@ -41,39 +43,48 @@ struct NetworkWriter {
   private:
     std::ostream &stream;
 };
-
 struct NetworkReader {
 
     explicit NetworkReader(std::istream &stream);
     void expect(std::string_view s) const;
     template <typename ValueType> void expect_value(std::string_view s, ValueType v) const;
-    template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix) const {
+    template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix, double scale = 1.0) const {
         std::string header, scalarname;
-
         int rows, cols;
         using Scalar = typename Derived::Scalar;
 
         if (!(stream >> header >> rows >> cols >> scalarname) || header != "%" + std::string(name)) {
             throw std::runtime_error("Unexpected matrix header");
         }
-        if (!ScalarType<Scalar>::convertible(scalarname))
-            throw std::runtime_error("Incompatible value types!");
 
         if (rows != matrix.rows() || cols != matrix.cols()) {
             throw std::runtime_error("Matrix dimensions do not match");
         }
-
+        const bool file_is_float = (scalarname == "FLOAT" || scalarname == "DOUBLE");
+        if (!file_is_float && scalarname != scalar_type_name<Scalar>()) {
+            throw std::runtime_error("Incompatible pre-quantized matrix scalar type");
+        }
+        const double effective_scale = file_is_float ? scale : 1.0;
+        constexpr double lo = std::is_integral_v<Scalar> ? static_cast<double>(std::numeric_limits<Scalar>::min()) : 0.0;
+        constexpr double hi = std::is_integral_v<Scalar> ? static_cast<double>(std::numeric_limits<Scalar>::max()) : 0.0;
         for (int row = 0; row < rows; ++row) {
             for (int col = 0; col < cols; ++col) {
                 double value;
                 if (!(stream >> value))
                     throw std::runtime_error("Failed to read matrix data");
 
-                matrix.derived().coeffRef(row, col) = convert<Scalar>(scalarname, value);
+                const double scaled = value * effective_scale;
+                if constexpr (std::is_integral_v<Scalar>) {
+                    if (!file_is_float && (scaled < lo || scaled > hi || std::trunc(scaled) != scaled)) {
+                        throw std::runtime_error("Integer value out of range for target scalar");
+                    }
+                    matrix.derived().coeffRef(row, col) = static_cast<Scalar>(std::clamp(std::round(scaled), lo, hi));
+                } else {
+                    matrix.derived().coeffRef(row, col) = static_cast<Scalar>(scaled);
+                }
             }
         }
     }
-
     template <typename ValueType> ValueType read_value(std::string_view name) const {
         std::string line;
 
