@@ -132,6 +132,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
                         if (eval_ms > eval && root_best.is_valid() && nt_ms != SearchNodeType::timeout) {
                             eval = eval_ms;
                             alpha = eval;
+                            nt = nt_ms;
                             time_manager.set_matesearch_off();
                             break;
                         } else
@@ -144,21 +145,24 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
                 int dmate = std::max(mate_ply, depth);
                 time_manager.set_matesearch_on(true);
                 auto [eval_ms, nt_ms] = alpha_beta<true, is_white, false, true, NodeType::PV>(dmate, 0, alpha, beta, 0);
-                if (eval_ms > eval && nt_ms != SearchNodeType::timeout)
+                if (eval_ms > eval && nt_ms != SearchNodeType::timeout){
                     eval = eval_ms;
-                else
+                    nt=nt_ms;
+                } else
                     root_best = prev_best;
                 time_manager.set_matesearch_off();
             }
         }
+        if (nt == SearchNodeType::timeout)
+            break;
+
         if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
             res.bestmove = std::make_optional(root_best);
             res.depth = depth;
             res.score = eval;
-        }
+        } else {throw std::runtime_error("expected bestmove to be legal in finished search");}
 
-        if (nt == SearchNodeType::timeout)
-            break;
+        
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
