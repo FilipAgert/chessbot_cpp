@@ -1,6 +1,7 @@
 #pragma once
 #include "utils/str.h"
 #include <Eigen/Core>
+#include <iomanip>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
@@ -31,6 +32,11 @@ struct NetworkWriter {
         using Scalar = typename Derived::Scalar;
 
         stream << name << ' ' << matrix.rows() << ' ' << matrix.cols() << ' ' << scalar_type_name<Scalar>() << "\n";
+
+        if constexpr (!std::is_integral_v<Scalar>) {
+            stream << std::setprecision(std::numeric_limits<Scalar>::max_digits10);
+        }
+
         for (int row = 0; row < matrix.rows(); ++row) {
             for (int col = 0; col < matrix.cols(); ++col) {
                 if constexpr (std::is_integral_v<Scalar>) {
