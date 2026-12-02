@@ -107,10 +107,10 @@ class NNUEval : public Eval {
             acc_stack.reset();
             auto &top = acc_stack.push();
             nnue.feature_transformer.refresh(top.accumulator, board);
-            top.computed[0] = true;
-            top.computed[1] = true;
-            top.needs_refresh[0] = false;
-            top.needs_refresh[1] = false;
+            top.computed = true;
+            top.computed = true;
+            top.needs_refresh = false;
+            top.needs_refresh = false;
         }
 
         void reset() override { acc_stack.reset(); }
