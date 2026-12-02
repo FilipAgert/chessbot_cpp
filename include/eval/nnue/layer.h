@@ -6,6 +6,8 @@
 
 namespace Eval::NNUE {
 struct Identity {
+    static constexpr int input_size = 1;
+    static constexpr int output_size = 1;
     static constexpr std::string_view name = "Identity";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) { return x.template cast<ScalarOut>().eval(); }
 
@@ -13,6 +15,9 @@ struct Identity {
     static void write(NetworkWriter &writer) { writer.header(name); }
 };
 struct ClippedReLU {
+    static constexpr int input_size = 1;
+    static constexpr int output_size = 1;
+
     static constexpr std::string_view name = "ClippedReLU";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         return x.template cast<ScalarOut>().cWiseMax(0).cWiseMin(127).eval();
@@ -21,6 +26,8 @@ struct ClippedReLU {
     static void write(NetworkWriter &writer) { writer.header(name); }
 };
 struct QuantMoid4 {
+    static constexpr int input_size = 1;
+    static constexpr int output_size = 1;
     static constexpr std::string_view name = "QuantMoid4";
     // https://official-stockfish.github.io/docs/nnue-pytorch-wiki/docs/nnue.html#quantmoid4
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
@@ -32,6 +39,8 @@ struct QuantMoid4 {
     static void write(NetworkWriter &writer) { writer.header(name); }
 };
 template <double k> struct Sigmoid {
+    static constexpr int input_size = 1;
+    static constexpr int output_size = 1;
     static constexpr std::string_view name = "Sigmoid";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
         auto xa = x.array();
@@ -63,6 +72,7 @@ template <int N, typename Operation, typename ScalarIn, typename ScalarOut = Sca
 
     static constexpr int input_size = N;
     static constexpr int output_size = (N / Operation::input_size) * Operation::output_size;
+    static constexpr int num_params = 0;
 
     using Output = Eigen::Matrix<ScalarOut, output_size, 1>;
     static void read(NetworkReader &reader) {
@@ -187,6 +197,7 @@ struct DenseLayer {
 
     static constexpr int input_size = Nin;
     static constexpr int dense_output_size = Nout;
+    static constexpr int num_params = input_size * dense_output_size + dense_output_size;
 
     static_assert(Nout % PostOp::input_size == 0, "Dense output size must be divisible by PostOp input size.");
 

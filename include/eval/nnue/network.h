@@ -35,8 +35,8 @@ template <typename... Layers> struct Network {
     using LastLayer = std::tuple_element_t<sizeof...(Layers) - 1, std::tuple<Layers...>>;
     static_assert(AreCompatible<Layers...>::value, "Incompatible layers. Check input/output types and sizes.");
     static_assert(LastLayer::output_size == 1, "Last layer must have size 1");
-
     std::tuple<Layers...> layers;
+    constexpr static int num_params = (Layers::num_params + ...);
     template <typename Input> auto forward(const Input &input) const { return forward_impl<0>(input, layers); }
 
     void write(NetworkWriter &writer) const {

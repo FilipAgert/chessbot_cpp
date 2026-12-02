@@ -11,6 +11,7 @@ template <typename Scalar, size_t N> struct APSAcc {
     static constexpr int input_size = NUM_FEATURES;
     static constexpr int output_size = N;
     using Output = Eigen::Matrix<Scalar, output_size, 1>;
+    using ScalarType = Scalar;
 
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;

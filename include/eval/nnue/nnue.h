@@ -8,6 +8,7 @@ template <typename FeatureTransformer, typename Network> struct NNUE {
     Network network;
 
     constexpr static int IO_VERSION = 1;
+    constexpr static int num_params = FeatureTransformer::num_params + Network::num_params;
 
     auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const { return network.forward(accumulator.output); }
     void write(NetworkWriter &writer) const {

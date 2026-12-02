@@ -20,6 +20,7 @@ template <typename Accumulator, typename ScalarWeight = typename Accumulator::Sc
 
     static constexpr int input_size = Accumulator::input_size;
     static constexpr int output_size = Accumulator::output_size;
+    static constexpr int num_params = input_size * output_size + output_size;
 
     using Weights = Eigen::Matrix<ScalarWeight, input_size, output_size, Eigen::RowMajor>;
 
