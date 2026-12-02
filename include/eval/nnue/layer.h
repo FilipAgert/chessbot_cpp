@@ -20,7 +20,7 @@ struct ClippedReLU {
 
     static constexpr std::string_view name = "ClippedReLU";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
-        return x.template cast<ScalarOut>().cWiseMax(0).cWiseMin(127).eval();
+        return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(127).eval();
     }
     static void read(NetworkReader &reader) { reader.expect(name); }
     static void write(NetworkWriter &writer) { writer.header(name); }
