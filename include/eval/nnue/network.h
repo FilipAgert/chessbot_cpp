@@ -4,6 +4,19 @@
 #include <Eigen/Core>
 
 namespace Eval::NNUE {
+template <typename... Layers> struct AreSizesCompatible;
+
+template <typename A, typename B, typename... Rest> struct AreSizesCompatible<A, B, Rest...> {
+    static constexpr bool value = A::output_size == B::input_size && AreSizesCompatible<B, Rest...>::value;
+};
+
+template <typename A> struct AreSizesCompatible<A> {
+    static constexpr bool value = true;
+};
+
+template <> struct AreSizesCompatible<> {
+    static constexpr bool value = true;
+};
 template <typename... Layers> struct AreCompatible;
 
 template <typename A, typename B, typename... Rest> struct AreCompatible<A, B, Rest...> {
@@ -33,6 +46,7 @@ template <typename... Layers> struct Network {
     static_assert(sizeof...(Layers) > 0);
     using FirstLayer = std::tuple_element_t<0, std::tuple<Layers...>>;
     using LastLayer = std::tuple_element_t<sizeof...(Layers) - 1, std::tuple<Layers...>>;
+    static_assert(AreSizesCompatible<Layers...>::value, "Incompatible layer sizes.");
     static_assert(AreCompatible<Layers...>::value, "Incompatible layers. Check input/output types and sizes.");
     static_assert(LastLayer::output_size == 1, "Last layer must have size 1");
     std::tuple<Layers...> layers;

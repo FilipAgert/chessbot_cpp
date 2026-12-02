@@ -11,7 +11,8 @@ concept HasKey = requires(Feature feature) {
     { T::key(feature) } -> std::same_as<int>;
 };
 
-template <typename Accumulator, typename ScalarWeight = typename Accumulator::ScalarType> struct FeatureTransformer {
+template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct FeatureTransformer {
+    using Accumulator = Acc;
     static_assert(HasKey<Accumulator>, "Accumulator must provide static int key(Feature)");
 
     using ScalarAcc = typename Accumulator::ScalarType;
