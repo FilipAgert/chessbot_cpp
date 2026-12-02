@@ -2,6 +2,7 @@
 #include "utils/str.h"
 #include <Eigen/Core>
 #include <ostream>
+#include <sstream>
 #include <stdexcept>
 namespace Eval::NNUE {
 template <typename T> constexpr std::string_view scalar_type_name() {
@@ -63,7 +64,9 @@ struct NetworkReader {
             }
         };
         if (!is_same(s, v)) {
-            throw std::runtime_error("Did not receive expected value");
+            std::ostringstream oss;
+            oss << "Did not receive the expected value, expected:" << v << " but got " << s;
+            throw std::runtime_error(oss.str());
         }
     }
     template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix, double scale = 1.0) const {
