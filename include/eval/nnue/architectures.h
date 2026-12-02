@@ -6,7 +6,8 @@
 #include "eval/nnue/nnueval.h"
 namespace Eval::NNUE {
 namespace Network1 {
-constexpr size_t L1_size = 128;
+// A small network to test training and debugs the net.
+constexpr size_t L1_size = 64;
 constexpr size_t L2_size = 32;
 constexpr size_t L3_size = 32;
 constexpr size_t OUTSIZE = 1;
