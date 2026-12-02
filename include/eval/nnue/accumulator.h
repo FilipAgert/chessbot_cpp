@@ -10,6 +10,7 @@ template <typename Scalar, size_t N> struct APSAcc {
     static constexpr int NUM_FEATURES = 64 * 6 * 2;
     static constexpr int input_size = NUM_FEATURES;
     static constexpr int output_size = N;
+    static constexpr bool WHITE_RELATIVE = true;
     using Output = Eigen::Matrix<Scalar, output_size, 1>;
     using ScalarType = Scalar;
 

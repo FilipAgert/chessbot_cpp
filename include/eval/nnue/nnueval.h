@@ -74,7 +74,8 @@ class NNUEval : public Eval {
 
         int evaluate(const Board &board) override {
             int p = acc_stack.top_idx;
-            bool is_white = board.get_turn_color();
+            const bool is_white_og = board.get_turn_color();
+            bool is_white = is_white_og;
             while (!acc_stack[p].computed && p > 0) {
                 is_white = !is_white;
                 p--;
@@ -92,7 +93,11 @@ class NNUEval : public Eval {
             }
             // all accumulators updated. evaluate.
             auto out = nnue.evaluate(acc_stack.top());
-            return static_cast<int>(out(0));
+            if constexpr (nnue.WHITE_RELATIVE) {
+                return is_white ? static_cast<int>(out(0)) : -static_cast<int>(out(0));
+            } else {
+                return nnue.WHITE_RELATIVE ?: static_cast<int>(out(0));
+            }
         }
 
         void push_move(const HashDelta &delta, Move move, const Board &board) override {
