@@ -11,10 +11,10 @@ namespace Eval::NNUE {
 class NNUEval : public Eval {
   public:
     // Factory or constructor selecting the concrete NNUE type at runtime
-    template <typename NNUEType> static std::unique_ptr<NNUEval> create(NetworkReader &reader) {
+    template <typename NNUEType> NNUEval(NetworkReader &reader) {
         auto model = std::make_unique<Model<NNUEType>>();
         model->nnue.read(reader);
-        return std::unique_ptr<NNUEval>(new NNUEval(std::move(model)));
+        impl = std::move(model);
     }
 
     int evaluate(const Board &board) override { return impl->evaluate(board); }
