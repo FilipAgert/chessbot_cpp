@@ -23,10 +23,18 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     static constexpr int output_size = Accumulator::output_size;
     static constexpr int num_params = input_size * output_size + output_size;
 
-    using Weights = Eigen::Matrix<ScalarWeight, input_size, output_size, Eigen::RowMajor>;
+    using WeightsMatrix = Eigen::Matrix<ScalarWeight, input_size, output_size, Eigen::RowMajor>;
+    using Weights = Eigen::Map<WeightsMatrix, Eigen::Aligned64>;
 
     Output biases;
+    struct alignas(64) AlignedWeights {
+        ScalarWeight data[input_size * output_size];
+    };
+
+    std::unique_ptr<AlignedWeights> weight_storage;
     Weights weights;
+
+    FeatureTransformer() : weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
 
     void refresh(Accumulator &acc, const Board &board) const {
         std::vector<Feature> features = gather_features(board);
@@ -66,7 +74,8 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     void write(NetworkWriter &writer) const {
         writer.header("ACCUMULATOR");
         Accumulator::write(writer);
-
+        writer.value("INPUT_SIZE", input_size);
+        writer.value("OUTPUT_SIZE", output_size);
         writer.write_matrix("BIASES", biases);
         writer.write_matrix("WEIGHTS", weights);
     }
@@ -74,9 +83,9 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     void read(NetworkReader &reader) {
         reader.expect("ACCUMULATOR");
         Accumulator::read(reader);
+        constexpr double scale = QuantScale<ScalarAcc>::activation;
         reader.expect_value("INPUT_SIZE", input_size);
         reader.expect_value("OUTPUT_SIZE", output_size);
-        constexpr double scale = QuantScale<ScalarAcc>::activation;
         reader.read_matrix("BIASES", biases, scale);
         reader.read_matrix("WEIGHTS", weights, scale);
     }
