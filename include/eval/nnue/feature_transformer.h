@@ -60,23 +60,23 @@ template <typename Accumulator, typename ScalarWeight = typename Accumulator::Sc
             }
         }
     }
-}
 
     void write(NetworkWriter &writer) const {
-    writer.header("ACCUMULATOR");
-    Accumulator::write(writer);
+        writer.header("ACCUMULATOR");
+        Accumulator::write(writer);
 
-    writer.write_matrix("BIASES", biases);
-    writer.write_matrix("WEIGHTS", weights);
-}
+        writer.write_matrix("BIASES", biases);
+        writer.write_matrix("WEIGHTS", weights);
+    }
 
-void read(NetworkReader &reader) {
-    Accumulator::read(reader);
-    reader.expect_value("INPUT_SIZE", input_size);
-    reader.expect_value("OUTPUT_SIZE", output_size);
-    constexpr double scale = QuantScale<ScalarAcc>::activation;
-    reader.read_matrix("BIASES", biases, scale);
-    reader.read_matrix("WEIGHTS", weights, scale);
-}
+    void read(NetworkReader &reader) {
+        Accumulator::read(reader);
+        reader.expect_value("INPUT_SIZE", input_size);
+        reader.expect_value("OUTPUT_SIZE", output_size);
+        constexpr double scale = QuantScale<ScalarAcc>::activation;
+        reader.read_matrix("BIASES", biases, scale);
+        reader.read_matrix("WEIGHTS", weights, scale);
+    }
 };
+
 } // namespace Eval::NNUE
