@@ -6,13 +6,13 @@
 
 namespace Utils {
 
-std::vector<std::string> split(const std::string &full, char del);
+std::vector<std::string> split(const std::string_view full, char del);
 /**
  * @brief Trim whitespaces from a string
  *
  * @param[[TODO:direction]] full [TODO:description]
  */
-std::string trim(std::string full);
+std::string_view trim(std::string_view full);
 /**
  * @brief Join strings in vector into full string with deliminiter.
  *
@@ -20,7 +20,8 @@ std::string trim(std::string full);
  * @param del
  * @return std::string
  */
-std::string join(std::vector<std::string> strings, char del);
-std::optional<int> try_process_int(std::string intstring);
-std::optional<double> try_process_double(std::string doublestring);
-}  // namespace Utils
+std::string join(const std::vector<std::string> &strings, char del);
+std::optional<int> try_process_int(std::string_view intstring);
+std::optional<double> try_process_double(std::string_view doublestring);
+std::optional<float> try_process_float(std::string_view floatstring);
+} // namespace Utils

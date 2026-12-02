@@ -1,4 +1,5 @@
 #pragma once
+#include "utils/str.h"
 #include <Eigen/Core>
 #include <ostream>
 #include <stdexcept>
@@ -47,7 +48,24 @@ struct NetworkReader {
 
     explicit NetworkReader(std::istream &stream);
     void expect(std::string_view s) const;
-    template <typename ValueType> void expect_value(std::string_view s, ValueType v) const;
+    template <typename ValueType> void expect_value(std::string_view s, ValueType v) const {
+        auto is_same = [](std::string_view s, ValueType v) {
+            if constexpr (std::is_same_v<ValueType, std::string>) {
+                return s == v;
+            } else if constexpr (std::is_same_v<ValueType, int>) {
+                return v == Utils::try_process_int(s).value_or(v + 1);
+            } else if constexpr (std::is_same_v<ValueType, float>) {
+                return v == Utils::try_process_float(s).value_or(v + 1);
+            } else if constexpr (std::is_same_v<ValueType, double>) {
+                return v == Utils::try_process_double(s).value_or(v + 1);
+            } else {
+                static_assert(1 != 1);
+            }
+        };
+        if (!is_same(s, v)) {
+            throw std::runtime_error("Did not receive expected value");
+        }
+    }
     template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix, double scale = 1.0) const {
         std::string header, scalarname;
         int rows, cols;

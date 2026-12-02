@@ -25,8 +25,8 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
         return;
     }
 
-    std::string name = Utils::trim(command.substr(name_pos + 5, value_pos - (name_pos + 5)));
-    std::string value = Utils::trim(command.substr(value_pos + 6));
+    std::string_view name = Utils::trim(command.substr(name_pos + 5, value_pos - (name_pos + 5)));
+    std::string_view value = Utils::trim(command.substr(value_pos + 6));
     if (name == "Ponder") {
         settings.should_ponder = (value == "true");
     }

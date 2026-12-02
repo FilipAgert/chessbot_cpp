@@ -45,13 +45,13 @@ Position parse_fen_line(const std::string &line) {
 Position parse_epd_line(const std::string &line) {
     std::vector<std::string> parts = Utils::split(line, '"');
 
-    std::string fen = Utils::trim(parts.at(0));
+    std::string fen = std::string(Utils::trim(parts.at(0)));
     size_t last_space = fen.find_last_of(' ');
     if (last_space != std::string::npos && fen.substr(last_space + 1) == "c9") {
         fen.replace(last_space + 1, 2, "0");
     }
 
-    std::string score = Utils::trim(parts.at(1));
+    std::string score = std::string(Utils::trim(parts.at(1)));
 
     // Remove closing quote and optional EPD terminator.
     if (!score.empty() && score.back() == '"') {
