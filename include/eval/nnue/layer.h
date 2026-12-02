@@ -211,7 +211,8 @@ struct DenseLayer {
     Biases biases;
 
     Output forward(const Input &input) const {
-        auto x = biases + weights * input.template cast<ScalarAcc>();
+        auto x = biases + weights.template cast<ScalarAcc>() * input.template cast<ScalarAcc>();
+        // replace later with hand written instruction using vector instruciton.
         if constexpr (std::is_integral_v<ScalarWeight>) {
             constexpr int shift = QuantScale<ScalarWeight>::weight_shift;
             if constexpr (shift > 0) {
