@@ -38,7 +38,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
 
     void refresh(Accumulator &acc, const Board &board) const {
         std::vector<Feature> features = gather_features(board);
-        acc.output = weights;
+        acc.output = biases;
         for (Feature feature : features) {
             int key = Accumulator::key(feature);
             acc.output += weights.row(key).transpose();
