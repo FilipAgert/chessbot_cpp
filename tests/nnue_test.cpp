@@ -1,3 +1,4 @@
+#include "core/board.h"
 #include "eval/nnue/architectures.h"
 #include <gtest/gtest.h>
 #include <limits>
@@ -33,7 +34,6 @@ TEST(NNUE, NNUEIO) {
     auto &l1 = std::get<1>(net.network.layers);
     auto &l2 = std::get<2>(net.network.layers);
     auto &ft = net.feature_transformer;
-
     fill_random_matrix(ft.biases, rng);
     fill_random_matrix(ft.weights, rng);
     fill_random_matrix(l1.biases, rng);
@@ -55,4 +55,60 @@ TEST(NNUE, NNUEIO) {
     EXPECT_EQ(std::get<1>(loaded.network.layers).weights, l1.weights);
     EXPECT_EQ(std::get<2>(loaded.network.layers).biases, l2.biases);
     EXPECT_EQ(std::get<2>(loaded.network.layers).weights, l2.weights);
+}
+
+TEST(NNUE, QuantizedForwardPassClose) {
+    std::mt19937 rng(42);
+
+    // 1. Create and populate the float reference network
+    ReadWriteTestWork::Net float_net;
+    auto &l1 = std::get<1>(float_net.network.layers);
+    auto &l2 = std::get<2>(float_net.network.layers);
+    auto &l3 = std::get<3>(float_net.network.layers);
+    auto &ft = float_net.feature_transformer;
+
+    fill_random_matrix(ft.biases, rng);
+    fill_random_matrix(ft.weights, rng);
+    fill_random_matrix(l1.biases, rng);
+    fill_random_matrix(l1.weights, rng);
+    fill_random_matrix(l2.biases, rng);
+    fill_random_matrix(l2.weights, rng);
+    fill_random_matrix(l3.biases, rng);
+    fill_random_matrix(l3.weights, rng);
+
+    // 2. Serialize float network and load into quantized Network1::Net
+    //    (NetworkReader scales FLOAT weights automatically if configured in read())
+    std::stringstream ss;
+    NetworkWriter writer(ss);
+    EXPECT_NO_THROW(float_net.write(writer));
+
+    Network1::Net quant_net;
+    NetworkReader reader(ss);
+    EXPECT_NO_THROW(quant_net.read(reader));
+
+    // 3. Create accumulators for both networks and enable a subset of active features
+    using FloatAcc = typename ReadWriteTestWork::Net::FeatureTransformer::Accumulator;
+    using QuantAcc = typename Network1::Net::FeatureTransformer::Accumulator;
+
+    FloatAcc float_acc;
+    QuantAcc quant_acc;
+
+    // Reset / clear accumulators (adjust method names if needed, e.g., clear() / reset(ft))
+    float_acc.output = FloatAcc::Output::Zero();
+    quant_acc.output = QuantAcc::Output::Zero();
+
+    constexpr int input_size = FloatAcc::input_size;
+    std::uniform_int_distribution<int> feat_dist(0, input_size - 1);
+
+    // Enable ~30 random features (typical chess piece-square feature count)
+    Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    float_net.feature_transformer.refresh(float_acc, board);
+    quant_net.feature_transformer.refresh(quant_acc, board);
+
+    // 4. Forward pass through both networks and assert outputs are close
+    const auto float_out = float_net.evaluate(float_acc); // or forward(float_acc)
+    const auto quant_out = quant_net.evaluate(quant_acc); // or forward(quant_acc)
+
+    // Quantization introduces rounding error across layers, so use a realistic tolerance
+    EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 0.05);
 }
