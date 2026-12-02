@@ -14,9 +14,9 @@
 #include <vector>
 // non member functions
 constexpr int MATE_BOUND = Eval::MATE_SCORE - 256; // anything beyond this is a mate score
+static constexpr std::array<int, 7> piecevals = {0, 0, 900, 500, 300, 300, 100};
 
 template <bool is_white> bool delta_futility_pruning(int standing_pat, int alpha, int threshhold, const Board &board) {
-    static constexpr std::array<int, 7> piecevals = {0, 0, 900, 500, 300, 300, 100};
     Piece_t most_valuable_piece = board.get_piece_bb<!is_white>(pieces::queen) > 0
                                       ? pieces::queen
                                       : (board.get_piece_bb<!is_white>(pieces::rook) > 0                                                       ? pieces::rook
@@ -551,10 +551,10 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         // delta pruning:
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
-            int extra = eval.get_params().shared.piecevals[board.get_piece_at(moveres.move.target).get_type()];
-            extra += eval.get_params().shared.piecevals[moveres.move.get_promotion()]; // doesn't detract pawn
-                                                                                       // value if promotion...
-            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? eval.get_params().shared.piecevals[pieces::pawn] : 0;
+            int extra = piecevals[board.get_piece_at(moveres.move.target).get_type()];
+            extra += piecevals[moveres.move.get_promotion()]; // doesn't detract pawn
+                                                              // value if promotion...
+            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? piecevals[pieces::pawn] : 0;
             assert(extra > 0);
 
             // worth checking branch!
