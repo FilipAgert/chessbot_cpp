@@ -363,4 +363,6 @@ template std::optional<next_val> MovePicker<true>::next<false>(bool);
 template std::optional<next_val> MovePicker<false>::next<false>(bool);
 template std::pair<int16_t, bool> see_bb<true>(Move, Board &);
 template std::pair<int16_t, bool> see_bb<false>(Move, Board &);
+template std::pair<int16_t, bool> see<true>(Move, Board &);
+template std::pair<int16_t, bool> see<false>(Move, Board &);
 } // namespace MoveOrder
