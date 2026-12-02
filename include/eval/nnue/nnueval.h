@@ -96,7 +96,7 @@ class NNUEval : public Eval {
             if constexpr (nnue.WHITE_RELATIVE) {
                 return is_white ? static_cast<int>(out(0)) : -static_cast<int>(out(0));
             } else {
-                return nnue.WHITE_RELATIVE ?: static_cast<int>(out(0));
+                return static_cast<int>(out(0));
             }
         }
 
