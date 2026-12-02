@@ -72,6 +72,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     }
 
     void read(NetworkReader &reader) {
+        writer.header("ACCUMULATOR");
         Accumulator::read(reader);
         reader.expect_value("INPUT_SIZE", input_size);
         reader.expect_value("OUTPUT_SIZE", output_size);
