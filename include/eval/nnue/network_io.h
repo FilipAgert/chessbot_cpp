@@ -49,23 +49,25 @@ struct NetworkReader {
 
     explicit NetworkReader(std::istream &stream);
     void expect(std::string_view s) const;
-    template <typename ValueType> void expect_value(std::string_view s, ValueType v) const {
-        auto is_same = [](std::string_view s, ValueType v) {
-            if constexpr (std::is_same_v<ValueType, std::string>) {
-                return s == v;
-            } else if constexpr (std::is_same_v<ValueType, int>) {
-                return v == Utils::try_process_int(s).value_or(v + 1);
-            } else if constexpr (std::is_same_v<ValueType, float>) {
-                return v == Utils::try_process_float(s).value_or(v + 1);
-            } else if constexpr (std::is_same_v<ValueType, double>) {
-                return v == Utils::try_process_double(s).value_or(v + 1);
-            } else {
-                static_assert(1 != 1);
-            }
-        };
-        if (!is_same(s, v)) {
+    template <typename ValueType> void expect_value(std::string_view expected_header, ValueType expected_val) const {
+        std::string line;
+        if (!std::getline(stream, line)) {
+            throw std::runtime_error("unexpected EOF while expecting: " + std::string(expected_header));
+        }
+
+        std::istringstream line_stream(line);
+        std::string header;
+        ValueType actual;
+
+        if (!(line_stream >> header >> actual)) {
+            throw std::runtime_error("unexpected line format: '" + line + "'");
+        }
+        if (header != expected_header) {
+            throw std::runtime_error("expected header '" + std::string(expected_header) + "' but got '" + header + "'");
+        }
+        if (actual != expected_val) {
             std::ostringstream oss;
-            oss << "Did not receive the expected value, expected:" << v << " but got " << s;
+            oss << "Did not receive the expected value for " << expected_header << ", expected: " << expected_val << " but got: " << actual;
             throw std::runtime_error(oss.str());
         }
     }
