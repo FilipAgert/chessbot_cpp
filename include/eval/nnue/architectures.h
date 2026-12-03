@@ -23,7 +23,8 @@ using Layer1 = DenseLayer<L1_size, L2_size, ClippedReLU, ActScalar, WeightScalar
 using Layer2 = DenseLayer<L2_size, L3_size, ClippedReLU, ActScalar, WeightScalar, ActScalar, AccScalar>;
 using Layer3 = DenseLayer<L3_size, OUTSIZE, Identity, ActScalar, WeightScalar, OutScalar, AccScalar>;
 using Hidden = Network<Layer0, Layer1, Layer2, Layer3>;
-using Net = NNUE<FT, Hidden>;
+constexpr int internal_units_to_centipawns = 32;
+using Net = NNUE<FT, Hidden, internal_units_to_centipawns>;
 constexpr size_t num_params = Net::num_params;
 }; // namespace ReadWriteTestWork
 namespace Network1 {
@@ -45,7 +46,8 @@ using Layer1 = DenseLayer<L1_size, L2_size, ClippedReLU, ActScalar, WeightScalar
 using Layer2 = DenseLayer<L2_size, L3_size, ClippedReLU, ActScalar, WeightScalar, ActScalar, AccScalar>;
 using Layer3 = DenseLayer<L3_size, OUTSIZE, Identity, ActScalar, WeightScalar, OutScalar, AccScalar>;
 using Hidden = Network<Layer0, Layer1, Layer2, Layer3>;
-using Net = NNUE<FT, Hidden>;
+constexpr int internal_units_to_centipawns = 32;
+using Net = NNUE<FT, Hidden, internal_units_to_centipawns>;
 constexpr size_t num_params = Net::num_params;
 
 } // namespace Network1

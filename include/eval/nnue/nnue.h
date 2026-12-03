@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 namespace Eval::NNUE {
-template <typename FT, typename Net> struct NNUE {
+template <typename FT, typename Net, int internal_units_to_centipawns> struct NNUE {
     using FeatureTransformer = FT;
     using Network = Net;
     FeatureTransformer feature_transformer;
@@ -15,7 +15,7 @@ template <typename FT, typename Net> struct NNUE {
     constexpr static bool WHITE_RELATIVE = FeatureTransformer::Accumulator::WHITE_RELATIVE;
 
     auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const {
-        auto value = network.forward(accumulator.output).value();
+        auto value = internal_units_to_centipawns * network.forward(accumulator.output).value();
 
         using LastLayer = Network::LastLayer;
         constexpr int shift = QuantScale<typename LastLayer::ScalarOut>::weight_shift;
@@ -27,6 +27,7 @@ template <typename FT, typename Net> struct NNUE {
     void write(NetworkWriter &writer) const {
         writer.header("NNUE");
         writer.value("VERSION", IO_VERSION);
+        writer.value("IUTOCP", internal_units_to_centipawns);
 
         writer.header("FEATURE_TRANSFORMER");
         feature_transformer.write(writer);
@@ -40,7 +41,7 @@ template <typename FT, typename Net> struct NNUE {
         const int version = reader.read_value<int>("VERSION");
         if (version != IO_VERSION)
             throw std::runtime_error("Wrong i/o version in loaded file");
-
+        reader.expect_value("IOTOCP", internal_units_to_centipawns);
         reader.expect("FEATURE_TRANSFORMER");
         feature_transformer.read(reader);
         reader.expect("NETWORK");
