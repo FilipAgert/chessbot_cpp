@@ -1,5 +1,6 @@
 #pragma once
 #include "eval/nnue/network_io.h"
+#include "eval/nnue/quantization.h"
 #include <stdexcept>
 
 namespace Eval::NNUE {
@@ -13,7 +14,16 @@ template <typename FT, typename Net> struct NNUE {
     constexpr static int num_params = FeatureTransformer::num_params + Network::num_params;
     constexpr static bool WHITE_RELATIVE = FeatureTransformer::Accumulator::WHITE_RELATIVE;
 
-    auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const { return network.forward(accumulator.output).value(); }
+    auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const {
+        auto value = network.forward(accumulator.output).value();
+
+        using LastLayer = Network::LastLayer;
+        constexpr int shift = QuantScale<typename LastLayer::ScalarOut>::weight_shift;
+        if constexpr (shift > 0)
+            return value >> shift;
+        else
+            return value;
+    }
     void write(NetworkWriter &writer) const {
         writer.header("NNUE");
         writer.value("VERSION", IO_VERSION);

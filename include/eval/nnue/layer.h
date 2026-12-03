@@ -20,7 +20,12 @@ struct ClippedReLU {
 
     static constexpr std::string_view name = "ClippedReLU";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
-        return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(127).eval();
+        if constexpr (std::is_same_v<typename Derived::Scalar, float>) {
+            return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(1).eval();
+
+        } else {
+            return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(127).eval();
+        }
     }
     static void read(NetworkReader &reader) { reader.expect(name); }
     static void write(NetworkWriter &writer) { writer.header(name); }
@@ -187,14 +192,14 @@ template <int N> struct ProdPool {
 };
 
 // A dense layer is a linear operation (matrix multiplication) plus a nonlinear layer after.
-template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut = ScalarIn,
-          typename ScalarAcc = std::conditional_t<std::is_integral_v<ScalarOut>, int32_t, ScalarOut>>
+template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut_ = ScalarIn,
+          typename ScalarAcc = std::conditional_t<std::is_integral_v<ScalarOut_>, int32_t, ScalarOut_>>
 struct DenseLayer {
     using Input = Eigen::Matrix<ScalarIn, Nin, 1>;
 
     using Weights = Eigen::Matrix<ScalarWeight, Nout, Nin>;
     using Biases = Eigen::Matrix<ScalarAcc, Nout, 1>;
-
+    using ScalarOut = ScalarOut_;
     static constexpr int input_size = Nin;
     static constexpr int dense_output_size = Nout;
     static constexpr int num_params = input_size * dense_output_size + dense_output_size;

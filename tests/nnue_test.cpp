@@ -1,5 +1,7 @@
 #include "core/board.h"
 #include "eval/nnue/architectures.h"
+#include "nnue/feature_transformer.h"
+#include "nnue/layer.h"
 #include <gtest/gtest.h>
 #include <limits>
 #include <random>
@@ -57,6 +59,70 @@ TEST(NNUE, NNUEIO) {
     EXPECT_EQ(std::get<2>(loaded.network.layers).weights, l2.weights);
 }
 
+TEST(NNUE, QuantizedForwardPassCloseSmall) {
+    constexpr size_t L1_size = 64;
+    constexpr size_t OUTSIZE = 1;
+    using AccumulatorScalar = float;
+    using Acc = APSAcc<AccumulatorScalar, L1_size>;
+    using FT = FeatureTransformer<Acc, AccumulatorScalar>;
+    using Layer0 = TransformLayer<L1_size, ClippedReLU, float, float>;
+    using Layer1 = DenseLayer<L1_size, OUTSIZE, Identity, float, float, float, float>;
+    using Net = NNUE<FT, Network<Layer0, Layer1>>;
+
+    Net float_net;
+
+    std::mt19937 rng(42);
+
+    auto &l1 = std::get<1>(float_net.network.layers);
+    auto &ft = float_net.feature_transformer;
+
+    fill_random_matrix(ft.biases, rng);
+    fill_random_matrix(ft.weights, rng);
+    fill_random_matrix(l1.biases, rng);
+    fill_random_matrix(l1.weights, rng);
+
+    // 2. Serialize float network and load into quantized Network1::Net
+    //    (NetworkReader scales FLOAT weights automatically if configured in read())
+    std::stringstream ss;
+    NetworkWriter writer(ss);
+    EXPECT_NO_THROW(float_net.write(writer));
+
+    // 3. Create accumulators for both networks and enable a subset of active features
+    using AccumulatorScalarQuant = int16_t;
+    using AccQuant = APSAcc<AccumulatorScalarQuant, L1_size>;
+    using FTQuant = FeatureTransformer<AccQuant, AccumulatorScalarQuant>;
+    using ActScalar = uint8_t;   // clipped re lu clips to this.
+    using WeightScalar = int8_t; // weights can be negative.
+    using AccScalar = int32_t;   // dot products. need 2^32 since \sum 2^8*2^8 does not fit in 2^16.
+    using Layer0Quant = TransformLayer<L1_size, ClippedReLU, AccumulatorScalarQuant, ActScalar>;
+    using Layer1Quant = DenseLayer<L1_size, OUTSIZE, Identity, ActScalar, WeightScalar, int32_t, AccScalar>;
+    using NetQuant = NNUE<FTQuant, Network<Layer0Quant, Layer1Quant>>;
+    NetQuant quant_net;
+    NetworkReader reader(ss);
+    EXPECT_NO_THROW(quant_net.read(reader));
+
+    Acc float_acc;
+    AccQuant quant_acc;
+
+    // Reset / clear accumulators (adjust method names if needed, e.g., clear() / reset(ft))
+    float_acc.output = Acc::Output::Zero();
+    quant_acc.output = AccQuant::Output::Zero();
+
+    constexpr int input_size = Acc::input_size;
+    std::uniform_int_distribution<int> feat_dist(0, input_size - 1);
+
+    // Enable ~30 random features (typical chess piece-square feature count)
+    Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    float_net.feature_transformer.refresh(float_acc, board);
+    quant_net.feature_transformer.refresh(quant_acc, board);
+
+    // 4. Forward pass through both networks and assert outputs are close
+    const auto float_out = float_net.evaluate(float_acc); // or forward(float_acc)
+    const auto quant_out = quant_net.evaluate(quant_acc); // or forward(quant_acc)
+
+    // Quantization introduces rounding error across layers, so use a realistic tolerance
+    EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 0.05);
+}
 TEST(NNUE, QuantizedForwardPassClose) {
     std::mt19937 rng(42);
 
@@ -81,7 +147,6 @@ TEST(NNUE, QuantizedForwardPassClose) {
     std::stringstream ss;
     NetworkWriter writer(ss);
     EXPECT_NO_THROW(float_net.write(writer));
-
     Network1::Net quant_net;
     NetworkReader reader(ss);
     EXPECT_NO_THROW(quant_net.read(reader));
