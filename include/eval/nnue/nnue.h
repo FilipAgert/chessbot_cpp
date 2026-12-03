@@ -41,7 +41,7 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         const int version = reader.read_value<int>("VERSION");
         if (version != IO_VERSION)
             throw std::runtime_error("Wrong i/o version in loaded file");
-        reader.expect_value("IOTOCP", internal_units_to_centipawns);
+        reader.expect_value("IUTOCP", internal_units_to_centipawns);
         reader.expect("FEATURE_TRANSFORMER");
         feature_transformer.read(reader);
         reader.expect("NETWORK");

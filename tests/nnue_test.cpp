@@ -67,7 +67,7 @@ TEST(NNUE, QuantizedForwardPassCloseSmall) {
     using FT = FeatureTransformer<Acc, AccumulatorScalar>;
     using Layer0 = TransformLayer<L1_size, ClippedReLU, float, float>;
     using Layer1 = DenseLayer<L1_size, OUTSIZE, Identity, float, float, float, float>;
-    using Net = NNUE<FT, Network<Layer0, Layer1>>;
+    using Net = NNUE<FT, Network<Layer0, Layer1>, 32>;
 
     Net float_net;
 
@@ -100,7 +100,7 @@ TEST(NNUE, QuantizedForwardPassCloseSmall) {
     using AccScalar = int32_t;   // dot products. need 2^32 since \sum 2^8*2^8 does not fit in 2^16.
     using Layer0Quant = TransformLayer<L1_size, ClippedReLU, AccumulatorScalarQuant, ActScalar>;
     using Layer1Quant = DenseLayer<L1_size, OUTSIZE, Identity, ActScalar, WeightScalar, int32_t, AccScalar>;
-    using NetQuant = NNUE<FTQuant, Network<Layer0Quant, Layer1Quant>>;
+    using NetQuant = NNUE<FTQuant, Network<Layer0Quant, Layer1Quant>, 32>;
     NetQuant quant_net;
     NetworkReader reader(ss);
     EXPECT_NO_THROW(quant_net.read(reader));
