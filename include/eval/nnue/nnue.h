@@ -20,7 +20,7 @@ template <typename FT, typename Net> struct NNUE {
         using LastLayer = Network::LastLayer;
         constexpr int shift = QuantScale<typename LastLayer::ScalarOut>::weight_shift;
         if constexpr (shift > 0)
-            return value >> shift;
+            return value / (1 << shift);
         else
             return value;
     }

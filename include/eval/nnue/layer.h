@@ -20,11 +20,11 @@ struct ClippedReLU {
 
     static constexpr std::string_view name = "ClippedReLU";
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
-        if constexpr (std::is_same_v<typename Derived::Scalar, float>) {
-            return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(1).eval();
+        if constexpr (std::is_floating_point_v<ScalarOut>) {
+            return x.cwiseMax(0).cwiseMin(1).template cast<ScalarOut>().eval();
 
         } else {
-            return x.template cast<ScalarOut>().cwiseMax(0).cwiseMin(127).eval();
+            return x.cwiseMax(0).cwiseMin(127).template cast<ScalarOut>().eval();
         }
     }
     static void read(NetworkReader &reader) { reader.expect(name); }

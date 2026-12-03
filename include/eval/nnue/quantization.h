@@ -21,6 +21,12 @@ template <> struct QuantScale<uint8_t> {
     static constexpr double weight = static_cast<double>(1 << weight_shift);
     // weight is the scaling of weights in the matrices from float to int.
 };
+template <> struct QuantScale<int16_t> {
+    static constexpr double activation = 127.0;
+    static constexpr int weight_shift = 8;
+    static constexpr double weight = static_cast<double>(1 << weight_shift);
+    // weight is the scaling of weights in the matrices from float to int.
+};
 
 template <> struct QuantScale<int32_t> {
     static constexpr double activation = 16.0;
