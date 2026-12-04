@@ -16,7 +16,7 @@ def train_nnue(
     loss_fn: torch.nn.Module,
     X: torch.Tensor,
     y: torch.Tensor,
-    epochs: int = 100,
+    epochs: int = 1000,
     lr: float = 1e-3,
     weight_clip: tuple[float, float] | None = None,
 ) -> list[float]:
