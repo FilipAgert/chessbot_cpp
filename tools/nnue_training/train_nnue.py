@@ -91,12 +91,6 @@ def train_nnue(
             time_per_epoch = time_elapsed / epoch
             estimated_time = rem_epochs * time_per_epoch
 
-            with torch.no_grad():
-                p = pred.detach().float()
-                pred_mean = float(p.mean().item())
-                pred_std = float(p.std(unbiased=False).item())
-                pred_min = float(p.min().item())
-                pred_max = float(p.max().item())
 
             val_str = ""
             should_stop = False
@@ -118,20 +112,20 @@ def train_nnue(
                 val_str = f" | Val Loss: {val_loss:.6f} (stag: {stagnation_count}/{stagnation_limit})"
                 if stagnation_count >= stagnation_limit:
                     should_stop = True
-                with torch.no_grad():
-                    p = pred.detach().float()
-                    wdl_p = output_to_wdl(p)
+            with torch.no_grad():
+                p = pred.detach().float()
+                wdl_p = output_to_wdl(p)
 
-                    wdl_mean = float(wdl_p.mean().item())
-                    wdl_std = float(wdl_p.std(unbiased=False).item())
+                wdl_mean = float(wdl_p.mean().item())
+                wdl_std = float(wdl_p.std(unbiased=False).item())
 
-                print(
-                    f"Epoch {epoch:4d}/{epochs} | "
-                    f"Loss: {loss_val:.6f}{val_str} | "
-                    f"WDL mean: {wdl_mean:.4f} (y: {target_mean:.4f}, std: {wdl_std:.4f}) | "
-                    f"Time: {format_duration(time_elapsed)} | "
-                    f"ETA: {format_duration(estimated_time)}"
-                )
+            print(
+                f"Epoch {epoch:4d}/{epochs} | "
+                f"Loss: {loss_val:.6f}{val_str} | "
+                f"WDL mean: {wdl_mean:.4f} (y: {target_mean:.4f}, std: {wdl_std:.4f}) | "
+                f"Time: {format_duration(time_elapsed)} | "
+                f"ETA: {format_duration(estimated_time)}"
+            )
 
             if should_stop:
                 print(
