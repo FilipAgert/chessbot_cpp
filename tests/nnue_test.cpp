@@ -1,7 +1,8 @@
 #include "core/board.h"
 #include "eval/nnue/architectures.h"
-#include "nnue/feature_transformer.h"
-#include "nnue/layer.h"
+#include "eval/nnue/feature_transformer.h"
+#include "eval/nnue/layer.h"
+#include "eval/nnue/nnueval.h"
 #include <fstream>
 #include <gtest/gtest.h>
 #include <limits>
@@ -202,4 +203,20 @@ TEST(NNUE, TestReadPython) {
     }
     NetworkReader reader(file);
     ASSERT_NO_THROW(net.read(reader));
+}
+
+TEST(NNUE, TestUpdateMove) {
+    std::string path = "tools/nnue_training/model1.dat";
+    std::ifstream file(path, std::ios::in);
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open file: " + std::string(path));
+    }
+    NetworkReader reader(file);
+    NNUEval eval = NNUEval::template create<Network1::Net>(reader);
+    Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+    eval.init(board);
+    Move m("a2a4");
+    RestoreMoveInfo info = board.do_move_no_flag<true>(m);
+
+    ASSERT_NO_FATAL_FAILURE(eval.push_move(info.delta, m, board));
 }

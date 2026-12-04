@@ -5,6 +5,7 @@
 #include "eval/nnue/feature.h"
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/nnue.h"
+#include <memory>
 #include <stdexcept>
 
 namespace Eval::NNUE {
@@ -18,6 +19,11 @@ class NNUEval : public Eval {
         auto model = std::make_unique<Model<NNUEType>>();
         model->nnue.read(reader);
         impl = std::move(model);
+    }
+    template <typename NNUEType> static NNUEval create(NetworkReader &reader) {
+        auto model = std::make_unique<Model<NNUEType>>();
+        model->nnue.read(reader);
+        return NNUeType(std::move(model));
     }
 
     int evaluate(const Board &board) override { return impl->evaluate(board); }
