@@ -214,26 +214,27 @@ TEST(NNUE, TestUpdateMove) {
     }
     NetworkReader reader(file);
     NNUEval eval = NNUEval::template create<Network1::Net>(reader);
-    Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    eval.init(board);
-    int evalpre = eval.evaluate(board);
-    bool w = true;
-    int d = 20;
-    for (int i = 0; i < d; i++) {
-        std::array<Move, 256> work;
-        bool checked = w ? board.king_checked<true>() : board.king_checked<false>();
-        w ? board.get_moves<full_search, true>(work, checked) : board.get_moves<full_search, false>(work, checked);
-        RestoreMoveInfo info = w ? board.do_move_no_flag<true>(work[0]) : board.do_move_no_flag<false>(work[0]);
+    for (int d = 1; d < 20; d++) {
+        Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+        eval.init(board);
+        int evalpre = eval.evaluate(board);
+        bool w = true;
+        for (int i = 0; i < d; i++) {
+            std::array<Move, 256> work;
+            bool checked = w ? board.king_checked<true>() : board.king_checked<false>();
+            w ? board.get_moves<full_search, true>(work, checked) : board.get_moves<full_search, false>(work, checked);
+            RestoreMoveInfo info = w ? board.do_move_no_flag<true>(work[0]) : board.do_move_no_flag<false>(work[0]);
 
-        ASSERT_NO_FATAL_FAILURE(eval.push_move(info.delta, work[0], board));
+            ASSERT_NO_FATAL_FAILURE(eval.push_move(info.delta, work[0], board));
 
-        w = !w;
+            w = !w;
+        }
+        int evalpost = eval.evaluate(board);
+        Board board2(board.fen_from_state());
+        eval.reset();
+        eval.init(board2);
+        int evalrefresh = eval.evaluate(board2);
+        ASSERT_NE(evalpre, evalpost);
+        ASSERT_EQ(evalrefresh, evalpost);
     }
-    int evalpost = eval.evaluate(board);
-    Board board2(board.fen_from_state());
-    eval.reset();
-    eval.init(board2);
-    int evalrefresh = eval.evaluate(board2);
-    ASSERT_NE(evalpre, evalpost);
-    ASSERT_EQ(evalrefresh, evalpost);
 }
