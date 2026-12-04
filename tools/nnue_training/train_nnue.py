@@ -1,0 +1,57 @@
+from pathlib import Path
+import torch
+
+from load_sparse_dataset import load_preprocessed_sparse
+from nnue_loss import NnueBceLoss
+from nnue_model import build_mlp_nnue
+
+
+def train_nnue(
+    model: torch.nn.Module,
+    loss_fn: torch.nn.Module,
+    X: torch.Tensor,
+    y: torch.Tensor,
+    epochs: int = 100,
+    lr: float = 1e-3,
+    weight_clip: tuple[float, float] | None = None,
+) -> list[float]:
+    # All parameters in `model` with requires_grad=True are passed automatically
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    history: list[float] = []
+
+    for epoch in range(1, epochs + 1):
+        model.train()
+        optimizer.zero_grad(set_to_none=True)
+
+        pred = model(X)
+        loss = loss_fn(pred, y)
+        loss.backward()
+        optimizer.step()
+
+        if weight_clip is not None:
+            lo, hi = weight_clip
+            with torch.no_grad():
+                for p in model.parameters():
+                    p.clamp_(lo, hi)
+
+        loss_val = float(loss.item())
+        history.append(loss_val)
+        if epoch % 10 == 0 or epoch == 1:
+            print(f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f}")
+
+    return history
+
+
+if __name__ == "__main__":
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    X, y = load_preprocessed_sparse(
+        Path("data/quiet-labeled_nnue.epd"),
+        num_features=768,
+        device=device,
+    )
+
+    model = build_mlp_nnue([768, 64, 32, 32,1], clip_hidden=True, s_out=32.0).to(device)
+    loss_fn = NnueBceLoss().to(device)
+
+    train_nnue(model, loss_fn, X, y, epochs=100, lr=1e-3)
