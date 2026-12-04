@@ -6,6 +6,6 @@ from piece import Piece, Color
 class Feature:
     kingloc:int
     piece:Piece
-    side_to_move:Color
+    side:Color
     square:int
 
