@@ -68,7 +68,6 @@ class NNUEExporter:
         writer: NetworkWriter,
         module: nn.Module,
         spec: LayerSpec | None,
-        cfg: ExportConfig,
         is_last_layer: bool,
     ) -> None:
         writer.header("ClippedReLU")
@@ -78,7 +77,6 @@ class NNUEExporter:
         writer: NetworkWriter,
         module: nn.Module,
         spec: LayerSpec | None,
-        cfg: ExportConfig,
         is_last_layer: bool,
     ) -> None:
         writer.header("Identity")
@@ -88,7 +86,6 @@ class NNUEExporter:
         writer: NetworkWriter,
         module: nn.Module,
         spec: LayerSpec | None,
-        cfg: ExportConfig,
         is_last_layer: bool,
     ) -> None:
         assert isinstance(module, nn.Linear)
@@ -193,4 +190,4 @@ class NNUEExporter:
                     raise TypeError(f"No writer registered for layer type {mod_type.__name__}")
                 self._next_postop_kind = postop
                 is_last = idx == len(grouped_layers)
-                self._layer_writers[mod_type](writer, mod, None, self.config, is_last)
+                self._layer_writers[mod_type](writer, mod, None, is_last)
