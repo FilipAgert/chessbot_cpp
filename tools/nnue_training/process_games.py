@@ -121,6 +121,8 @@ def preprocess_file(input_path: Path, output_path: Path) -> int:
                 fout.write(f"{idx}\n")
 
             num_blocks += 1
+            if line_num % 10000 == 0:
+                print(line_num, "lines processed")
 
     return num_blocks
 
