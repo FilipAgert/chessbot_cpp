@@ -105,6 +105,15 @@ class NNUEExporter:
         spec: LayerSpec | None,
         is_last_layer: bool,
     ) -> None:
+        postop_kind = getattr(self, "_next_postop_kind", "none")
+        if postop_kind == "none":
+            size = getattr(self, "_current_layer_size", None)
+            if size is None:
+                raise ValueError("Layer size must be known to serialize standalone ClippedReLU.")
+            writer.header("TRANSFORM")
+            writer.value("INPUT_SIZE", size)
+            writer.value("OUTPUT_SIZE", size)
+            writer.header("OPERATION")
         writer.header("ClippedReLU")
 
     def _write_identity(
