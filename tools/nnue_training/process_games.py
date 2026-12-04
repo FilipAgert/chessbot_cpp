@@ -11,7 +11,11 @@ from piece import Piece, Color
 # Regex matches: <FEN> "<OUTCOME>" where outcome is 0-1, 1-0, or 1/2-1/2
 LINE_PATTERN = re.compile(r'^\s*(.+?)\s+"(0-1|1-0|1/2-1/2)";')
 
-
+OUTCOME_MAP = {
+    "-1": "0",
+    "0": "1/2-1/2",
+    "1": "1",
+}
 def _to_project_color(chess_color: chess.Color) -> Color:
     """Adapt python-chess boolean color (True=White, False=Black) to your Color type."""
     return Color(1 if chess_color == chess.WHITE else 0)
@@ -69,6 +73,33 @@ def board_from_loose_fen(fen: str) -> chess.Board:
     normalized_fen = " ".join(parts[:4] + ["0", "1"])
     return chess.Board(normalized_fen)
 
+def _parse_record(line: str, line_num: int) -> tuple[str, str, float | None]:
+    """Return (fen, outcome_str, eval_score) from either '<fen> "<outcome>";' or '<fen>,<outcome>,<eval>'."""
+    match = LINE_PATTERN.match(line)
+    if match:
+        fen, outcome = match.group(1).strip(), match.group(2)
+        return fen, outcome, None
+
+    parts = [p.strip() for p in line.split(",")]
+    if len(parts) not in (2, 3):
+        raise ValueError(f"Malformed line {line_num}: {line!r}")
+
+    fen, raw_outcome = parts[0], parts[1]
+    if not fen or raw_outcome not in OUTCOME_MAP:
+        raise ValueError(f"Invalid fen or outcome on line {line_num}: {line!r}")
+
+    outcome_str = OUTCOME_MAP[raw_outcome]
+
+    eval_score: float | None = None
+    if len(parts) == 3 and parts[2] != "":
+        try:
+            eval_score = float(parts[2])
+        except ValueError as exc:
+            raise ValueError(f"Invalid eval value on line {line_num}: {parts[2]!r}") from exc
+
+    return fen, outcome_str, eval_score
+
+
 def preprocess_file(input_path: Path, output_path: Path) -> int:
     acc = ApsACC()
     num_blocks = 0
@@ -79,23 +110,19 @@ def preprocess_file(input_path: Path, output_path: Path) -> int:
             if not line:
                 continue
 
-            match = LINE_PATTERN.match(line)
-            if not match:
-                raise ValueError(f"Malformed line {line_num}: {raw_line!r}")
-
-            fen, outcome = match.group(1), match.group(2)
+            fen, outcome, eval_score = _parse_record(line, line_num)
             board = board_from_loose_fen(fen)
-
             feature_indices = extract_features(board, acc)
 
             fout.write(f'{fen} "{outcome}"\n')
+            if eval_score is not None:
+                fout.write(f"eval {eval_score}\n")
             for idx in feature_indices:
                 fout.write(f"{idx}\n")
 
             num_blocks += 1
 
     return num_blocks
-
 
 if __name__ == "__main__":
     ar = argparse.ArgumentParser()
