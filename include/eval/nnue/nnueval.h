@@ -15,11 +15,6 @@ class NNUEval : public Eval {
      *
      */
   public:
-    template <typename NNUEType> NNUEval(NetworkReader &reader) {
-        auto model = std::make_unique<Model<NNUEType>>();
-        model->nnue.read(reader);
-        impl = std::move(model);
-    }
     template <typename NNUEType> static NNUEval create(NetworkReader &reader) {
         auto model = std::make_unique<Model<NNUEType>>();
         model->nnue.read(reader);
@@ -128,9 +123,6 @@ class NNUEval : public Eval {
             auto &top = acc_stack.push();
             nnue.feature_transformer.refresh(top.accumulator, board);
             top.computed = true;
-            top.computed = true;
-            top.needs_refresh = false;
-            top.needs_refresh = false;
         }
 
         void reset() override { acc_stack.reset(); }
