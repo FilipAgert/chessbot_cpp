@@ -48,7 +48,7 @@ def train_nnue(
             time_elapsed = now-start
             time_per_epoch = time_elapsed/(epoch+1)
             estimated_time = rem_epochs * time_per_epoch
-            print(f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f} | Time taken: {now-last_time}s | Estimated finish: {estimated_time} s")
+            print(f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f} | Time taken: {now-last_time} s | Estimated finish: {estimated_time} s")
             last_time = now
 
     return history
