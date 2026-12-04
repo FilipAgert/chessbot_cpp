@@ -1,11 +1,16 @@
 from pathlib import Path
-import torch
 
 from load_sparse_dataset import load_preprocessed_sparse
 from nnue_loss import NnueBceLoss
 from nnue_model import build_mlp_nnue
-
-
+import torch
+import torch.nn as nn
+def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
+    """Clamp weight parameters on linear layers while leaving biases unclipped."""
+    with torch.no_grad():
+        for module in model.modules():
+            if isinstance(module, nn.Linear) and module.weight is not None:
+                module.weight.clamp_(min_val, max_val)
 def train_nnue(
     model: torch.nn.Module,
     loss_fn: torch.nn.Module,
@@ -30,9 +35,7 @@ def train_nnue(
 
         if weight_clip is not None:
             lo, hi = weight_clip
-            with torch.no_grad():
-                for p in model.parameters():
-                    p.clamp_(lo, hi)
+            clip_weights_only(model, lo, hi)
 
         loss_val = float(loss.item())
         history.append(loss_val)
@@ -50,8 +53,11 @@ if __name__ == "__main__":
         num_features=768,
         device=device,
     )
+    print("Dataset loaded.")
 
+    weight_clip = (-1.98, 1.98)
     model = build_mlp_nnue([768, 64, 32, 32,1], clip_hidden=True, s_out=32.0).to(device)
     loss_fn = NnueBceLoss().to(device)
 
-    train_nnue(model, loss_fn, X, y, epochs=100, lr=1e-3)
+    print("model defined.")
+    train_nnue(model, loss_fn, X, y, epochs=100, lr=1e-3, weight_clip=weight_clip)

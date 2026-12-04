@@ -55,6 +55,7 @@ def load_preprocessed_sparse(
                 raise ValueError(
                     f"Feature index {feat_idx} at line {line_num} out of range [0, {num_features})"
                 )
+            
 
             # Deduplicate if the same feature index appears twice in one position
             # (remove this check if duplicate features should sum to > 1).
@@ -64,6 +65,9 @@ def load_preprocessed_sparse(
                 col_indices.append(feat_idx)
             else:
                 raise RuntimeError("Duplicate features should not exist.")
+
+            if current_row%10000 == 0:
+                print(current_row, "Games loaded")
 
     num_positions = len(targets)
     if num_positions == 0:
