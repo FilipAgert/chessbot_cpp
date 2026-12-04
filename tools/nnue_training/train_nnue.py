@@ -62,7 +62,7 @@ if __name__ == "__main__":
     loss_fn = NnueBceLoss().to(device)
 
     print("model defined.")
-    train_nnue(model, loss_fn, X, y, epochs=10, lr=1e-3, weight_clip=weight_clip)
+    train_nnue(model, loss_fn, X, y, epochs=2000, lr=1e-3, weight_clip=weight_clip)
 
     writer = NNUEExporter()
     writer.export(model, "tools/nnue_training/model1.dat")

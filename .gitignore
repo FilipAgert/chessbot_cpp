@@ -53,3 +53,5 @@ config.json
 tools/bench/performance_scoreboard.json
 input/parameters_bounds.json
 input/*.json
+
+tools/nnue_training/*.dat
