@@ -21,11 +21,13 @@ template <typename Scalar, size_t N> struct APSAcc {
     Output output;
     static void write(NetworkWriter &writer) {
         writer.header(name);
+        writer.value("WHITE_RELATIVE", static_cast<int>(WHITE_RELATIVE));
         writer.value("INPUT_SIZE", input_size);
         writer.value("OUTPUT_SIZE", output_size);
     }
     static void read(NetworkReader &reader) {
         reader.expect(name);
+        reader.expect_value("WHITE_RELATIVE", static_cast<int>(WHITE_RELATIVE));
         reader.expect_value("INPUT_SIZE", input_size);
         reader.expect_value("OUTPUT_SIZE", output_size);
     }

@@ -18,7 +18,7 @@ class NNUEval : public Eval {
     template <typename NNUEType> static NNUEval create(NetworkReader &reader) {
         auto model = std::make_unique<Model<NNUEType>>();
         model->nnue.read(reader);
-        return NNUeType(std::move(model));
+        return NNUEval(std::move(model));
     }
 
     int evaluate(const Board &board) override { return impl->evaluate(board); }
@@ -41,7 +41,7 @@ class NNUEval : public Eval {
         using Accumulator = typename NNUEType::FeatureTransformer::Accumulator;
         struct MoveDelta {
             Move move;
-            const HashDelta delta;
+            HashDelta delta;
         };
         struct StackEntry {
             Accumulator accumulator;
@@ -51,7 +51,7 @@ class NNUEval : public Eval {
         NNUEType nnue;
         AccumulatorStack<StackEntry> acc_stack;
 
-        void update(Accumulator &acc_old, Accumulator &acc_new, const MoveDelta delta, Board &board, bool mover_is_white) {
+        void update(Accumulator &acc_old, Accumulator &acc_new, const MoveDelta delta, bool mover_is_white) {
             // extract features from move.
             // from-piece is always removed
             uint8_t kingloc = 0; // TODO: add it when we need.
@@ -60,12 +60,12 @@ class NNUEval : public Eval {
             int num_feats = 0;
             // supports nullmove.
             if (delta.move.is_valid()) {
-                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece, mover_is_white, delta.move.source}, -1};
+                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece, mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
                 if (delta.delta.captured_piece) {
                     feats[num_feats++] = {Feature{otherkingloc, delta.delta.captured_piece, !mover_is_white, delta.delta.capture_sq}, -1};
                     // this covers EP capture.
                 }
-                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece, mover_is_white, delta.move.target}, 1};
+                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece, mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
 
                 // handle castling:
                 if (delta.delta.rook_piece) { // castle activated
@@ -102,21 +102,22 @@ class NNUEval : public Eval {
             assert(acc_stack[p].accumulator.output == v.output);
 #endif
             // part 2: all accumulators updated. evaluate.
-            auto out = nnue.evaluate(acc_stack.top());
-            if constexpr (nnue.WHITE_RELATIVE) {
-                return is_white ? static_cast<int>(out(0)) : -static_cast<int>(out(0));
+            auto out = nnue.evaluate(acc_stack.top().accumulator);
+            if constexpr (NNUEType::WHITE_RELATIVE) {
+                return is_white ? static_cast<int>(out) : -static_cast<int>(out);
             } else {
-                return static_cast<int>(out(0));
+                return static_cast<int>(out);
             }
         }
 
         void push_move(const HashDelta &delta, Move move, const Board &board) override {
             auto &entry = acc_stack.push(); // uninitiialized.
             entry.computed = false;
-            entry.move = move;
+            MoveDelta d{move, delta};
+            entry.delta = d;
         }
 
-        void pop_move(Move move, const Board &board) override { acc_stack.pop_back(); }
+        void pop_move(Move move, const Board &board) override { acc_stack.pop(); }
 
         void init(Board &board) override {
             acc_stack.reset();
@@ -128,7 +129,7 @@ class NNUEval : public Eval {
         void reset() override { acc_stack.reset(); }
     };
 
-    explicit NNUEval(std::unique_ptr<Concept> impl) : impl(std::move(impl)) {}
+    explicit NNUEval(std::unique_ptr<Concept> &&impl) : impl(std::move(impl)) {}
     std::unique_ptr<Concept> impl;
 };
 } // namespace Eval::NNUE
