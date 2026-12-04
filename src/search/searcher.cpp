@@ -163,7 +163,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
-        new_msg.nodes = stats.nodes_evaluated + stats.nodes_quiesence_evaluated;
+        new_msg.nodes = total_nodes();
         new_msg.time = time_manager.get_time_elapsed();
         new_msg.depth = depth;
         new_msg.pv = tt.get_pv(board, depth, state_stack);
