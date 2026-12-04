@@ -6,6 +6,7 @@ from nnue_model import build_mlp_nnue
 import torch
 import torch.nn as nn
 from nnue_writer import NNUEExporter
+import time
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
     """Clamp weight parameters on linear layers while leaving biases unclipped."""
     with torch.no_grad():
@@ -24,7 +25,8 @@ def train_nnue(
     # All parameters in `model` with requires_grad=True are passed automatically
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     history: list[float] = []
-
+    start = time.monotonic()
+    last_time = start
     for epoch in range(1, epochs + 1):
         model.train()
         optimizer.zero_grad(set_to_none=True)
@@ -41,7 +43,13 @@ def train_nnue(
         loss_val = float(loss.item())
         history.append(loss_val)
         if epoch % 10 == 0 or epoch == 1:
-            print(f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f}")
+            now = time.monotonic()
+            rem_epochs = epochs-epoch-1
+            time_elapsed = now-start
+            time_per_epoch = time_elapsed/(epoch+1)
+            estimated_time = rem_epochs * time_per_epoch
+            print(f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f} | Time taken: {now-last_time}s | Estimated finish: {estimated_time} s")
+            last_time = now
 
     return history
 
@@ -62,7 +70,7 @@ if __name__ == "__main__":
     loss_fn = NnueBceLoss().to(device)
 
     print("model defined.")
-    train_nnue(model, loss_fn, X, y, epochs=1, lr=1e-3, weight_clip=weight_clip)
+    train_nnue(model, loss_fn, X, y, epochs=3000, lr=1e-3, weight_clip=weight_clip)
 
     writer = NNUEExporter()
     writer.export(model, "tools/nnue_training/model1.dat")
