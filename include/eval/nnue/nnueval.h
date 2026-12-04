@@ -76,6 +76,7 @@ class NNUEval : public Eval {
         }
 
         int evaluate(const Board &board) override {
+            // part 1: Update accumulator.
             int p = acc_stack.top_idx;
             const bool is_white_og = board.get_turn_color();
             bool is_white = is_white_og;
@@ -94,7 +95,12 @@ class NNUEval : public Eval {
                 update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].delta, is_white);
                 acc_stack[p].computed = true;
             }
-            // all accumulators updated. evaluate.
+#ifndef NDEBUG
+            Accumulator v;
+            nnue.feature_transformer.refresh(v, board);
+            assert(acc_stack[p].accumulator.output == v.output);
+#endif
+            // part 2: all accumulators updated. evaluate.
             auto out = nnue.evaluate(acc_stack.top());
             if constexpr (nnue.WHITE_RELATIVE) {
                 return is_white ? static_cast<int>(out(0)) : -static_cast<int>(out(0));
