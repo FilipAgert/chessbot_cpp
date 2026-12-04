@@ -60,17 +60,17 @@ class NNUEval : public Eval {
             int num_feats = 0;
             // supports nullmove.
             if (delta.move.is_valid()) {
-                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece, mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
+                feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.moved_piece), mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
                 if (delta.delta.captured_piece) {
-                    feats[num_feats++] = {Feature{otherkingloc, delta.delta.captured_piece, !mover_is_white, delta.delta.capture_sq}, -1};
+                    feats[num_feats++] = {Feature{otherkingloc, Piece::get_type(delta.delta.captured_piece), !mover_is_white, delta.delta.capture_sq}, -1};
                     // this covers EP capture.
                 }
-                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece, mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
+                feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.placed_piece), mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
 
                 // handle castling:
                 if (delta.delta.rook_piece) { // castle activated
-                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece, mover_is_white, delta.delta.rook_from}, -1};
-                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece, mover_is_white, delta.delta.rook_to}, 1};
+                    feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.rook_piece), mover_is_white, delta.delta.rook_from}, -1};
+                    feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.rook_piece), mover_is_white, delta.delta.rook_to}, 1};
                 }
             }
             nnue.feature_transformer.update(acc_old, acc_new, std::span(feats).first(num_feats));
@@ -99,7 +99,7 @@ class NNUEval : public Eval {
 #ifndef NDEBUG
             Accumulator v;
             nnue.feature_transformer.refresh(v, board);
-            assert(acc_stack[p].accumulator.output == v.output);
+            assert(acc_stack.top().accumulator.output == v.output);
 #endif
             // part 2: all accumulators updated. evaluate.
             auto out = nnue.evaluate(acc_stack.top().accumulator);

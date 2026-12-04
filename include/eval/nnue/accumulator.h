@@ -16,6 +16,7 @@ template <typename Scalar, size_t N> struct APSAcc {
 
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
+        assert(f.p >= 1 && f.p <= 6);
         return per_c * f.is_white + (f.p - 1) * 64 + f.sq;
     }
     Output output;
