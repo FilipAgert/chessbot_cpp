@@ -221,11 +221,11 @@ template <bool is_white> std::pair<int, SearchNodeType> Searcher::aspiration_sea
 
 template <bool is_root, bool is_white, bool is_zw, bool is_mate_search, NodeType node_type>
 std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alpha, int beta, int num_extensions) {
-    stats.nodes_evaluated++;
-    stats.seldepth = std::max(ply, stats.seldepth);
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
+    stats.nodes_evaluated++;
+    stats.seldepth = std::max(ply, stats.seldepth);
     if (is_draw(ply, false)) {
         return {0, SearchNodeType::exact}; // Checks if position is a repeat.
     }
@@ -488,10 +488,10 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
 }
 
 template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Searcher::quiesence(int ply, int alpha, int beta) {
-    stats.nodes_quiesence_evaluated++;
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
+    stats.nodes_quiesence_evaluated++;
     if (is_draw(ply, true))
         return {0, SearchNodeType::exact};
     if (ply >= MAX_PLY - 1) {
