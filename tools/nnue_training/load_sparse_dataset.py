@@ -66,8 +66,11 @@ def load_preprocessed_sparse(
             else:
                 raise RuntimeError("Duplicate features should not exist.")
 
-            if current_row%10000 == 0:
+            if current_row%10000 == 0 and not printed:
                 print(current_row, "Games loaded")
+                printed = True
+            elif current_row%10000 != 0:
+                printed = False
 
     num_positions = len(targets)
     if num_positions == 0:

@@ -5,7 +5,7 @@ from nnue_loss import NnueBceLoss
 from nnue_model import build_mlp_nnue
 import torch
 import torch.nn as nn
-from nnue_writer import ExportConfig, NNUEExporter
+from nnue_writer import NNUEExporter
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
     """Clamp weight parameters on linear layers while leaving biases unclipped."""
     with torch.no_grad():
