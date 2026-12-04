@@ -100,11 +100,12 @@ def _parse_record(line: str, line_num: int) -> tuple[str, str, float | None]:
     return fen, outcome_str, eval_score
 
 
-def preprocess_file(input_path: Path, output_path: Path) -> int:
+def preprocess_file(input_path: Path, output_path: Path,accumulator:str) -> int:
     acc = ApsACC()
     num_blocks = 0
 
     with input_path.open("r", encoding="utf-8") as fin, output_path.open("w", encoding="utf-8") as fout:
+        fout.write(f"{accumulator}\n")
         for line_num, raw_line in enumerate(fin, start=1):
             line = raw_line.strip()
             if not line:
@@ -130,11 +131,12 @@ if __name__ == "__main__":
     ar = argparse.ArgumentParser()
     ar.add_argument("input",type=str)
     ar.add_argument("output",type=str)
+    ar.add_argument("accumulator",type=str, choices="APSAcc",required=True)
     args = ar.parse_args()
     in_file=args.input
     out_file=args.output
         
     in_file = Path(in_file)
     out_file = Path(out_file)
-    count = preprocess_file(in_file, out_file)
+    count = preprocess_file(in_file, out_file, args.accumulator)
     print(f"Wrote {count} blocks to {out_file}")

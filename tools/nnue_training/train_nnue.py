@@ -191,6 +191,7 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         default =[768,64,32,32,1]
     )
+    parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,defualt="APSAcc")
     parser.add_argument("--target",type=str,choices=["outcome","eval"],default="outcome")
     parser.add_argument("--s_out", type=int, default=32)
     return parser.parse_args()
@@ -204,13 +205,15 @@ if __name__ == "__main__":
         args.train_file,
         num_features=args.layers[0],
         device=device,
-        target=args.target
+        target=args.target,
+        acctype=args.accumulator
     )
     X_val, y_val = load_preprocessed_sparse(
         args.val_file,
         num_features=args.layers[0],
         device=device,
-        target=args.target
+        target=args.target,
+        acctype=args.accumulator
     )
     print(f"Datasets loaded (train: {X_train.shape[0]}, val: {X_val.shape[0]}).")
 
@@ -234,7 +237,6 @@ if __name__ == "__main__":
         export_path=args.output,
         save_every=args.save_every,
     )
-
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    exporter.export(model, args.output)
+    exporter.export(model, args.output,acc_name=args.accumulator.upper())
     print(f"Exported final model to {args.output}")

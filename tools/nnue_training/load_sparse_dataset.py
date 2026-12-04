@@ -16,6 +16,7 @@ def load_preprocessed_sparse(
     path: Path,
     num_features: int = 768,
     target: Literal["result", "eval"] = "result",
+    acctype: Literal["APSAcc"]="APSAcc",
     dtype: torch.dtype = torch.float32,
     device: torch.device | str = "cpu",
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -40,6 +41,9 @@ def load_preprocessed_sparse(
     with path.open("r", encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             line = raw_line.strip()
+            if line_num == 0:
+                if acctype not in line:
+                    raise RuntimeError("Accumulator not supported by file.")
             if not line:
                 continue
 
