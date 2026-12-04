@@ -36,25 +36,26 @@ def scalar_type_name(dtype: np.dtype | torch.dtype) -> str:
     if np_dtype == np.int32:
         return "INT32"
     raise ValueError(f"Unsupported numpy dtype: {np_dtype}")
-
 class NetworkWriter:
-    """Text writer matching C++ NetworkWriter conventions."""
+    """Text writer matching C++ NetworkWriter (1 value per line in matrices, no brackets)."""
 
     def __init__(self, fp: TextIO, float_repr: str = "repr") -> None:
         self.fp = fp
         self.float_repr = float_repr
 
-    def header(self, name: str) -> None:
-        self.fp.write(f"{name}\n")
     def _fmt_float(self, val: float) -> str:
         if self.float_repr == "repr":
             return repr(float(val))
         return format(float(val), self.float_repr)
-    def value(self, key: str, val: int | float | str) -> None:
-        if isinstance(val, float):
-            self.fp.write(f"{key} {self.float_fmt.format(val)}\n")
+
+    def header(self, h: str) -> None:
+        self.fp.write(f"{h}\n")
+
+    def value(self, name: str, v: int | float | str) -> None:
+        if isinstance(v, float):
+            self.fp.write(f"{name} {self._fmt_float(v)}\n")
         else:
-            self.fp.write(f"{key} {val}\n")
+            self.fp.write(f"{name} {v}\n")
 
     def write_matrix(self, name: str, arr: np.ndarray | torch.Tensor) -> None:
         if isinstance(arr, torch.Tensor):
@@ -83,8 +84,6 @@ class NetworkWriter:
                     self.fp.write(f"{int(a[r, c])}\n")
                 else:
                     self.fp.write(f"{self._fmt_float(float(a[r, c]))}\n")
-
-
 LayerWriterFn = Callable[[NetworkWriter, nn.Module, LayerSpec | None, bool], None]
 
 
