@@ -2,10 +2,13 @@
 #include "eval/nnue/architectures.h"
 #include "nnue/feature_transformer.h"
 #include "nnue/layer.h"
+#include <fstream>
 #include <gtest/gtest.h>
 #include <limits>
 #include <random>
 #include <sstream>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
 using namespace Eval::NNUE;
 template <typename Derived> void fill_random_matrix(Eigen::MatrixBase<Derived> &mat, std::mt19937 &rng) {
@@ -188,4 +191,15 @@ TEST(NNUE, QuantizedForwardPassClose) {
 
     // Quantization introduces rounding error across layers, so use a realistic tolerance
     EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 1);
+}
+
+TEST(NNUE, TestReadPython) {
+    Network1::Net net;
+    std::string path = "tools/nnue_training/model1.dat";
+    std::ifstream file(path, std::ios::in);
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open file: " + std::string(path));
+    }
+    NetworkReader reader(file);
+    ASSERT_NO_THROW(net.read(reader));
 }
