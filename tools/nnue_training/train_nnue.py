@@ -39,15 +39,28 @@ def train_nnue(
     loss_fn: torch.nn.Module,
     X: torch.Tensor,
     y: torch.Tensor,
+    X_val: torch.Tensor | None = None,
+    y_val: torch.Tensor | None = None,
     epochs: int = 1000,
     lr: float = 1e-3,
     weight_clip: tuple[float, float] | None = None,
+    stagnation_limit: int = 3,
+    min_delta: float = 0.0,
 ) -> list[float]:
-    # All parameters in `model` with requires_grad=True are passed automatically
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     history: list[float] = []
+    target_mean = float(y.mean().item())
+
+    has_val = X_val is not None and y_val is not None
+    if (X_val is None) != (y_val is None):
+        raise ValueError("Provide both X_val and y_val together, or neither.")
+
+    best_val_loss = float("inf")
+    stagnation_count = 0
+
     start = time.monotonic()
     last_time = start
+
     for epoch in range(1, epochs + 1):
         model.train()
         optimizer.zero_grad(set_to_none=True)
@@ -63,18 +76,57 @@ def train_nnue(
 
         loss_val = float(loss.item())
         history.append(loss_val)
+
         if epoch % 10 == 0 or epoch == 1:
             now = time.monotonic()
-            rem_epochs = epochs - epoch - 1
+            rem_epochs = epochs - epoch
             time_elapsed = now - start
-            time_per_epoch = time_elapsed / (epoch + 1)
+            time_per_epoch = time_elapsed / epoch
             estimated_time = rem_epochs * time_per_epoch
+
+            with torch.no_grad():
+                p = pred.detach().float()
+                pred_mean = float(p.mean().item())
+                pred_std = float(p.std(unbiased=False).item())
+                pred_min = float(p.min().item())
+                pred_max = float(p.max().item())
+
+            val_str = ""
+            should_stop = False
+
+            if has_val and epoch % 10 == 0:
+                model.eval()
+                with torch.no_grad():
+                    val_pred = model(X_val)
+                    val_loss = float(loss_fn(val_pred, y_val).item())
+
+                if val_loss < best_val_loss - min_delta:
+                    best_val_loss = val_loss
+                    stagnation_count = 0
+                else:
+                    stagnation_count += 1
+
+                val_str = f" | Val Loss: {val_loss:.6f} (stag: {stagnation_count}/{stagnation_limit})"
+                if stagnation_count >= stagnation_limit:
+                    should_stop = True
+
             print(
-                f"Epoch {epoch:3d}/{epochs} | Loss: {loss_val:.6f} | "
-                f"Total time taken: {format_duration(now - start)} | "
-                f"Estimated finish: {format_duration(estimated_time)}"
+                f"Epoch {epoch:4d}/{epochs} | "
+                f"Loss: {loss_val:.6f}{val_str} | "
+                f"Pred mean: {pred_mean:.4f} (y: {target_mean:.4f}) | "
+                f"Std: {pred_std:.4f} | "
+                f"Range: [{pred_min:.4f}, {pred_max:.4f}] | "
+                f"Time: {format_duration(time_elapsed)} | "
+                f"ETA: {format_duration(estimated_time)}"
             )
             last_time = now
+
+            if should_stop:
+                print(
+                    f"Stopping early at epoch {epoch}: validation loss stagnated "
+                    f"{stagnation_count} times (best val loss: {best_val_loss:.6f})."
+                )
+                break
 
     return history
 
