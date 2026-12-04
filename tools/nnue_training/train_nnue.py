@@ -34,6 +34,11 @@ def format_duration(seconds: float) -> str:
         parts.append(f"{secs}s")
 
     return " ".join(parts)
+import copy
+import time
+import torch
+
+
 def train_nnue(
     model: torch.nn.Module,
     loss_fn: torch.nn.Module,
@@ -56,6 +61,8 @@ def train_nnue(
         raise ValueError("Provide both X_val and y_val together, or neither.")
 
     best_val_loss = float("inf")
+    best_state_dict: dict[str, torch.Tensor] | None = None
+    best_epoch = 0
     stagnation_count = 0
 
     start = time.monotonic()
@@ -102,6 +109,8 @@ def train_nnue(
 
                 if val_loss < best_val_loss - min_delta:
                     best_val_loss = val_loss
+                    best_state_dict = copy.deepcopy(model.state_dict())
+                    best_epoch = epoch
                     stagnation_count = 0
                 else:
                     stagnation_count += 1
@@ -124,9 +133,13 @@ def train_nnue(
             if should_stop:
                 print(
                     f"Stopping early at epoch {epoch}: validation loss stagnated "
-                    f"{stagnation_count} times (best val loss: {best_val_loss:.6f})."
+                    f"{stagnation_count} times (best val loss: {best_val_loss:.6f} at epoch {best_epoch})."
                 )
                 break
+
+    if best_state_dict is not None:
+        model.load_state_dict(best_state_dict)
+        print(f"Restored best weights from epoch {best_epoch} (val loss: {best_val_loss:.6f}).")
 
     return history
 
