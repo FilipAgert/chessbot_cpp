@@ -27,7 +27,7 @@ def load_preprocessed_sparse(
 
     current_row = -1
     seen_features_in_row: set[int] = set()
-
+    printed=False
     with path.open("r", encoding="utf-8") as f:
         for line_num, raw_line in enumerate(f, start=1):
             line = raw_line.strip()
