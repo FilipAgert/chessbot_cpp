@@ -182,7 +182,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
         }
         // Don't bother searching more if we only have 1 legal move & if we did not
         // specify a depth.
-        if (num_moves == 1 && (!limits.depth)) {
+        if (num_moves == 1 && (!limits.depth) && (!limits.nodes)) {
             break;
         }
     }
