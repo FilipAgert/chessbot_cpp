@@ -44,6 +44,15 @@ std::optional<int> try_process_int(std::string intstring) {
     }
     return std::make_optional(depth);
 }
+std::optional<long> try_process_long(std::string longstring) {
+    long depth;
+    try {
+        depth = std::stol(trim(longstring));
+    } catch (const std::exception &e) {
+        return {};
+    }
+    return std::make_optional(depth);
+}
 std::optional<double> try_process_double(std::string doublestring) {
     int depth;
     try {
@@ -53,4 +62,4 @@ std::optional<double> try_process_double(std::string doublestring) {
     }
     return std::make_optional(depth);
 }
-}  // namespace Utils
+} // namespace Utils

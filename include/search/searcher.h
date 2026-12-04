@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <stack>
 
@@ -36,6 +37,7 @@ enum class NodeType : uint8_t { PV, CUT, ALL };
 struct Limits {
     TimeControl time;
     std::optional<int> depth = {};
+    std::optional<long> nodes = {};
     bool ponder = false;
 };
 
@@ -125,6 +127,13 @@ class Searcher {
      */
     bool is_draw(int ply, bool in_quiesence);
     template <bool can_cutoff> TTProbeResult probe_tt(uint64_t hash, int depth, int ply, int &alpha, int &beta);
+
+    /**
+     * @brief Gets total nodes (ab + qsearch)
+     *
+     * @return long
+     */
+    long total_nodes() const;
     // definitions
     static constexpr int MAX_PLY = 128;
     static constexpr int INF = 10000000;
@@ -159,4 +168,5 @@ class Searcher {
     bool in_null = false;
     bool must_finish_search = false;
     Move root_best;
+    long nodes_cap = std::numeric_limits<long>::max();
 };

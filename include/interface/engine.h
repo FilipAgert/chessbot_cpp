@@ -40,7 +40,7 @@ class Engine {
     Engine() = delete;
     void set_settings(ConfigSettings settings);
     void start_game();
-    void start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, bool assign_worker = true);
+    void start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, std::optional<long> nodes, bool assign_worker = true);
     void abort_search_and_wait();
     void ponderhit();
     Move get_bestmove() const;

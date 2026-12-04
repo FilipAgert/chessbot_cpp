@@ -58,12 +58,12 @@ void Engine::abort_search_and_wait() {
     }
     stop_requested_ = false;
 }
-void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, bool assign_worker) {
+void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, std::optional<long> nodes, bool assign_worker) {
     abort_search_and_wait();
 
     eval.init(board);
     search_finished = false;
-    Limits limits = {tc, depth, ponder};
+    Limits limits = {tc, depth, nodes, ponder};
 
     time_manager.stop_and_join();
     time_manager.init_search(tc, board.get_turn_color() == pieces::white);

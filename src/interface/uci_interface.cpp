@@ -96,6 +96,7 @@ void UCIInterface::process_go_command(std::string command, bool assign_worker) {
     int wtime, btime, winc, binc;
     std::optional<int> movetime = std::nullopt;
     std::optional<int> depth;
+    std::optional<long> nodes;
     wtime = btime = STANDARD_TIME;
     winc = binc = STANDARD_TINC;
     auto parts = Utils::split(command, ' ');
@@ -163,7 +164,11 @@ void UCIInterface::process_go_command(std::string command, bool assign_worker) {
                         idx++;
                     }
 
-                } else if (token == "movetime") {
+                } else if (token == "nodes") {
+                    nodes = Utils::try_process_long(parts[idx + 1]);
+                }
+
+                else if (token == "movetime") {
                     movetime = Utils::try_process_int(parts[idx + 1]);
                     if (!movetime) {
                         throw std::runtime_error("Got token movetime but could not process time.");
@@ -177,9 +182,16 @@ void UCIInterface::process_go_command(std::string command, bool assign_worker) {
             }
         }
     }
-    TimeControl rem_time =
-        TimeControl({.wtime = wtime, .btime = btime, .winc = winc, .binc = binc, .ponder = ponder, .infinite = depth.has_value(), .movetime = movetime});
-    engine.start_thinking(rem_time, depth, rem_time.ponder, assign_worker); // Enter ponder loop
+    if (depth && nodes)
+        throw std::runtime_error("Both nodes and depth cannot be set");
+    TimeControl rem_time = TimeControl({.wtime = wtime,
+                                        .btime = btime,
+                                        .winc = winc,
+                                        .binc = binc,
+                                        .ponder = ponder,
+                                        .infinite = depth.has_value() || nodes.has_value(),
+                                        .movetime = movetime});
+    engine.start_thinking(rem_time, depth, rem_time.ponder, nodes, assign_worker); // Enter ponder loop
     // UCIInterface::send_info_if_has();
     // UCIInterface::send_bestmove();
 }

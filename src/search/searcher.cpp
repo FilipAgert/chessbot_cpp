@@ -103,6 +103,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
     }
 
     int max_depth = limits.depth.has_value() ? limits.depth.value() + 1 : MAX_PLY;
+    nodes_cap = limits.nodes.has_value() ? limits.nodes.value() : std::numeric_limits<long>::max();
     int preveval = 0;
 
     for (int depth = 1; ((depth < max_depth) && time_manager.get_should_start_new_iteration(depth)); depth++) {
@@ -600,8 +601,8 @@ template <bool is_white> void Searcher::undo_move() {
     board.undo_move<is_white>(info, move);
     state_stack.pop();
 }
-
-bool Searcher::should_abort() const { return stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
+long Searcher::total_nodes() const { return stats.nodes_evaluated + stats.nodes_quiesence_evaluated; }
+bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
 
 int Searcher::reduction(int depth, int i) const {
     int r = std::floor(Parameters::REDUCTION_OFFSET + std::log(double(depth)) * std::log(double(i)) * Parameters::REDUCTION_MULT);
