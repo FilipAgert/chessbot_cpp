@@ -8,18 +8,48 @@ import torch
 import torch.nn as nn
 
 from nnue_model import ClippedReLU, LayerSpec, ModularNNUE
+def scalar_type_name(dtype: np.dtype | torch.dtype) -> str:
+    if isinstance(dtype, torch.dtype):
+        mapping = {
+            torch.float64: "DOUBLE",
+            torch.float32: "FLOAT",
+            torch.int8: "INT8",
+            torch.uint8: "UINT8",
+            torch.int16: "INT16",
+            torch.int32: "INT32",
+        }
+        if dtype not in mapping:
+            raise ValueError(f"Unsupported torch dtype: {dtype}")
+        return mapping[dtype]
 
+    np_dtype = np.dtype(dtype)
+    if np_dtype == np.float64:
+        return "DOUBLE"
+    if np_dtype == np.float32:
+        return "FLOAT"
+    if np_dtype == np.int8:
+        return "INT8"
+    if np_dtype == np.uint8:
+        return "UINT8"
+    if np_dtype == np.int16:
+        return "INT16"
+    if np_dtype == np.int32:
+        return "INT32"
+    raise ValueError(f"Unsupported numpy dtype: {np_dtype}")
 
 class NetworkWriter:
     """Text writer matching C++ NetworkWriter conventions."""
 
-    def __init__(self, fp: TextIO, float_fmt: str = "{:.8g}") -> None:
+    def __init__(self, fp: TextIO, float_repr: str = "repr") -> None:
         self.fp = fp
-        self.float_fmt = float_fmt
+        self.float_repr = float_repr
 
     def header(self, name: str) -> None:
-        self.fp.write(f"[{name}]\n")
-
+        self.fp.write(f"{name}\n")
+    def _fmt_float(self, val: float) -> str:
+        if self.float_repr == "repr":
+            return repr(float(val))
+        return format(float(val), self.float_repr)
     def value(self, key: str, val: int | float | str) -> None:
         if isinstance(val, float):
             self.fp.write(f"{key} {self.float_fmt.format(val)}\n")
@@ -31,22 +61,28 @@ class NetworkWriter:
             t = arr.detach().cpu()
             if t.ndim == 1:
                 t = t.unsqueeze(1)
+            type_tag = scalar_type_name(t.dtype)
             a = t.numpy()
+            is_integral = t.dtype in (torch.int8, torch.uint8, torch.int16, torch.int32, torch.int64)
         else:
             a = np.asarray(arr)
             if a.ndim == 1:
                 a = a[:, None]
+            type_tag = scalar_type_name(a.dtype)
+            is_integral = np.issubdtype(a.dtype, np.integer)
 
         if a.ndim != 2:
             raise ValueError(f"Expected 1D or 2D array for matrix {name!r}, got shape {a.shape}")
 
         rows, cols = a.shape
-        self.header(name)
-        self.fp.write(f"{rows} {cols}\n")
-        for r in range(rows):
-            row_str = " ".join(self.float_fmt.format(float(v)) for v in a[r])
-            self.fp.write(f"{row_str}\n")
+        self.fp.write(f"{name} {rows} {cols} {type_tag}\n")
 
+        for r in range(rows):
+            for c in range(cols):
+                if is_integral:
+                    self.fp.write(f"{int(a[r, c])}\n")
+                else:
+                    self.fp.write(f"{self._fmt_float(float(a[r, c]))}\n")
 
 
 LayerWriterFn = Callable[[NetworkWriter, nn.Module, LayerSpec | None, bool], None]
@@ -55,7 +91,7 @@ LayerWriterFn = Callable[[NetworkWriter, nn.Module, LayerSpec | None, bool], Non
 class NNUEExporter:
     """Registry-driven exporter that serializes ModularNNUE without hardcoding layer counts."""
 
-    def __init__(self, config: ExportConfig | None = None) -> None:
+    def __init__(self) -> None:
         self._layer_writers: dict[type, LayerWriterFn] = {}
         self.register_layer(nn.Linear, self._write_dense_layer)
         self.register_layer(ClippedReLU, self._write_clipped_relu)
