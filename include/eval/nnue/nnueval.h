@@ -9,8 +9,11 @@
 
 namespace Eval::NNUE {
 class NNUEval : public Eval {
+    /**
+     * @brief We use type erasure to encapsualte a template NNUE into this class.
+     *
+     */
   public:
-    // Factory or constructor selecting the concrete NNUE type at runtime
     template <typename NNUEType> NNUEval(NetworkReader &reader) {
         auto model = std::make_unique<Model<NNUEType>>();
         model->nnue.read(reader);
