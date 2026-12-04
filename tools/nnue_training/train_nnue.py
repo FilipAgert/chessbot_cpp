@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from load_sparse_dataset import load_preprocessed_sparse
-from nnue_loss import NnueBceLoss
+from nnue_loss import NnueBceLoss, output_to_wdl
 from nnue_model import build_mlp_nnue
 import torch
 import torch.nn as nn
@@ -118,17 +118,20 @@ def train_nnue(
                 val_str = f" | Val Loss: {val_loss:.6f} (stag: {stagnation_count}/{stagnation_limit})"
                 if stagnation_count >= stagnation_limit:
                     should_stop = True
+                with torch.no_grad():
+                    p = pred.detach().float()
+                    wdl_p = output_to_wdl(p)
 
-            print(
-                f"Epoch {epoch:4d}/{epochs} | "
-                f"Loss: {loss_val:.6f}{val_str} | "
-                f"Pred mean: {pred_mean:.4f} (y: {target_mean:.4f}) | "
-                f"Std: {pred_std:.4f} | "
-                f"Range: [{pred_min:.4f}, {pred_max:.4f}] | "
-                f"Time: {format_duration(time_elapsed)} | "
-                f"ETA: {format_duration(estimated_time)}"
-            )
-            last_time = now
+                    wdl_mean = float(wdl_p.mean().item())
+                    wdl_std = float(wdl_p.std(unbiased=False).item())
+
+                print(
+                    f"Epoch {epoch:4d}/{epochs} | "
+                    f"Loss: {loss_val:.6f}{val_str} | "
+                    f"WDL mean: {wdl_mean:.4f} (y: {target_mean:.4f}, std: {wdl_std:.4f}) | "
+                    f"Time: {format_duration(time_elapsed)} | "
+                    f"ETA: {format_duration(estimated_time)}"
+                )
 
             if should_stop:
                 print(
