@@ -1,18 +1,24 @@
+import argparse
+import copy
 from pathlib import Path
+import time
+import torch
+import torch.nn as nn
 
 from load_sparse_dataset import load_preprocessed_sparse
 from nnue_loss import NnueBceLoss, output_to_wdl
 from nnue_model import build_mlp_nnue
-import torch
-import torch.nn as nn
 from nnue_writer import NNUEExporter
-import time
+
+
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
     """Clamp weight parameters on linear layers while leaving biases unclipped."""
     with torch.no_grad():
         for module in model.modules():
             if isinstance(module, nn.Linear) and module.weight is not None:
                 module.weight.clamp_(min_val, max_val)
+
+
 def format_duration(seconds: float) -> str:
     seconds = max(0.0, float(seconds))
     if seconds < 60.0:
@@ -34,14 +40,18 @@ def format_duration(seconds: float) -> str:
         parts.append(f"{secs}s")
 
     return " ".join(parts)
-import copy
-import time
-import torch
+
+
+def _export_checkpoint_path(base_output: Path, step_or_epoch: int) -> Path:
+    """Build a checkpoint path like model1_step100.dat while preserving parent dir/suffix."""
+    suffix = base_output.suffix if base_output.suffix else ".dat"
+    stem = base_output.stem
+    return base_output.with_name(f"{stem}_step{step_or_epoch}{suffix}")
 
 
 def train_nnue(
-    model: torch.nn.Module,
-    loss_fn: torch.nn.Module,
+    model: nn.Module,
+    loss_fn: nn.Module,
     X: torch.Tensor,
     y: torch.Tensor,
     X_val: torch.Tensor | None = None,
@@ -51,6 +61,9 @@ def train_nnue(
     weight_clip: tuple[float, float] | None = None,
     stagnation_limit: int = 3,
     min_delta: float = 0.0,
+    exporter: NNUEExporter | None = None,
+    export_path: Path | None = None,
+    save_every: int = 100,
 ) -> list[float]:
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     history: list[float] = []
@@ -66,7 +79,6 @@ def train_nnue(
     stagnation_count = 0
 
     start = time.monotonic()
-    last_time = start
 
     for epoch in range(1, epochs + 1):
         model.train()
@@ -84,13 +96,17 @@ def train_nnue(
         loss_val = float(loss.item())
         history.append(loss_val)
 
+        if exporter is not None and export_path is not None and save_every > 0 and epoch % save_every == 0:
+            ckpt_path = _export_checkpoint_path(export_path, epoch)
+            ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+            exporter.export(model, ckpt_path)
+
         if epoch % 10 == 0 or epoch == 1:
             now = time.monotonic()
             rem_epochs = epochs - epoch
             time_elapsed = now - start
             time_per_epoch = time_elapsed / epoch
             estimated_time = rem_epochs * time_per_epoch
-
 
             val_str = ""
             should_stop = False
@@ -112,10 +128,10 @@ def train_nnue(
                 val_str = f" | Val Loss: {val_loss:.6f} (stag: {stagnation_count}/{stagnation_limit})"
                 if stagnation_count >= stagnation_limit:
                     should_stop = True
+
             with torch.no_grad():
                 p = pred.detach().float()
                 wdl_p = output_to_wdl(p)
-
                 wdl_mean = float(wdl_p.mean().item())
                 wdl_std = float(wdl_p.std(unbiased=False).item())
 
@@ -141,23 +157,84 @@ def train_nnue(
     return history
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Train and export an NNUE model.")
+    parser.add_argument("train_file", type=Path, help="Path to preprocessed training dataset file.")
+    parser.add_argument("val_file", type=Path, help="Path to preprocessed validation dataset file.")
+    parser.add_argument(
+        "--epochs",
+        type=int,
+        default=1000,
+        help="Number of training epochs (default: 1000).",
+    )
+    parser.add_argument(
+        "--lr",
+        type=float,
+        default=1e-3,
+        help="Learning rate for Adam (default: 1e-3).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("tools/nnue_training/model1.dat"),
+        help="Base output path for exported NNUE parameters.",
+    )
+    parser.add_argument(
+        "--save-every",
+        type=int,
+        default=100,
+        help="Export model parameters every N epochs (default: 100).",
+    )
+    parser.add_argument(
+        "--layers",
+        type=int,
+        nargs="+",
+        default =[768,64,32,32,1]
+    )
+    parser.add_argument("--target",type=str,choices=["outcome","eval"],default="outcome")
+    parser.add_argument("--s_out", type=int, default=32)
+    return parser.parse_args()
+
+
 if __name__ == "__main__":
+    args = parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-    X, y = load_preprocessed_sparse(
-        Path("data/quiet-labeled_nnue.epd"),
-        num_features=768,
+    X_train, y_train = load_preprocessed_sparse(
+        args.train_file,
+        num_features=args.layers[0],
         device=device,
+        target=args.target
     )
-    print("Dataset loaded.")
+    X_val, y_val = load_preprocessed_sparse(
+        args.val_file,
+        num_features=args.layers[0],
+        device=device,
+        target=args.target
+    )
+    print(f"Datasets loaded (train: {X_train.shape[0]}, val: {X_val.shape[0]}).")
 
     weight_clip = (-1.98, 1.98)
-    s_out = 32
-    model = build_mlp_nnue([768, 64, 32, 32,1], clip_hidden=True, s_out=s_out).to(device)
+    model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)
     loss_fn = NnueBceLoss().to(device)
+    exporter = NNUEExporter()
 
-    print("model defined.")
-    train_nnue(model, loss_fn, X, y, epochs=3000, lr=1e-3, weight_clip=weight_clip)
+    print("Model defined.")
+    train_nnue(
+        model,
+        loss_fn,
+        X_train,
+        y_train,
+        X_val=X_val,
+        y_val=y_val,
+        epochs=args.epochs,
+        lr=args.lr,
+        weight_clip=weight_clip,
+        exporter=exporter,
+        export_path=args.output,
+        save_every=args.save_every,
+    )
 
-    writer = NNUEExporter()
-    writer.export(model, "tools/nnue_training/model1.dat")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    exporter.export(model, args.output)
+    print(f"Exported final model to {args.output}")
