@@ -9,7 +9,7 @@ def output_to_wdl(output: torch.Tensor) -> torch.Tensor:
     Convert raw network evaluation output into WDL win probability in [0, 1]
     using 1 / (1 + 10^(-output * 400)).
     """
-    return 1.0 / (1.0 + torch.pow(10.0, -output * 400.0))
+    return 1.0 / (1.0 + torch.pow(10.0, -output / 400.0))
 
 
 class NnueBceLoss(nn.Module):
