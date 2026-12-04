@@ -57,8 +57,12 @@ if __name__ == "__main__":
     print("Dataset loaded.")
 
     weight_clip = (-1.98, 1.98)
-    model = build_mlp_nnue([768, 64, 32, 32,1], clip_hidden=True, s_out=32.0).to(device)
+    s_out = 32
+    model = build_mlp_nnue([768, 64, 32, 32,1], clip_hidden=True, s_out=s_out).to(device)
     loss_fn = NnueBceLoss().to(device)
 
     print("model defined.")
     train_nnue(model, loss_fn, X, y, epochs=100, lr=1e-3, weight_clip=weight_clip)
+
+    writer = NNUEExporter()
+    writer.export(model, "tools/nnue_training/model1.dat")
