@@ -111,7 +111,7 @@ def train_nnue(
             val_str = ""
             should_stop = False
 
-            if has_val and epoch % 10 == 0:
+            if has_val and epoch % 10 == 0 and epoch > 250:
                 model.eval()
                 with torch.no_grad():
                     val_pred = model(X_val)
@@ -220,7 +220,7 @@ if __name__ == "__main__":
         X_val, y_val = None, None
     print(f"Datasets loaded (train: {X_train.shape[0]}).")
     if X_val is not None:
-        print(f"Datasets loaded (validation: {X_train.shape[0]}).")
+        print(f"Datasets loaded (validation: {X_val.shape[0]}).")
 
     weight_clip = (-1.98, 1.98)
     model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)
@@ -241,6 +241,7 @@ if __name__ == "__main__":
         exporter=exporter,
         export_path=args.output,
         save_every=args.save_every,
+        stagnation_limit=5
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     exporter.export(model, args.output,acc_name=args.accumulator.upper())

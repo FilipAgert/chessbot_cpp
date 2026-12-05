@@ -223,6 +223,7 @@ class NNUEExporter:
             writer.value("IUTOCP", self._model_s_out)
 
             self._write_feature_transformer(writer, modules[0], acc_name=acc_name)
+            self._current_layer_size = getattr(modules[0], "out_features", None)
 
             writer.header("NETWORK")
             writer.value("NLAYERS", len(grouped_layers))
@@ -235,3 +236,4 @@ class NNUEExporter:
                 self._next_postop_kind = postop
                 is_last = idx == len(grouped_layers)
                 self._layer_writers[mod_type](writer, mod, None, is_last)
+                self._current_layer_size = getattr(mod,"out_features",None)
