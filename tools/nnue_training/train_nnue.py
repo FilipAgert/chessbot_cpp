@@ -160,7 +160,7 @@ def train_nnue(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train and export an NNUE model.")
     parser.add_argument("train_file", type=Path, help="Path to preprocessed training dataset file.")
-    parser.add_argument("val_file", type=Path, help="Path to preprocessed validation dataset file.")
+    parser.add_argument("--val_file", type=Path, required=False,help="Path to preprocessed validation dataset file.")
     parser.add_argument(
         "--epochs",
         type=int,
@@ -191,8 +191,8 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         default =[768,64,32,32,1]
     )
-    parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,defualt="APSAcc")
-    parser.add_argument("--target",type=str,choices=["outcome","eval"],default="outcome")
+    parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,default="APSAcc")
+    parser.add_argument("--target",type=str,choices=["result","eval"],default="result")
     parser.add_argument("--s_out", type=int, default=32)
     return parser.parse_args()
 
@@ -208,14 +208,19 @@ if __name__ == "__main__":
         target=args.target,
         acctype=args.accumulator
     )
-    X_val, y_val = load_preprocessed_sparse(
-        args.val_file,
-        num_features=args.layers[0],
-        device=device,
-        target=args.target,
-        acctype=args.accumulator
-    )
-    print(f"Datasets loaded (train: {X_train.shape[0]}, val: {X_val.shape[0]}).")
+    if args.val_file is not None:
+        X_val, y_val = load_preprocessed_sparse(
+            args.val_file,
+            num_features=args.layers[0],
+            device=device,
+            target=args.target,
+            acctype=args.accumulator
+        )
+    else:
+        X_val, y_val = None, None
+    print(f"Datasets loaded (train: {X_train.shape[0]}).")
+    if X_val is not None:
+        print(f"Datasets loaded (validation: {X_train.shape[0]}).")
 
     weight_clip = (-1.98, 1.98)
     model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)

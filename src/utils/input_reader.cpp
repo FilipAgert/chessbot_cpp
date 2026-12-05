@@ -48,7 +48,7 @@ Position parse_epd_line(const std::string &line) {
     std::string fen = std::string(Utils::trim(parts.at(0)));
     size_t last_space = fen.find_last_of(' ');
     if (last_space != std::string::npos && fen.substr(last_space + 1) == "c9") {
-        fen.replace(last_space + 1, 2, "0");
+        fen.replace(last_space + 1, 2, "0-1");
     }
 
     std::string score = std::string(Utils::trim(parts.at(1)));

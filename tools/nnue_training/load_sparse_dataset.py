@@ -39,11 +39,12 @@ def load_preprocessed_sparse(
     printed = False
 
     with path.open("r", encoding="utf-8") as f:
-        for line_num, raw_line in enumerate(f, start=1):
+        for line_num, raw_line in enumerate(f, start=0):
             line = raw_line.strip()
             if line_num == 0:
-                if acctype not in line:
+                if acctype.upper() not in line.upper():
                     raise RuntimeError("Accumulator not supported by file.")
+                continue
             if not line:
                 continue
 

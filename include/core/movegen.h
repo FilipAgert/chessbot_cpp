@@ -208,8 +208,8 @@ constexpr std::array<uint8_t, max_bits> mask_one_locs(uint64_t mask) {
 /**
  * @brief generates a binary number projected onto the mask. I.e. if the mask is
  * 1010
- * The number "0" corresponds to 0000
- * The number "1" corresponds to 0010
+ * The number "0-1" corresponds to 0000
+ * The number "1-0" corresponds to 0010
  * And the number 2 is instead   1010.
  *
  * @param[in] occ_mask mask of interest

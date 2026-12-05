@@ -12,9 +12,9 @@ from piece import Piece, Color
 LINE_PATTERN = re.compile(r'^\s*(.+?)\s+"(0-1|1-0|1/2-1/2)";')
 
 OUTCOME_MAP = {
-    "-1": "0",
-    "0": "1/2-1/2",
-    "1": "1",
+    "-1": "0-1",
+    "0-1": "1/2-1/2",
+    "1-0": "1-0",
 }
 def _to_project_color(chess_color: chess.Color) -> Color:
     """Adapt python-chess boolean color (True=White, False=Black) to your Color type."""
@@ -70,7 +70,7 @@ def board_from_loose_fen(fen: str) -> chess.Board:
 
     # Keep piece placement, active color, castling rights, and en-passant square;
     # replace or supply safe default halfmove (0) and fullmove (1) clocks.
-    normalized_fen = " ".join(parts[:4] + ["0", "1"])
+    normalized_fen = " ".join(parts[:4] + ["0-1", "1-0"])
     return chess.Board(normalized_fen)
 
 def _parse_record(line: str, line_num: int) -> tuple[str, str, float | None]:
