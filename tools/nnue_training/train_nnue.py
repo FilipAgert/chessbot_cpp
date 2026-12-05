@@ -68,6 +68,9 @@ def train_nnue(
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     history: list[float] = []
     target_mean = float(y.mean().item())
+    target_std = float(y.std(unbiased=True).item())
+    val_target_mean = float(y_val.mean().item())
+    val_target_std = float(y_val.std(False).item())
 
     has_val = X_val is not None and y_val is not None
     if (X_val is None) != (y_val is None):
@@ -115,6 +118,9 @@ def train_nnue(
                 model.eval()
                 with torch.no_grad():
                     val_pred = model(X_val)
+                    val_wdl=output_to_wdl(p)
+                    val_wdl_mean = float(val_wdl.mean().item())
+                    wdl_std=float(val_wdl.std(unbiased=False).item())
                     val_loss = float(loss_fn(val_pred, y_val).item())
 
                 if val_loss < best_val_loss - min_delta:
@@ -122,10 +128,13 @@ def train_nnue(
                     best_state_dict = copy.deepcopy(model.state_dict())
                     best_epoch = epoch
                     stagnation_count = 0
+                    stag_str = ""
                 else:
                     stagnation_count += 1
+                    stag_str = f" | (stag: {stagnation_count}/{stagnation_limit})"
 
-                val_str = f" | Val Loss: {val_loss:.6f} (stag: {stagnation_count}/{stagnation_limit})"
+
+                val_str = f" | Val Loss: {val_loss:.6f} | Val wdl: {val_wdl_mean:.4f}±{wdl_std:.4f} | Target mean: {val_target_mean:.4f}±{val_target_std:.4f}{stag_str} | "
                 if stagnation_count >= stagnation_limit:
                     should_stop = True
 
@@ -138,7 +147,8 @@ def train_nnue(
             print(
                 f"Epoch {epoch:4d}/{epochs} | "
                 f"Loss: {loss_val:.6f}{val_str} | "
-                f"WDL mean: {wdl_mean:.4f} (y: {target_mean:.4f}, std: {wdl_std:.4f}) | "
+                f"WDL mean: {wdl_mean:.4f}±{wdl_std:.4f} (y: {target_mean:.4f}±{target_std:.4f}) | "
+                f"{val_str}"
                 f"Time: {format_duration(time_elapsed)} | "
                 f"ETA: {format_duration(estimated_time)}"
             )
