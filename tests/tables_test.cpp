@@ -139,6 +139,38 @@ TEST(TransTest, optionalReturn) {
     tab->store(hash, Move{2, 9}, 0, SearchNodeType::exact, 0);
     ASSERT_TRUE(tab->get(hash));
 }
+TEST(TransTest, preservesMoveFromAlwaysReplaceSlot) {
+    TranspositionTable tab(4);
+    constexpr uint64_t hash_a = 0x8000000000000000ULL;
+    constexpr uint64_t hash_b = 0x4000000000000000ULL;
+    const Move saved_move{1, 2};
+
+    tab.store(hash_a, saved_move, 0, SearchNodeType::exact, 1);
+    tab.store(hash_b, Move{2, 3}, 0, SearchNodeType::exact, 10);
+    tab.store(hash_a, Move{}, 0, SearchNodeType::exact, 11);
+
+    const auto entry = tab.get(hash_a);
+    ASSERT_TRUE(entry);
+    EXPECT_EQ(entry->bestmove.source, saved_move.source);
+    EXPECT_EQ(entry->bestmove.target, saved_move.target);
+}
+TEST(TransTest, pvStartsWithSelectedMoveAndRestoresPosition) {
+    TranspositionTable tab(4);
+    Board board;
+    ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
+    StateStack stack;
+    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const uint64_t root_hash = hasher.hash_board(board);
+    const Move bestmove{"e2e4"};
+
+    const std::vector<Move> pv = tab.get_pv(board, bestmove, 1, stack);
+
+    ASSERT_EQ(pv.size(), 1);
+    EXPECT_EQ(pv[0].source, bestmove.source);
+    EXPECT_EQ(pv[0].target, bestmove.target);
+    EXPECT_EQ(hasher.hash_board(board), root_hash);
+    EXPECT_EQ(stack.len(), 0);
+}
 TEST(ZobroistTest, TranspositionIdentity) {
     // We will establish the position after 1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6
 

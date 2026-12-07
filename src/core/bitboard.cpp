@@ -180,7 +180,7 @@ alignas(64) extern const std::array<std::array<BB, 64>, 2> behind_3xfill = []() 
                 out |= out >> 16;
                 out |= out >> 32;
             }
-            arr[sq][c] = out;
+            arr[c][sq] = out;
         }
     }
     return arr;

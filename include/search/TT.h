@@ -121,7 +121,7 @@ struct TranspositionTable {
      * @param depth
      * @return std::vector<Move>
      */
-    std::vector<Move> get_pv(Board &board, int depth, StateStack &stack);
+    std::vector<Move> get_pv(Board &board, Move bestmove, int depth, StateStack &stack);
 
     /**
      * @brief Fetches the hash from cache. to be done immediately after zobroisthasher hashes on do_move.

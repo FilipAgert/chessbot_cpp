@@ -58,14 +58,14 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     SearchResult result = is_white ? think_loop<true>(limits) : think_loop<false>(limits);
 
     // check if we should ponder
-    std::vector<Move> pv = tt.get_pv(board, 2, state_stack);
+    std::vector<Move> pv = result.bestmove ? tt.get_pv(board, *result.bestmove, 2, state_stack) : std::vector<Move>{};
 
     if (pv.size() > 1 && result.bestmove.has_value()) {
         Move ponder_move = pv.at(1);
         Move bm = result.bestmove.value();
         if (board.is_move_legal_expensive(bm)) {
 
-            RestoreMoveInfo info = board.get_turn_color() ? board.do_move<true>(bm) : board.do_move<false>(bm);
+            RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bm) : board.do_move<false>(bm);
             bool is_valid = board.is_move_legal_expensive(ponder_move);
             board.undo_move(info, bm);
             if (is_valid)
@@ -152,21 +152,41 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
                 time_manager.set_matesearch_off();
             }
         }
+        if (nt == SearchNodeType::timeout) {
+            if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
+                if (!res.bestmove || *res.bestmove != root_best) {
+                    InfoMsg new_msg;
+                    new_msg.nodes = stats.nodes_evaluated + stats.nodes_quiesence_evaluated;
+                    new_msg.time = time_manager.get_time_elapsed();
+                    new_msg.depth = depth;
+                    new_msg.pv = tt.get_pv(board, root_best, depth, state_stack);
+                    new_msg.seldepth = stats.seldepth;
+                    new_msg.hashfill = tt.load_factor();
+                    new_msg.score = eval;
+                    new_msg.reduction_average = (float(stats.reductions_total) / float(stats.reductions_cnt));
+                    new_msg.reduction_research = (float(stats.research_cnt) / float(stats.reductions_cnt));
+                    new_msg.reduction_times = stats.reductions_cnt;
+                    on_info(std::move(new_msg));
+                }
+                res.bestmove = std::make_optional(root_best);
+                res.depth = depth;
+                res.score = eval;
+            }
+            break;
+        }
+
         if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
             res.bestmove = std::make_optional(root_best);
             res.depth = depth;
             res.score = eval;
         }
-
-        if (nt == SearchNodeType::timeout)
-            break;
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
         new_msg.nodes = total_nodes();
         new_msg.time = time_manager.get_time_elapsed();
         new_msg.depth = depth;
-        new_msg.pv = tt.get_pv(board, depth, state_stack);
+        new_msg.pv = res.bestmove ? tt.get_pv(board, *res.bestmove, depth, state_stack) : std::vector<Move>{};
         new_msg.seldepth = stats.seldepth;
         new_msg.hashfill = tt.load_factor();
         new_msg.score = eval;

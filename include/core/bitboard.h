@@ -1,6 +1,7 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
+#include "core/notation_interface.h"
 #include "utils/attribute.h"
 #include <array>
 #include <bit>
@@ -169,8 +170,13 @@ static constexpr uint64_t around = sides | topbot;
 static constexpr uint64_t black_squares = []() {
     uint64_t out = 0;
     // a1 is black.
-    for (size_t i = 0; i < 64; i += 2) {
-        out |= BitBoard::one_high(i);
+    for (int row = 0; row < 8; row++) {
+        bool c0black = row % 2 == 0;
+        for (int col = 0; col < 8; col++) {
+            if (c0black)
+                out |= BitBoard::one_high(NotationInterface::idx(row, col));
+            c0black = !c0black;
+        }
     }
     return out;
 }();

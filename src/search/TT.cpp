@@ -58,13 +58,20 @@ std::optional<TranspositionEntry> TranspositionTable::get(uint64_t hash) {
     }
     return maybe;
 }
-std::vector<Move> TranspositionTable::get_pv(Board &board, int depth, StateStack &stack) {
-    std::vector<Move> pv_line;
+std::vector<Move> TranspositionTable::get_pv(Board &board, Move bestmove, int depth, StateStack &stack) {
     std::stack<RestoreMoveInfo> restore_stack;
+    if (!bestmove.is_valid())
+        return {};
+    std::vector<Move> pv_line{bestmove};
+    RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bestmove) : board.do_move<false>(bestmove);
+    restore_stack.push(info);
     int pre_len = stack.len();
+    stack.push({hasher.hash_board(board), board.get_num_pieces()});
 
-    for (int i = 0; i <= depth; i++) {
-        uint64_t hash = hasher.hash_board(board);
+    for (int i = 0; i < depth - 1; i++) {
+        if (Eval::forced_draw_ply(board) || stack.atleast_num(stack.top(), 2))
+            break;
+        uint64_t hash = stack.top().hash;
         std::optional<TranspositionEntry> entry = get(hash);
         if (!entry || !entry->is_valid_move())
             break;
@@ -79,9 +86,6 @@ std::vector<Move> TranspositionTable::get_pv(Board &board, int depth, StateStack
         pv_line.push_back(m);
         restore_stack.push(info);
         stack.push({hasher.hash_board(board), board.get_num_pieces()});
-
-        if (Eval::forced_draw_ply(board) || stack.atleast_num(stack.top(), 2))
-            break;
     }
 
     for (int i = (int)pv_line.size() - 1; i >= 0; i--) {
@@ -122,13 +126,18 @@ void TranspositionTable::store(uint64_t hash, Move bestmove, int eval, SearchNod
     // depth empty,  2 empty
     // depth full,   2 empty
     // depth full,   2 full
+    if (!bestmove.is_valid()) {
+        if (dp_valid && dp.hash == h && dp.bestmove.is_valid()) {
+            bestmove = dp.bestmove;
+        } else if (ar_valid && ar.hash == h && ar.bestmove.is_valid()) {
+            bestmove = ar.bestmove;
+        }
+    }
 
     TranspositionEntry ne{h, nodetype, depth, eval, bestmove, age};
     // benchmark never demoting.
     if (dp_valid && dp.hash == h) {
         if (depth >= dp.depth) {
-            if (!ne.is_valid_move())
-                ne.bestmove = dp.bestmove;
             dp = ne;
         }
         return; // deeper depth already exist for this state.
