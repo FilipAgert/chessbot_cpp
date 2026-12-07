@@ -8,6 +8,9 @@ EXE       ?= filipbot
 TEST_EXE  := testsuite
 MAGIC_EXE := gen_magics
 TEXEL_EXE := tune
+BINPACK_EXE:=binpack_dump
+BINPACK_SRC:=$(DSRC)/tools/binpack_dump.cpp
+BINPACK_OBJ := $(call to_obj,$(BINPACK_SRC))
 
 LIBRARIES = libraries
 # eigen
@@ -213,6 +216,21 @@ $(NLOPT_STAMP): $(NLOPT_SRC)/CMakeLists.txt
 	@touch $(NLOPT_STAMP)
 	@echo "NLopt installed successfully."
 
+# ---------- NNUE Data Loader ----------
+NNUE_LOADER_DIR   := $(LIBRARIES)/nnue_loader
+NNUE_LOADER_BUILD := $(NNUE_LOADER_DIR)/build
+NNUE_LOADER_STAMP := $(NNUE_LOADER_BUILD)/.built
+NNUE_LOADER_SO    := $(NNUE_LOADER_BUILD)/libtraining_data_loader.so
+
+NNUE_LOADER_LIBS  := -L$(abspath $(NNUE_LOADER_BUILD)) \
+                     -Wl,-rpath,$(abspath $(NNUE_LOADER_BUILD)) \
+                     -ltraining_data_loader -lpthread
+
+$(NNUE_LOADER_STAMP):
+	@echo "Building nnue_loader..."
+	cmake -S $(NNUE_LOADER_DIR) -B $(NNUE_LOADER_BUILD) -DCMAKE_BUILD_TYPE=Release
+	cmake --build $(NNUE_LOADER_BUILD) --parallel 2
+	@touch $(NNUE_LOADER_STAMP)
 
 # ---------- PaGMO installation ----------
 
@@ -247,7 +265,7 @@ $(PAGMO_STAMP): $(PAGMO_SRC)/CMakeLists.txt $(NLOPT_STAMP)
 pagmo: $(PAGMO_STAMP)
 
 # ---------- targets ----------
-.PHONY: all test runtest magic tune run clean FORCE pgo
+.PHONY: all test runtest magic binpack tune run clean FORCE pgo
 
 all: $(DEXE)/$(EXE)$(SUFFIX)
 
@@ -263,6 +281,11 @@ $(DOBJ)/$(TEXEL_EXE): $(CORE_OBJ) $(TEXEL_OBJ) | $(PAGMO_STAMP)
 
 $(DOBJ)/$(TEST_EXE): $(CORE_OBJ) $(TEST_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+
+$(BINPACK_OBJ): | $(NNUE_LOADER_STAMP)
+$(BINPACK_OBJ): | CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib
+$(DOBJ)/$(BINPACK_EXE): $(CORE_OBJ) $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(NNUE_LOADER_LIBS)
 
 # ---- copy into bin/ (FORCE makes it copy every time) ----
 $(DEXE)/%$(SUFFIX): $(DOBJ)/% FORCE
@@ -299,6 +322,7 @@ filter ?= *
 test: $(DEXE)/$(TEST_EXE)$(SUFFIX)
 magic: $(DEXE)/$(MAGIC_EXE)$(SUFFIX)
 tune: $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
+binpack: $(DEXE)/$(BINPACK_EXE)$(SUFFIX)
 
 clean:
 	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
