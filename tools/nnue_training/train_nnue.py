@@ -6,7 +6,7 @@ import torch
 import torch.nn as nn
 
 from load_sparse_dataset import load_preprocessed_sparse
-from nnue_loss import NnueBceLoss, output_to_wdl
+from nnue_loss import NnueBceLoss, output_to_wdl, NnueMseLoss
 from nnue_model import build_mlp_nnue
 from nnue_writer import NNUEExporter
 
@@ -114,7 +114,7 @@ def train_nnue(
             val_str = ""
             should_stop = False
 
-            if has_val and epoch % 10 == 0 and epoch > 250:
+            if has_val and epoch % 10 == 0:
                 model.eval()
                 with torch.no_grad():
                     val_pred = model(X_val)
@@ -146,7 +146,7 @@ def train_nnue(
 
             print(
                 f"Epoch {epoch:4d}/{epochs} | "
-                f"Loss: {loss_val:.6f}{val_str} | "
+                f"Loss: {loss_val:.6f} | "
                 f"WDL mean: {wdl_mean:.4f}±{wdl_std:.4f} (y: {target_mean:.4f}±{target_std:.4f}) | "
                 f"{val_str}"
                 f"Time: {format_duration(time_elapsed)} | "
@@ -201,6 +201,7 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         default =[768,64,32,32,1]
     )
+    parser.add_argument("--loss", type=str, choices=["MSE","BCE"] ,default="BCE")
     parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,default="APSAcc")
     parser.add_argument("--target",type=str,choices=["result","eval"],default="result")
     parser.add_argument("--s_out", type=int, default=32)
@@ -234,7 +235,7 @@ if __name__ == "__main__":
 
     weight_clip = (-1.98, 1.98)
     model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)
-    loss_fn = NnueBceLoss().to(device)
+    loss_fn = NnueBceLoss().to(device) if args.loss == "BCE" else NnueMseLoss().to(device)
     exporter = NNUEExporter()
 
     print("Model defined.")
@@ -251,7 +252,7 @@ if __name__ == "__main__":
         exporter=exporter,
         export_path=args.output,
         save_every=args.save_every,
-        stagnation_limit=5
+        stagnation_limit=100
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     exporter.export(model, args.output,acc_name=args.accumulator.upper())
