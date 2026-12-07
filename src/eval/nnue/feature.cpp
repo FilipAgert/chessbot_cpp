@@ -3,8 +3,11 @@
 namespace Eval::NNUE {
 std::vector<Feature> gather_features(const Board &board) {
     std::vector<Feature> out;
-    uint8_t white_king = BitBoard::one_high(board.get_piece_bb<true>(pieces::king));
-    uint8_t black_king = BitBoard::one_high(board.get_piece_bb<false>(pieces::king));
+
+    BB wking = (board.get_piece_bb<true>(pieces::king));
+    BB bking = (board.get_piece_bb<false>(pieces::king));
+    uint8_t white_king = BitBoard::lsb(wking);
+    uint8_t black_king = BitBoard::lsb(bking);
     for (uint8_t i = 0; i < 64; i++) {
         Piece at = board.get_piece_at(i);
         if (at.value != 0) {
