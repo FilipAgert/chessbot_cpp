@@ -1,7 +1,10 @@
 #include "eval/hce/pawntable.h"
+#include <cassert>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <optional>
+#include <stdexcept>
 #include <sys/mman.h>
 PawnTable::PawnTable(int desired_size_MB) {
     constexpr size_t HUGE_PAGE = size_t(2) << 20; // 2 MB
