@@ -79,12 +79,24 @@ inline constexpr int bitcount(uint64_t bb) { return __builtin_popcountll(bb); }
  */
 inline constexpr int lsb(uint64_t bb) {
     ASSUME(bb != 0);
+#if defined(__x86_64__) || defined(_M_X64)
     return _tzcnt_u64(bb);
+#else
+    return std::countr_zero(bb);
+#endif
 }
 
 inline constexpr BB lsb_bb(uint64_t bb) { return bb & -bb; }
 
-inline constexpr uint64_t clear_lsb(uint64_t bb) { return _blsr_u64(bb); }
+inline constexpr uint64_t clear_lsb(uint64_t bb) {
+#if defined(__x86_64__) || defined(_M_X64)
+    return _blsr_u64(bb);
+#elif defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__)
+    return bb & (bb - 1);
+#else
+    return bb & (bb - 1);
+#endif
+}
 
 /**
  * @brief Checks if bitboard is empty
