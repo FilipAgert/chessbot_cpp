@@ -8,11 +8,19 @@
 #include <bitset>
 #include <cassert>
 #include <cstdint>
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <immintrin.h>
+#endif
 #include <iostream>
 #include <string>
 namespace BitBoard {
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #define BitLoop(X) for (; X; X = _blsr_u64(X)) // The bitloop iterates over a bitboard, repeatedly clearing the LSB.
+#else
+#define BitLoop(X) for (; X; X &= (X - 1)) // The bitloop iterates over a bitboard, repeatedly clearing the LSB.
+#endif
+
 #define BB uint64_t
 
 /** \
