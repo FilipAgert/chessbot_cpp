@@ -111,7 +111,8 @@ INC_DIRS := $(shell find $(DINC) -type d)
 CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -Ilibraries -I$(EIGEN_DIR)
 CXXFLAGS := $(FLAGS)
 LDFLAGS  := $(FLAGS)
-LIBS     := -lgtest -lgtest_main -pthread
+LIBS     := -pthread
+TEST_LIBS     := -lgtest -lgtest_main
 
 # date
 BUILD_DATE := $(shell date +%y%b%d | tr '[:upper:]' '[:lower:]')
@@ -262,7 +263,7 @@ $(DOBJ)/$(TEXEL_EXE): $(CORE_OBJ) $(TEXEL_OBJ) | $(PAGMO_STAMP)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(PAGMO_LIBS)
 
 $(DOBJ)/$(TEST_EXE): $(CORE_OBJ) $(TEST_OBJ)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(TEST_LIBS)
 
 # ---- copy into bin/ (FORCE makes it copy every time) ----
 $(DEXE)/%$(SUFFIX): $(DOBJ)/% FORCE
