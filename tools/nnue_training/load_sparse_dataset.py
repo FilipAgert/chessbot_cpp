@@ -198,6 +198,7 @@ def load_binpack_train_val_sparse(
     num_features: int = 768,
     max_active_features: int = 64,
     batch_size: int = 4096,
+    num_positions:int = 1e7,
     feature_set: str = "APSAcc",
     seed: int = 42,
     dtype: torch.dtype = torch.float32,
@@ -217,7 +218,8 @@ def load_binpack_train_val_sparse(
     rng = np.random.default_rng(seed)
     train_chunks = []
     val_chunks = []
-
+    nbatches = 0
+    npostot = 0
     with NativeBinpackLoader(
         lib_path=lib_path,
         file_path=binpack_path,
@@ -231,8 +233,9 @@ def load_binpack_train_val_sparse(
             batch = loader.next_batch()
             if batch is None:
                 break
-
+            nbatches+=1
             n = batch["num_positions"]
+            npostot+=n
             is_val = rng.random(n) < val_fraction
             is_train = ~is_val
 
@@ -261,6 +264,10 @@ def load_binpack_train_val_sparse(
                     batch["scores"][is_val],
                     batch["outcomes"][is_val],
                 ))
+            if nbatches % 100 == 0:
+                print("Batch",nbatches,"Number of positions loaded:", npostot )
+            if npostot is not None and npostot >= num_positions:
+                break
 
     train_data = _build_sparse_with_both_targets(train_chunks, num_features, dtype, device)
     val_data = _build_sparse_with_both_targets(val_chunks, num_features, dtype, device)
@@ -270,9 +277,9 @@ if __name__ == "__main__":
     dataset_path = Path("preprocessed_games.txt")
     num_features = 768
     hidden_dim = 64
-    so = "bin/binpack.so"
+    so = "build/Release/libbinpack_load.so"
     file="data/test80-2024-05-may-2tb7p.min-v2.v6.binpack"
-    train, val = load_binpack_train_val_sparse(so,file,val_fraction=0.1, num_features=num_features)
+    train, val = load_binpack_train_val_sparse(so,file,val_fraction=0.1, num_features=num_features, num_positions=3e6)
     XT, YR, YE = train
-
-    print(f"Number of positions in training set: {len(YE)}")
+    XV, VR, VE = val
+    print(f"Number of positions in training set: {len(YE) + len(VE)}")

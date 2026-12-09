@@ -5,7 +5,7 @@ import time
 import torch
 import torch.nn as nn
 
-from load_sparse_dataset import load_preprocessed_sparse
+from load_sparse_dataset import load_preprocessed_sparse, load_binpack_train_val_sparse
 from nnue_loss import NnueBceLoss, output_to_wdl, NnueMseLoss
 from nnue_model import build_mlp_nnue
 from nnue_writer import NNUEExporter
@@ -170,13 +170,14 @@ def train_nnue(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train and export an NNUE model.")
     parser.add_argument("train_file", type=Path, help="Path to preprocessed training dataset file.")
-    parser.add_argument("--val_file", type=Path, required=False,help="Path to preprocessed validation dataset file.")
+    parser.add_argument("--val_fraction", type=float, help="Fraction of training dataset to use as validation data.", default=0.1)
     parser.add_argument(
         "--epochs",
         type=int,
         default=1000,
         help="Number of training epochs (default: 1000).",
     )
+    parser.add_argument("--num_positions", type=int, default=1e7, help="Number of positions to load in total")
     parser.add_argument(
         "--lr",
         type=float,
@@ -211,27 +212,12 @@ def parse_args() -> argparse.Namespace:
 if __name__ == "__main__":
     args = parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    X_train, y_train = load_preprocessed_sparse(
-        args.train_file,
-        num_features=args.layers[0],
-        device=device,
-        target=args.target,
-        acctype=args.accumulator
-    )
-    if args.val_file is not None:
-        X_val, y_val = load_preprocessed_sparse(
-            args.val_file,
-            num_features=args.layers[0],
-            device=device,
-            target=args.target,
-            acctype=args.accumulator
-        )
-    else:
-        X_val, y_val = None, None
+    lib = "build/Release/libbinpack_load.so"
+    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=num_positions, feature_set=args.accumulator,seed=42,device=device)
+    X_train, train_eval, train_results = train
+    X_val, val_eval, val_results = validation
     print(f"Datasets loaded (train: {X_train.shape[0]}).")
-    if X_val is not None:
-        print(f"Datasets loaded (validation: {X_val.shape[0]}).")
+    print(f"Datasets loaded (validation: {X_val.shape[0]}).")
 
     weight_clip = (-1.98, 1.98)
     model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)
@@ -243,9 +229,9 @@ if __name__ == "__main__":
         model,
         loss_fn,
         X_train,
-        y_train,
+        train_eval,
         X_val=X_val,
-        y_val=y_val,
+        y_val=val_eval,
         epochs=args.epochs,
         lr=args.lr,
         weight_clip=weight_clip,
