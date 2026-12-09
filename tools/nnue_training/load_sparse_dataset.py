@@ -2,6 +2,10 @@ import re
 from pathlib import Path
 import torch
 from typing import Literal
+import numpy as np
+
+from binpack_sparse_loader import NativeBinpackLoader
+
 
 LINE_PATTERN = re.compile(r'^\s*(.+?)\s+"(0-1|1-0|1/2-1/2)"\s*$')
 EVAL_PATTERN = re.compile(r"^\s*eval\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*$",re.IGNORECASE)
@@ -119,26 +123,156 @@ def load_preprocessed_sparse(
     y = torch.tensor(raw_y, dtype=dtype, device=device).unsqueeze(1)
     return X, y
 
+def _build_sparse_with_both_targets(
+    chunks: list[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
+    num_features: int,
+    dtype: torch.dtype,
+    device: torch.device | str,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """
+    Assemble a coalesced sparse COO tensor X of shape (N, num_features) and
+    two dense target tensors of shape (N, 1): (y_result, y_eval).
+    """
+    if not chunks:
+        raise ValueError("No positions matched the requested split.")
+
+    row_parts: list[np.ndarray] = []
+    col_parts: list[np.ndarray] = []
+    result_parts: list[np.ndarray] = []
+    eval_parts: list[np.ndarray] = []
+    row_offset = 0
+
+    for chunk_rows, chunk_cols, chunk_scores, chunk_outcomes in chunks:
+        n_pos = int(len(chunk_outcomes))
+        if n_pos == 0:
+            continue
+
+        if chunk_cols.size > 0:
+            out_of_range = (chunk_cols < 0) | (chunk_cols >= num_features)
+            if np.any(out_of_range):
+                bad_val = int(chunk_cols[out_of_range][0])
+                raise ValueError(f"Feature index {bad_val} out of range [0, {num_features})")
+            row_parts.append(chunk_rows + row_offset)
+            col_parts.append(chunk_cols)
+
+        # Map game outcomes and eval scores independently; currently 0.0 until
+        # C++ populates outcomes and scores from TrainingDataEntry.
+        result_parts.append(chunk_outcomes.astype(np.float32))
+        eval_parts.append(chunk_scores.astype(np.float32))
+        row_offset += n_pos
+
+    if row_offset == 0:
+        raise ValueError("No valid positions collected.")
+
+    if row_parts:
+        all_rows = np.concatenate(row_parts)
+        all_cols = np.concatenate(col_parts)
+        indices = torch.from_numpy(np.vstack([all_rows, all_cols])).to(dtype=torch.int64)
+        values = torch.ones(all_rows.shape[0], dtype=dtype)
+    else:
+        indices = torch.empty((2, 0), dtype=torch.int64)
+        values = torch.empty((0,), dtype=dtype)
+
+    X = (
+        torch.sparse_coo_tensor(indices, values, size=(row_offset, num_features), dtype=dtype)
+        .coalesce()
+        .to(device)
+    )
+    y_result = (
+        torch.from_numpy(np.concatenate(result_parts))
+        .to(dtype=dtype, device=device)
+        .unsqueeze(1)
+    )
+    y_eval = (
+        torch.from_numpy(np.concatenate(eval_parts))
+        .to(dtype=dtype, device=device)
+        .unsqueeze(1)
+    )
+    return X, y_result, y_eval
+
+
+def load_binpack_train_val_sparse(
+    lib_path: str | Path,
+    binpack_path: str | Path,
+    val_fraction: float = 0.1,
+    num_features: int = 768,
+    max_active_features: int = 64,
+    batch_size: int = 4096,
+    feature_set: str = "APSAcc",
+    seed: int = 42,
+    dtype: torch.dtype = torch.float32,
+    device: torch.device | str = "cpu",
+) -> tuple[
+    tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+    tuple[torch.Tensor, torch.Tensor, torch.Tensor],
+]:
+    """
+    Stream one binpack file once and deterministically split positions into:
+      train: (X_train, y_result_train, y_eval_train)
+      val:   (X_val, y_result_val, y_eval_val)
+    """
+    if not (0.0 < val_fraction < 1.0):
+        raise ValueError("val_fraction must be strictly between 0 and 1.")
+
+    rng = np.random.default_rng(seed)
+    train_chunks = []
+    val_chunks = []
+
+    with NativeBinpackLoader(
+        lib_path=lib_path,
+        file_path=binpack_path,
+        max_batch_size=batch_size,
+        feature_set=feature_set,
+        max_active_features=max_active_features,
+        concurrency=2,
+        cyclic=False,
+    ) as loader:
+        while True:
+            batch = loader.next_batch()
+            if batch is None:
+                break
+
+            n = batch["num_positions"]
+            is_val = rng.random(n) < val_fraction
+            is_train = ~is_val
+
+            pos_to_train_row = np.full(n, -1, dtype=np.int64)
+            pos_to_val_row = np.full(n, -1, dtype=np.int64)
+            pos_to_train_row[is_train] = np.arange(int(is_train.sum()), dtype=np.int64)
+            pos_to_val_row[is_val] = np.arange(int(is_val.sum()), dtype=np.int64)
+
+            rows = batch["rows"]
+            cols = batch["cols"]
+
+            train_mask = pos_to_train_row[rows] >= 0
+            if np.any(train_mask):
+                train_chunks.append((
+                    pos_to_train_row[rows[train_mask]],
+                    cols[train_mask],
+                    batch["scores"][is_train],
+                    batch["outcomes"][is_train],
+                ))
+
+            val_mask = pos_to_val_row[rows] >= 0
+            if np.any(val_mask):
+                val_chunks.append((
+                    pos_to_val_row[rows[val_mask]],
+                    cols[val_mask],
+                    batch["scores"][is_val],
+                    batch["outcomes"][is_val],
+                ))
+
+    train_data = _build_sparse_with_both_targets(train_chunks, num_features, dtype, device)
+    val_data = _build_sparse_with_both_targets(val_chunks, num_features, dtype, device)
+    return train_data, val_data
 
 if __name__ == "__main__":
     dataset_path = Path("preprocessed_games.txt")
     num_features = 768
     hidden_dim = 64
+    so = "bin/binpack.so"
+    file="data/test80-2024-05-may-2tb7p.min-v2.v6.binpack"
+    train, val = load_binpack_train_val_sparse(so,file,val_fraction=0.1, num_features=num_features)
+    XT, YR, YE = train
 
-    X, y = load_preprocessed_sparse(dataset_path, num_features=num_features)
-
-    # Example small dense weight matrix + bias tracking gradients
-    W = torch.randn(num_features, hidden_dim, dtype=torch.float32, requires_grad=True)
-    b = torch.zeros(hidden_dim, dtype=torch.float32, requires_grad=True)
-    w_out = torch.randn(hidden_dim, 1, dtype=torch.float32, requires_grad=True)
-
-    # Sparse @ Dense matmul preserves gradients w.r.t. W
-    hidden = torch.clamp(torch.matmul(X, W) + b, min=0.0, max=1.0)
-    pred = torch.matmul(hidden, w_out)
-    loss = torch.nn.functional.mse_loss(pred, y)
-    loss.backward()
-
-    print(f"X shape: {X.shape}, nnz: {X._nnz()}")
-    print(f"y shape: {y.shape}")
-    print(f"loss: {loss.item():.6f}")
-    print(f"W.grad norm: {W.grad.norm().item():.6f}")
+    print(f"Number of positions in training set: {len(YE)}")
