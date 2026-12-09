@@ -8,8 +8,8 @@ EXE       ?= filipbot
 TEST_EXE  := testsuite
 MAGIC_EXE := gen_magics
 TEXEL_EXE := tune
-BINPACK_EXE:=binpack_dump
-BINPACK_SRC:=$(DSRC)/tools/binpack_dump.cpp
+BINPACK_SO:=libbinpack_load.so
+BINPACK_SRC:=$(DSRC)/tools/load_binpack.cpp
 BINPACK_OBJ := $(call to_obj,$(BINPACK_SRC))
 
 LIBRARIES = libraries
@@ -283,9 +283,13 @@ $(DOBJ)/$(TEST_EXE): $(CORE_OBJ) $(TEST_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
 $(BINPACK_OBJ): | $(NNUE_LOADER_STAMP)
-$(BINPACK_OBJ): | CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib
-$(DOBJ)/$(BINPACK_EXE): $(CORE_OBJ) $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(NNUE_LOADER_LIBS)
+$(BINPACK_OBJ): CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib -fPIC
+$(CORE_OBJ): CPPFLAGS += -fPIC
+
+$(DOBJ)/$(BINPACK_SO): $(CORE_OBJ) $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
+	@mkdir -p $(dir $@)
+	$(CXX) $(LDFLAGS) -shared -o $@ $(CORE_OBJ) $(BINPACK_OBJ) $(LIBS) $(NNUE_LOADER_LIBS)
+
 
 # ---- copy into bin/ (FORCE makes it copy every time) ----
 $(DEXE)/%$(SUFFIX): $(DOBJ)/% FORCE
@@ -322,7 +326,7 @@ filter ?= *
 test: $(DEXE)/$(TEST_EXE)$(SUFFIX)
 magic: $(DEXE)/$(MAGIC_EXE)$(SUFFIX)
 tune: $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
-binpack: $(DEXE)/$(BINPACK_EXE)$(SUFFIX)
+binpack: $(DOBJ)/$(BINPACK_SO)
 
 clean:
 	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
