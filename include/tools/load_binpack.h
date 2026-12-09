@@ -98,17 +98,15 @@ class BinpackLoader {
         open_stream();
     }
 
-    // Pulls up to `m_max_batch_size` valid positions across underlying FenBatches.
-    // Returns a heap-allocated CustomBatch (caller owns or wraps in unique_ptr),
-    // or nullptr when the stream is exhausted.
     CustomBatch *next() {
         if (!m_stream || m_max_batch_size <= 0) {
             return nullptr;
         }
 
         struct PositionRecord {
-            std::string fen;
             uint8_t is_white;
+            int score;
+            int outcome;
             std::vector<int32_t> keys;
         };
 
@@ -116,35 +114,37 @@ class BinpackLoader {
         collected.reserve(static_cast<std::size_t>(m_max_batch_size));
 
         while (static_cast<int>(collected.size()) < m_max_batch_size) {
-            FenBatch *fen_batch = m_stream->next();
-            if (!fen_batch) {
+            auto next_entry = m_stream->next();
+            if (!next_entry) {
                 break;
             }
 
-            const int n = fen_batch->size();
-            for (int i = 0; i < n && static_cast<int>(collected.size()) < m_max_batch_size; ++i) {
-                Fen &fen = fen_batch->get(i);
-                std::string fen_str(fen.m_fen ? fen.m_fen : "");
-                if (fen_str.empty()) {
-                    continue;
-                }
-
-                Board board(fen_str);
-                const uint8_t white_stm = (board.get_turn_color() == pieces::white) ? 1 : 0;
-
-                std::vector<Eval::NNUE::Feature> feats = Eval::NNUE::gather_features(board);
-                const int count = std::min<int>(static_cast<int>(feats.size()), m_max_active_features);
-
-                std::vector<int32_t> keys;
-                keys.reserve(static_cast<std::size_t>(count));
-                for (int f = 0; f < count; ++f) {
-                    keys.push_back(extract_feature_key(feats[f]));
-                }
-
-                collected.push_back(PositionRecord{std::move(fen_str), white_stm, std::move(keys)});
+            const auto &entry = *next_entry;
+            std::string fen_str = entry.pos.fen();
+            if (fen_str.empty()) {
+                continue;
             }
 
-            delete fen_batch;
+            Board board(fen_str);
+            const bool white_stm = (board.get_turn_color() == pieces::white);
+            const int score = entry.score * (white_stm ? 1 : -1);
+            const int outcome = entry.result;
+
+            std::vector<Eval::NNUE::Feature> features = Eval::NNUE::gather_features(board);
+            const int count = std::min<int>(static_cast<int>(features.size()), m_max_active_features);
+
+            std::vector<int32_t> keys;
+            keys.reserve(static_cast<std::size_t>(count));
+            for (int f = 0; f < count; ++f) {
+                keys.push_back(extract_feature_key(features[f]));
+            }
+
+            collected.push_back(PositionRecord{
+                static_cast<uint8_t>(white_stm ? 1 : 0),
+                score,
+                outcome,
+                std::move(keys),
+            });
         }
 
         if (collected.empty()) {
@@ -156,9 +156,8 @@ class BinpackLoader {
 
         for (int i = 0; i < actual_size; ++i) {
             batch->is_white[i] = collected[i].is_white;
-            // Placeholder until score/result are read directly from TrainingDataEntry
-            batch->scores[i] = 0;
-            batch->outcomes[i] = 0;
+            batch->scores[i] = collected[i].score;
+            batch->outcomes[i] = collected[i].outcome;
 
             const int count = static_cast<int>(collected[i].keys.size());
             batch->num_features[i] = count;
@@ -178,15 +177,14 @@ class BinpackLoader {
   private:
     void open_stream() {
         auto skip_pred = make_skip_predicate(DataloaderSkipConfig{});
-        m_stream = std::make_unique<FenBatchStream>(m_concurrency, m_files, m_max_batch_size, m_cyclic, skip_pred,
-                                                    /*rank=*/0, /*world_size=*/1, /*counter=*/nullptr, m_io_config);
+        // Match the stream type returned by training_data::open_sfen_input_file_parallel
+        m_stream = training_data::open_sfen_input_file_parallel(m_concurrency, m_files, m_cyclic, skip_pred);
     }
 
     int32_t extract_feature_key(const Eval::NNUE::Feature &feat) const {
         if (m_feature_set == "APSAcc") {
             return m_aps_acc.key(feat);
         }
-        // Future feature sets can branch here; default to APSAcc
         return m_aps_acc.key(feat);
     }
 
@@ -199,7 +197,7 @@ class BinpackLoader {
     DataloaderIOConfig m_io_config;
 
     Eval::NNUE::APSAcc<int16_t, 256> m_aps_acc;
-    std::unique_ptr<FenBatchStream> m_stream;
+    decltype(training_data::open_sfen_input_file_parallel(2, std::vector<std::string>{}, false, make_skip_predicate(DataloaderSkipConfig{}))) m_stream;
 };
 extern "C" {
 
