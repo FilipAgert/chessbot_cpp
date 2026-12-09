@@ -213,7 +213,7 @@ if __name__ == "__main__":
     args = parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     lib = "build/Release/libbinpack_load.so"
-    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=num_positions, feature_set=args.accumulator,seed=42,device=device)
+    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=args.num_positions, feature_set=args.accumulator,seed=42,device=device)
     X_train, train_eval, train_results = train
     X_val, val_eval, val_results = validation
     print(f"Datasets loaded (train: {X_train.shape[0]}).")
