@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from typing import Literal
+
 import torch
 import torch.nn as nn
 
@@ -80,6 +81,15 @@ class ModularNNUE(nn.Module):
         self.in_features = specs[0].in_features
         self.out_features = current_dim
         self.s_out = float(s_out)
+
+        self.reset_parameters(bound=0.05)
+    def reset_parameters(self, bound):
+        with torch.no_grad():
+            for module in self.modules():
+                if isinstance(module, nn.Linear):
+                    nn.init.uniform_(module.weight, -bound, bound)
+                    if module.bias is not None:
+                        nn.init.zeros_(module.bias)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         for idx, layer in enumerate(self.layers):
