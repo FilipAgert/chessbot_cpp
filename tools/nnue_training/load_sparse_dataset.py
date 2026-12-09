@@ -1,11 +1,10 @@
 import re
 from pathlib import Path
-import torch
 from typing import Literal
+
 import numpy as np
-
+import torch
 from binpack_sparse_loader import NativeBinpackLoader
-
 
 LINE_PATTERN = re.compile(r'^\s*(.+?)\s+"(0-1|1-0|1/2-1/2)"\s*$')
 EVAL_PATTERN = re.compile(r"^\s*eval\s+([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s*$",re.IGNORECASE)
@@ -13,6 +12,9 @@ OUTCOME_TO_WDL = {
     "1-0": 1.0,
     "1/2-1/2": 0.5,
     "0-1": 0.0,
+    -1: 0.0,
+    0: 0.5,
+    1: 1.0,
 }
 
 
@@ -155,8 +157,6 @@ def _build_sparse_with_both_targets(
             row_parts.append(chunk_rows + row_offset)
             col_parts.append(chunk_cols)
 
-        # Map game outcomes and eval scores independently; currently 0.0 until
-        # C++ populates outcomes and scores from TrainingDataEntry.
         result_parts.append(chunk_outcomes.astype(np.float32))
         eval_parts.append(chunk_scores.astype(np.float32))
         row_offset += n_pos
@@ -247,6 +247,7 @@ def load_binpack_train_val_sparse(
             rows = batch["rows"]
             cols = batch["cols"]
 
+
             train_mask = pos_to_train_row[rows] >= 0
             if np.any(train_mask):
                 train_chunks.append((
@@ -283,3 +284,11 @@ if __name__ == "__main__":
     XT, YR, YE = train
     XV, VR, VE = val
     print(f"Number of positions in training set: {len(YE) + len(VE)}")
+    print("YR shape, dtype:", YR.shape, YR.dtype)
+    print("YR[:10]:", YR[:10])
+
+    print("YE shape, dtype:", YE.shape, YE.dtype)
+    print("YE[:10]:", YE[:10])
+
+    # For sparse XT, check shape/type first before printing values
+    print("XT type, shape:", type(XT), getattr(XT, "shape", None))
