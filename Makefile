@@ -10,7 +10,6 @@ MAGIC_EXE := gen_magics
 TEXEL_EXE := tune
 BINPACK_SO:=libbinpack_load.so
 BINPACK_SRC:=$(DSRC)/tools/load_binpack.cpp
-BINPACK_OBJ := $(call to_obj,$(BINPACK_SRC))
 
 LIBRARIES = libraries
 # eigen
@@ -142,7 +141,7 @@ MAGIC_SRC := $(DSRC)/tools/gen_magic_nums.cpp
 TEXEL_SRC := $(shell find $(DSRC)/texel -name '*.cpp' 2>/dev/null)
 
 ALL_SRC   := $(shell find $(DSRC) -name '*.cpp')
-CORE_SRC  := $(filter-out $(MAIN_SRC) $(MAGIC_SRC) $(TEXEL_SRC),$(ALL_SRC))
+CORE_SRC  := $(filter-out $(MAIN_SRC) $(MAGIC_SRC) $(TEXEL_SRC) $(BINPACK_SRC),$(ALL_SRC))
 TEST_SRC  := $(shell find $(DTEST) -name '*.cpp')
 
 # src/a/b.cpp -> build/<type>/src/a/b.o
@@ -153,6 +152,8 @@ MAIN_OBJ  := $(call to_obj,$(MAIN_SRC))
 MAGIC_OBJ := $(call to_obj,$(MAGIC_SRC))
 TEXEL_OBJ := $(call to_obj,$(TEXEL_SRC))
 TEST_OBJ  := $(call to_obj,$(TEST_SRC))
+BINPACK_OBJ = $(call to_obj,$(BINPACK_SRC))
+
 
 ALL_OBJ := $(CORE_OBJ) $(MAIN_OBJ) $(MAGIC_OBJ) $(TEXEL_OBJ) $(TEST_OBJ)
 $(ALL_OBJ): | $(JSON_DIR)/json.hpp $(EIGEN_DIR)
@@ -313,9 +314,9 @@ $(BINPACK_OBJ): | $(NNUE_LOADER_STAMP)
 $(BINPACK_OBJ): CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib -fPIC
 $(CORE_OBJ): CPPFLAGS += -fPIC
 
-$(DOBJ)/$(BINPACK_SO): $(CORE_OBJ) $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
+$(DOBJ)/$(BINPACK_SO): $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
 	@mkdir -p $(dir $@)
-	$(CXX) $(LDFLAGS) -shared -o $@ $(CORE_OBJ) $(BINPACK_OBJ) $(LIBS) $(NNUE_LOADER_LIBS)
+	$(CXX) $(LDFLAGS) -shared -o $@ $(BINPACK_OBJ) $(LIBS) $(NNUE_LOADER_LIBS)
 
 
 # ---- copy into bin/ (FORCE makes it copy every time) ----
