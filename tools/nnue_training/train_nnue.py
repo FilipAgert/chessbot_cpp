@@ -240,8 +240,13 @@ if __name__ == "__main__":
             raise ValueError("Must provide layers, s_out and accumulator")
         model = build_mlp_nnue(args.layers, args.accumulator, clip_hidden=True, s_out=args.s_out).to(device)
         accumulator = args.accumulator
+
+    if accumulator.upper() == "APSACC":
+        input_size = 768
+    else:
+        raise ValueError("Unknown accumulator")
     lib = "build/Release/libbinpack_load.so"
-    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=args.num_positions, feature_set=accumulator,seed=42,device=device)
+    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, input_size, 32, batch_size=2048,num_positions=args.num_positions, feature_set=accumulator,seed=42,device=device)
     X_train, train_results, train_eval = train
     X_val, val_results, val_eval = validation
     print(f"Datasets loaded (train: {X_train.shape[0]}).")
