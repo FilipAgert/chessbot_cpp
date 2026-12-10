@@ -3,6 +3,12 @@
 #include "eval/nnue/architectures.h"
 
 namespace Eval::NNUE {
+NNUEImpl from_str(std::string_view network_id) {
+    if (network_id == "0b_16_1")
+        return NNUEImpl::NoBucket16_1;
+    else
+        throw std::invalid_argument("Unknown network type! Not implemented.");
+}
 NNUEval create_nnueval(NNUEImpl type, NetworkReader &reader) {
     switch (type) {
     case NNUEImpl::NoBucket16_1: {
@@ -10,7 +16,7 @@ NNUEval create_nnueval(NNUEImpl type, NetworkReader &reader) {
     }
 
     default:
-        throw std::runtime_error("Unknown network type!");
+        throw std::invalid_argument("Unknown network type!");
     }
 }
 
