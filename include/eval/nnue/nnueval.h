@@ -104,7 +104,7 @@ class NNUEval : public Eval {
             // part 2: all accumulators updated. evaluate.
             auto out = nnue.evaluate(acc_stack.top().accumulator);
             if constexpr (NNUEType::WHITE_RELATIVE) {
-                return is_white ? static_cast<int>(out) : -static_cast<int>(out);
+                return is_white_og ? static_cast<int>(out) : -static_cast<int>(out);
             } else {
                 return static_cast<int>(out);
             }

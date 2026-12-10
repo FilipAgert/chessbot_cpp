@@ -56,6 +56,7 @@ int main(int argc, char *argv[]) {
 
     Engine engine(settings, eval);
     UCIInterface uci(engine);
+    uci.process_position_command("startpos"); // set startpos
 
     static ThreadSafeCommandQueue input_queue;
 
