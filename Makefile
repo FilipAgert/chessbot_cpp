@@ -266,25 +266,29 @@ pagmo: $(PAGMO_STAMP)
 
 # embed weights into binary
 WEIGHTS_FILE ?=
+NETWORK_ID ?=
 GEN_SRC      := build/nnue_weights_embedded.cpp
 CORE_OBJ     += build/nnue_weights_embedded.o
 WEIGHTS_HDR  := $(DINC)/eval/nnue/weights.h
 
-.PHONY: gen-weights
+.PHONY: gen-weights .FORCE-nnue
 gen-weights: $(GEN_SRC)
-
-$(GEN_SRC): $(if $(WEIGHTS_FILE),$(WEIGHTS_FILE),)
+$(GEN_SRC): $(if $(WEIGHTS_FILE),$(WEIGHTS_FILE),) .FORCE-nnue
 	@mkdir -p $(dir $@)
-	@if [ -n "$(WEIGHTS_FILE)" ]; then \
+	@if [ -z "$(WEIGHTS_FILE)" ] && [ -z "$(NETWORK_ID)" ]; then \
+		printf '#include "%s"\n\nnamespace Eval::NNUE {\nextern const std::string_view nnue_weights{};\nextern const std::string_view nnue_net_id{};\n} // namespace Eval::NNUE\n' "$(WEIGHTS_HDR)" > $@; \
+	elif [ -n "$(WEIGHTS_FILE)" ] && [ -n "$(NETWORK_ID)" ]; then \
 		if [ ! -f "$(WEIGHTS_FILE)" ]; then \
 			echo "Error: WEIGHTS_FILE '$(WEIGHTS_FILE)' not found." >&2; \
 			exit 1; \
 		fi; \
+		ESCAPED_ID=$$(printf '%s' "$(NETWORK_ID)" | sed 's/\\/\\\\/g; s/"/\\"/g'); \
 		printf '#include "%s"\n#include <cstddef>\n\nnamespace Eval::NNUE {\nalignas(64) static constexpr unsigned char raw_weights[] = {\n' "$(WEIGHTS_HDR)" > $@; \
 		od -An -tx1 -v "$(WEIGHTS_FILE)" | awk '{ for (i = 1; i <= NF; i++) printf "0x%s,", $$i }' | fold -s -w 78 >> $@; \
-		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\n} // namespace Eval::NNUE\n' >> $@; \
+		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\nextern const std::string_view nnue_net_id{"%s"};\n} // namespace Eval::NNUE\n' "$$ESCAPED_ID" >> $@; \
 	else \
-		printf '#include "%s"\n\nnamespace Eval::NNUE {\nextern const std::string_view nnue_weights{};\n} // namespace Eval::NNUE\n' "$(WEIGHTS_HDR)" > $@; \
+		echo "Error: WEIGHTS_FILE and NETWORK_ID must either both be provided or both be empty." >&2; \
+		exit 1; \
 	fi
 
 # ---------- targets ----------
