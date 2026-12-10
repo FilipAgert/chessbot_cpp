@@ -194,7 +194,7 @@ class NNUELoader:
             reader.expect("FEATURE_TRANSFORMER")
             reader.expect("ACCUMULATOR")
             acc_name = reader.read_line()
-            white_relative = reader.read_bool("WHITE_RELATIVE")
+            white_relative = reader.read_int("WHITE_RELATIVE")
             ft_in = reader.read_int("INPUT_SIZE")
             ft_out = reader.read_int("OUTPUT_SIZE")
 

@@ -173,7 +173,7 @@ class NNUEExporter:
         writer.header("FEATURE_TRANSFORMER")
         writer.header("ACCUMULATOR")
         writer.header(acc_name)
-        writer.value("WHITE_RELATIVE", white_relative)
+        writer.value("WHITE_RELATIVE", int(white_relative))
         writer.value("INPUT_SIZE", in_size)
         writer.value("OUTPUT_SIZE", out_size)
         writer.value("INPUT_SIZE", in_size)
