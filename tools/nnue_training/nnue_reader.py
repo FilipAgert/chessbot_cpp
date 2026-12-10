@@ -84,6 +84,14 @@ class NetworkReader:
             raise ValueError(
                 f"Line {self.line_num}: expected int for {expected_name!r}, got {raw_val!r}"
             ) from exc
+    def read_bool(self, expected_name: str) ->bool:
+        raw_val = self.read_value(expected_name)
+        try:
+            return bool(raw_val)
+        except ValueError as exc:
+            raise ValueError(
+                f"Line {self.line_num}: expected bool for {expected_name!r}, got {raw_val!r}"
+            ) from exc
 
     def read_float(self, expected_name: str) -> float:
         raw_val = self.read_value(expected_name)
@@ -102,6 +110,14 @@ class NetworkReader:
             )
         return actual
 
+    def expect_bool(self, expected_name: str, expected_value: bool) -> bool:
+        actual = self.read_bool(expected_name)
+        if actual != expected_value:
+            raise ValueError(
+                f"Line {self.line_num}: expected {expected_name}={expected_value}, got {actual}"
+            )
+        return actual
+    
     def read_matrix(self, expected_name: str) -> torch.Tensor:
         header_line = self.read_line()
         parts = header_line.split()
@@ -178,7 +194,7 @@ class NNUELoader:
             reader.expect("FEATURE_TRANSFORMER")
             reader.expect("ACCUMULATOR")
             acc_name = reader.read_line()
-
+            white_relative = reader.read_bool("WHITE_RELATIVE")
             ft_in = reader.read_int("INPUT_SIZE")
             ft_out = reader.read_int("OUTPUT_SIZE")
 

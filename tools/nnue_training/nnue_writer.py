@@ -165,6 +165,7 @@ class NNUEExporter:
         writer: NetworkWriter,
         first_linear: nn.Linear,
         acc_name: str = "APSACC",
+        white_relative = False,
     ) -> None:
         in_size = first_linear.in_features
         out_size = first_linear.out_features
@@ -172,6 +173,7 @@ class NNUEExporter:
         writer.header("FEATURE_TRANSFORMER")
         writer.header("ACCUMULATOR")
         writer.header(acc_name)
+        writer.value("WHITE_RELATIVE", white_relative)
         writer.value("INPUT_SIZE", in_size)
         writer.value("OUTPUT_SIZE", out_size)
         writer.value("INPUT_SIZE", in_size)
