@@ -1,6 +1,8 @@
 // Copyright 2025 Filip Agert
 #include "eval/hce/hceval.h"
 #include "eval/hce/parameter_config.h"
+#include "eval/nnue/implemented.h"
+#include "eval/nnue/weights.h"
 #include "interface/engine.h"
 #include "interface/uci_interface.h"
 #include "iostream"
@@ -10,6 +12,7 @@
 #include "utils/config.h"
 #include "utils/config_parser.h"
 #include <queue>
+#include <spanstream>
 #include <stdexcept>
 class ThreadSafeCommandQueue {
   private:
@@ -44,8 +47,13 @@ int main(int argc, char *argv[]) {
     }
 
     ConfigSettings settings = parser.get_settings();
-    Eval::HCE::ParameterConfig config(settings.parameter_file);
-    Eval::HCE::HCEval eval(config.params);
+    bool from_command_line = false; // TODO: let choose weights from configsettings or command line
+
+    Eval::NNUE::NNUEImpl nettype = Eval::NNUE::from_str(Eval::NNUE::nnue_net_id);
+    std::ispanstream stream(Eval::NNUE::nnue_weights);
+    Eval::NNUE::NetworkReader reader(stream);
+    Eval::NNUE::NNUEval eval = Eval::NNUE::create_nnueval(nettype, reader);
+
     Engine engine(settings, eval);
     UCIInterface uci(engine);
 
