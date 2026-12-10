@@ -264,8 +264,31 @@ $(PAGMO_STAMP): $(PAGMO_SRC)/CMakeLists.txt $(NLOPT_STAMP)
 .PHONY: pagmo
 pagmo: $(PAGMO_STAMP)
 
+# embed weights into binary
+WEIGHTS_FILE ?=
+GEN_SRC      := build/nnue_weights_embedded.cpp
+CORE_OBJ     += build/nnue_weights_embedded.o
+WEIGHTS_HDR  := $(DINC)/eval/nnue/weights.h
+
+.PHONY: gen-weights
+gen-weights: $(GEN_SRC)
+
+$(GEN_SRC): $(if $(WEIGHTS_FILE),$(WEIGHTS_FILE),)
+	@mkdir -p $(dir $@)
+	@if [ -n "$(WEIGHTS_FILE)" ]; then \
+		if [ ! -f "$(WEIGHTS_FILE)" ]; then \
+			echo "Error: WEIGHTS_FILE '$(WEIGHTS_FILE)' not found." >&2; \
+			exit 1; \
+		fi; \
+		printf '#include "%s"\n#include <cstddef>\n\nnamespace Eval::NNUE {\nalignas(64) static constexpr unsigned char raw_weights[] = {\n' "$(WEIGHTS_HDR)" > $@; \
+		od -An -tx1 -v "$(WEIGHTS_FILE)" | awk '{ for (i = 1; i <= NF; i++) printf "0x%s,", $$i }' | fold -s -w 78 >> $@; \
+		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\n} // namespace Eval::NNUE\n' >> $@; \
+	else \
+		printf '#include "%s"\n\nnamespace Eval::NNUE {\nextern const std::string_view nnue_weights{};\n} // namespace Eval::NNUE\n' "$(WEIGHTS_HDR)" > $@; \
+	fi
+
 # ---------- targets ----------
-.PHONY: all test runtest magic binpack tune run clean FORCE pgo
+.PHONY: all test runtest magic binpack tune gen-weights run clean FORCE pgo
 
 all: $(DEXE)/$(EXE)$(SUFFIX)
 
