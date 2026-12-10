@@ -109,6 +109,7 @@ class ModularNNUE(nn.Module):
 
 def build_mlp_nnue(
     layer_dims: list[int],
+    accumulator: Literal["APSAcc"],
     clip_hidden: bool = True,
     bias: bool = True,
     s_out:float=1.0
@@ -119,7 +120,7 @@ def build_mlp_nnue(
     """
     if len(layer_dims) < 2:
         raise ValueError("layer_dims must have at least input and output sizes")
-
+    
     specs: list[LayerSpec] = []
     num_dense = len(layer_dims) - 1
     for idx in range(num_dense):

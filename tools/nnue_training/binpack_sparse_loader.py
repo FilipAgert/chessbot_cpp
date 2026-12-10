@@ -87,7 +87,7 @@ class NativeBinpackLoader:
             is_white = np.ctypeslib.as_array(b.is_white, shape=(n,)).copy()
             scores = np.ctypeslib.as_array(b.scores, shape=(n,)).copy()
             outcomes = np.ctypeslib.as_array(b.outcomes, shape=(n,)).copy()
-
+            outcomes = ((outcomes.astype(np.float32) + 1.0) * 0.5)
             # Vectorized mask of valid (row, slot) pairs using num_features
             col_grid = np.arange(k, dtype=np.int32)[None, :]
             valid_mask = col_grid < counts[:, None]
@@ -96,6 +96,7 @@ class NativeBinpackLoader:
 
             # Filter out sentinel padding (-1) if num_features ever exceeds actual valid keys
             keep = cols >= 0
+            assert np.all(outcomes >= 0) and np.all(outcomes <= 1)
             return {
                 "rows": rows[keep].astype(np.int64, copy=False),
                 "cols": cols[keep].astype(np.int64, copy=False),

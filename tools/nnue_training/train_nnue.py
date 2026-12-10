@@ -1,15 +1,16 @@
 import argparse
 import copy
-from pathlib import Path
 import time
+from pathlib import Path
+
 import torch
 import torch.nn as nn
-
-from load_sparse_dataset import load_preprocessed_sparse, load_binpack_train_val_sparse
-from nnue_loss import NnueBceLoss, output_to_wdl, NnueMseLoss
+from load_sparse_dataset import (load_binpack_train_val_sparse,
+                                 load_preprocessed_sparse)
+from nnue_loss import NnueBceLoss, NnueMseLoss, output_to_wdl
 from nnue_model import build_mlp_nnue
 from nnue_writer import NNUEExporter
-
+from nnue_reader import NNUELoader
 
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
     """Clamp weight parameters on linear layers while leaving biases unclipped."""
@@ -166,6 +167,24 @@ def train_nnue(
 
     return history
 
+def blend_targets(
+    y: torch.Tensor,
+    scores: torch.Tensor,
+    alpha: float = 0.5,
+) -> torch.Tensor:
+    """
+    Blend outcome targets `y` and score-derived targets in [0, 1].
+    alpha = 1.0 -> pure `y`; alpha = 0.0 -> pure score WDL.
+    """
+    target_a = y.to(dtype=torch.float32)
+    raw_b = torch.as_tensor(scores, dtype=torch.float32, device=target_a.device)
+
+    # Align trailing singleton dimensions if needed, e.g. (B,) vs (B, 1)
+    if target_a.ndim != raw_b.ndim and target_a.numel() == raw_b.numel():
+        raw_b = raw_b.reshape(target_a.shape)
+
+    target_b = output_to_wdl(raw_b)
+    return torch.lerp(target_a, target_b, weight=alpha)
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train and export an NNUE model.")
@@ -177,7 +196,7 @@ def parse_args() -> argparse.Namespace:
         default=1000,
         help="Number of training epochs (default: 1000).",
     )
-    parser.add_argument("--num_positions", type=int, default=1e7, help="Number of positions to load in total")
+    parser.add_argument("--num_positions", type=float, default=1e7, help="Number of positions to load in total")
     parser.add_argument(
         "--lr",
         type=float,
@@ -196,15 +215,16 @@ def parse_args() -> argparse.Namespace:
         default=100,
         help="Export model parameters every N epochs (default: 100).",
     )
+    parser.add_argument("--target_blending",type=float,default=0.0)
+    parser.add_argument("--cont", type=str, required=False, help="Continue training from a file")
     parser.add_argument(
         "--layers",
         type=int,
         nargs="+",
-        default =[768,64,32,32,1]
+        required=False,
+        help="Required if not continuing. layer structure of network."
     )
-    parser.add_argument("--loss", type=str, choices=["MSE","BCE"] ,default="BCE")
-    parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,default="APSAcc")
-    parser.add_argument("--target",type=str,choices=["result","eval"],default="result")
+    parser.add_argument("--accumulator",type=str, choices="APSAcc",required=False,help="Accumulator for network. Required if not continuing", default="APSAcc")
     parser.add_argument("--s_out", type=int, default=32)
     return parser.parse_args()
 
@@ -212,16 +232,32 @@ def parse_args() -> argparse.Namespace:
 if __name__ == "__main__":
     args = parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if args.cont:
+        loader = NNUELoader()
+        model, accumulator = loader.load(args.cont, device=device)
+    else:
+        if args.layers is None or args.s_out is None or args.accumulator is None:
+            raise ValueError("Must provide layers, s_out and accumulator")
+        model = build_mlp_nnue(args.layers, args.accumulator, clip_hidden=True, s_out=args.s_out).to(device)
+        accumulator = args.accumulator
     lib = "build/Release/libbinpack_load.so"
-    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=args.num_positions, feature_set=args.accumulator,seed=42,device=device)
-    X_train, train_eval, train_results = train
-    X_val, val_eval, val_results = validation
+    train, validation = load_binpack_train_val_sparse(lib,args.train_file,args.val_fraction, args.layers[0], 32, batch_size=2048,num_positions=args.num_positions, feature_set=accumulator,seed=42,device=device)
+    X_train, train_results, train_eval = train
+    X_val, val_results, val_eval = validation
     print(f"Datasets loaded (train: {X_train.shape[0]}).")
     print(f"Datasets loaded (validation: {X_val.shape[0]}).")
 
+    gamma = args.target_blending
+    if gamma < 0 or gamma > 1:
+        raise ValueError(f"Blending factor must be in [0, 1] but is {gamma}")
+
+    y_train = blend_targets(train_results, train_eval, gamma)
+    y_val = blend_targets(val_results, val_eval, gamma)
+    print(train_results[0:5],"\n",train_eval[0:5],"\n", y_train[0:5])
+
+
     weight_clip = (-1.98, 1.98)
-    model = build_mlp_nnue(args.layers, clip_hidden=True, s_out=args.s_out).to(device)
-    loss_fn = NnueBceLoss().to(device) if args.loss == "BCE" else NnueMseLoss().to(device)
+    loss_fn = NnueBceLoss().to(device)
     exporter = NNUEExporter()
 
     print("Model defined.")
@@ -229,9 +265,9 @@ if __name__ == "__main__":
         model,
         loss_fn,
         X_train,
-        train_eval,
+        y_train,
         X_val=X_val,
-        y_val=val_eval,
+        y_val=y_val,
         epochs=args.epochs,
         lr=args.lr,
         weight_clip=weight_clip,
