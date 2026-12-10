@@ -9,8 +9,9 @@ from load_sparse_dataset import (load_binpack_train_val_sparse,
                                  load_preprocessed_sparse)
 from nnue_loss import NnueBceLoss, NnueMseLoss, output_to_wdl
 from nnue_model import build_mlp_nnue
-from nnue_writer import NNUEExporter
 from nnue_reader import NNUELoader
+from nnue_writer import NNUEExporter
+
 
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
     """Clamp weight parameters on linear layers while leaving biases unclipped."""
@@ -65,6 +66,7 @@ def train_nnue(
     exporter: NNUEExporter | None = None,
     export_path: Path | None = None,
     save_every: int = 100,
+    validate_every:int = 10
 ) -> list[float]:
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
     history: list[float] = []
@@ -105,7 +107,7 @@ def train_nnue(
             ckpt_path.parent.mkdir(parents=True, exist_ok=True)
             exporter.export(model, ckpt_path)
 
-        if epoch % 10 == 0 or epoch == 1:
+        if epoch % validate_every == 0 or epoch == 1:
             now = time.monotonic()
             rem_epochs = epochs - epoch
             time_elapsed = now - start
@@ -115,7 +117,7 @@ def train_nnue(
             val_str = ""
             should_stop = False
 
-            if has_val and epoch % 10 == 0:
+            if has_val and epoch % validate_every == 0:
                 model.eval()
                 with torch.no_grad():
                     val_pred = model(X_val)
@@ -215,6 +217,8 @@ def parse_args() -> argparse.Namespace:
         default=100,
         help="Export model parameters every N epochs (default: 100).",
     )
+    parser.add_argument("--validate_every", type=int, default = 10, help="Validate every # epochs")
+    parser.add_argument("--stagnation_limit", type=int, default = 5, help="Number of failed increases of validation until training stops")
     parser.add_argument("--target_blending",type=float,default=0.0)
     parser.add_argument("--cont", type=str, required=False, help="Continue training from a file")
     parser.add_argument(
@@ -279,7 +283,8 @@ if __name__ == "__main__":
         exporter=exporter,
         export_path=args.output,
         save_every=args.save_every,
-        stagnation_limit=100
+        validate_every = args.validate_every,
+        stagnation_limit=args.stagnation_limit
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     exporter.export(model, args.output,acc_name=args.accumulator.upper())
