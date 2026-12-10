@@ -57,6 +57,7 @@ def train_nnue(
     y_val: torch.Tensor,
     epochs: int = 100,
     lr: float = 1e-3,
+    min_lr:float = 1e-5,
     weight_clip: tuple[float, float] | None = None,
     stagnation_limit: int = 5,
     min_delta: float = 0.0,
@@ -72,6 +73,11 @@ def train_nnue(
     Returns the mean training loss of each epoch.
     """
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer,
+        T_max=epochs,
+        eta_min=min_lr,
+    )
     history: list[float] = []
 
     val_target_mean = float(y_val.mean().item())
@@ -121,6 +127,7 @@ def train_nnue(
 
             #print("Stream step", stream_step, "loss: ", loss.detach().double())
             stream_step+=1
+        scheduler.step()
 
         if stream.epoch != epoch:
             raise RuntimeError(f"Trainer is on epoch {epoch} but the stream is on epoch {stream.epoch}.")
@@ -199,7 +206,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--batch_size", type=int, default=16384, help="Positions per optimizer step.")
     parser.add_argument("--max_active_features", type=int, default=32)
     parser.add_argument("--epochs", type=int, default=100, help="Number of epochs.")
-    parser.add_argument("--lr", type=float, default=1e-3, help="Learning rate for Adam (default: 1e-3).")
+    parser.add_argument("--lr", type=float, default=1e-3, help="Starting learning rate for Adam (default: 1e-3).")
+    parser.add_argument("--min_lr", type=float, default=1e-5, help="Minimum learning rate for Adam (default: 1e-5).")
     parser.add_argument(
         "--output",
         type=Path,
@@ -278,6 +286,7 @@ if __name__ == "__main__":
             y_val,
             epochs=args.epochs,
             lr=args.lr,
+            min_lr=args.min_lr,
             weight_clip=weight_clip,
             stagnation_limit=args.stagnation_limit,
             exporter=exporter,
