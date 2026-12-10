@@ -117,6 +117,12 @@ def train_nnue(
             val_str = ""
             should_stop = False
 
+            with torch.no_grad():
+                p = pred.detach().float()
+                wdl_p = output_to_wdl(p)
+                wdl_mean = float(wdl_p.mean().item())
+                wdl_std = float(wdl_p.std(unbiased=False).item())
+
             if has_val and epoch % validate_every == 0:
                 model.eval()
                 with torch.no_grad():
@@ -140,12 +146,6 @@ def train_nnue(
                 val_str = f" | Val Loss: {val_loss:.6f} | Val wdl: {val_wdl_mean:.4f}±{wdl_std:.4f} | Target mean: {val_target_mean:.4f}±{val_target_std:.4f}{stag_str} | "
                 if stagnation_count >= stagnation_limit:
                     should_stop = True
-
-            with torch.no_grad():
-                p = pred.detach().float()
-                wdl_p = output_to_wdl(p)
-                wdl_mean = float(wdl_p.mean().item())
-                wdl_std = float(wdl_p.std(unbiased=False).item())
 
             print(
                 f"Epoch {epoch:4d}/{epochs} | "
