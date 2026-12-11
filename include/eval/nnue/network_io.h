@@ -81,8 +81,8 @@ struct NetworkReader {
         }
         return value;
     }
-
-    template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix, double scale = 1.0) const {
+    template <typename Derived, bool dynamic = false>
+    void read_matrix(std::string_view name, Eigen::PlainObjectBase<Derived> &matrix, double scale = 1.0) const {
         std::string header_line = next_line();
         std::istringstream hss(header_line);
 
@@ -93,9 +93,12 @@ struct NetworkReader {
         if (!(hss >> header >> rows >> cols >> scalarname) || header != name) {
             throw std::runtime_error("Unexpected matrix header: '" + header_line + "'");
         }
-
-        if (rows != matrix.rows() || cols != matrix.cols()) {
-            throw std::runtime_error("Matrix dimensions do not match");
+        if constexpr (!dynamic) {
+            if (rows != matrix.rows() || cols != matrix.cols()) {
+                throw std::runtime_error("Matrix dimensions do not match");
+            }
+        } else {
+            matrix.resize(rows, cols);
         }
 
         const bool file_is_float = (scalarname == "FLOAT" || scalarname == "DOUBLE");
