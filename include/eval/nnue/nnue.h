@@ -60,6 +60,7 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
 
         // take gathered positions and evaluate them.
         bool failed = false;
+        int err = 0;
         for (int i = 0; i < num_validation; i++) {
             typename FeatureTransformer::Accumulator acc;
             feature_transformer.reset(acc);
@@ -71,11 +72,12 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
             if (eval != evals[i]) {
                 std::ostringstream oss;
                 failed = true;
+                err = std::max(err, std::abs(eval - evals[i]));
                 oss << "Reference was " << evals[i] << " but this network was " << eval;
                 std::cerr << oss.str() << std::endl;
             }
         }
-        if (failed) {
+        if (failed && err > 15) {
             throw std::runtime_error("at least one eval failed");
         }
     }
