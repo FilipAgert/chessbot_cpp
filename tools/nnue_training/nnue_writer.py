@@ -165,7 +165,7 @@ class NNUEExporter:
         writer: NetworkWriter,
         first_linear: nn.Linear,
         acc_name: str = "APSACC",
-        white_relative = False,
+        white_relative = True,
     ) -> None:
         in_size = first_linear.in_features
         out_size = first_linear.out_features
