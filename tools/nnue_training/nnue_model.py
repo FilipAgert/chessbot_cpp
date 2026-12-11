@@ -31,7 +31,7 @@ class SqClippedReLU(nn.Module):
 class LayerSpec:
     """Declarative specification for one step in a modular network."""
 
-    kind: Literal["dense", "clipped_relu"]
+    kind: Literal["dense", "clipped_relu", "sq_clipped_relu"]
     in_features: int | None = None
     out_features: int | None = None
     bias: bool = True
@@ -83,7 +83,16 @@ class ModularNNUE(nn.Module):
                     )
                 layers.append(ClippedReLU(spec.clip_min, spec.clip_max))
                 current_dim = out_f
-
+            elif spec.kind == "sq_clipped_relu":
+                in_f = spec.in_features if spec.in_features is not None else current_dim
+                out_f = spec.out_features if spec.out_features is not None else in_f
+                if in_f is None or out_f is None or in_f != out_f:
+                    raise ValueError(
+                        f"Layer {i} ('sq_clipped_relu') must preserve feature size (got {in_f} -> {out_f})."
+                    )
+                layers.append(SqClippedReLU(spec.clip_min, spec.clip_max))
+                current_dim = out_f
+                
             else:
                 raise ValueError(f"Unknown layer kind: {spec.kind!r}")
 
@@ -142,7 +151,7 @@ def build_mlp_nnue(
         # Apply ClippedReLU (0, 1) after hidden dense layers, not after the final raw output
         is_last = idx == num_dense - 1
         if clip_hidden and not is_last:
-            specs.append(LayerSpec(kind="clipped_relu", in_features=out_d, out_features=out_d))
+            specs.append(LayerSpec(kind="sq_clipped_relu", in_features=out_d, out_features=out_d))
     return ModularNNUE(specs,s_out)
 
 
