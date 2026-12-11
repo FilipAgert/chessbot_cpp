@@ -5,7 +5,7 @@ from pathlib import Path
 
 import torch
 import torch.nn as nn
-from nnue_loss import NnueBceLoss, output_to_wdl
+from nnue_loss import NnueBceLoss, output_to_wdl, NnueMseLoss
 from nnue_model import build_mlp_nnue
 from nnue_reader import NNUELoader
 from nnue_writer import NNUEExporter
@@ -125,7 +125,7 @@ def train_nnue(
                 n_steps += 1
                 n_pos += y.numel()
 
-            #print("Stream step", stream_step, "loss: ", loss.detach().double())
+            print("Stream step", stream_step, "loss: ", loss.detach().double())
             stream_step+=1
         scheduler.step()
 
@@ -266,7 +266,7 @@ if __name__ == "__main__":
     print(f"Validation set loaded ({X_val.shape[0]} positions).")
 
     weight_clip = (-1.98, 1.98)
-    loss_fn = NnueBceLoss().to(device)
+    loss_fn = NnueMseLoss().to(device)
     exporter = NNUEExporter()
 
     with PositionBatchStream(

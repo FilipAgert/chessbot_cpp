@@ -9,7 +9,7 @@ def output_to_wdl(output: torch.Tensor) -> torch.Tensor:
     Convert raw network evaluation output into WDL win probability in [0, 1]
     using 1 / (1 + 10^(-output * 400)).
     """
-    return 1.0 / (1.0 + torch.pow(10.0, -output / 400.0))
+    return 1.0 / (1.0 + torch.pow(10, -output / 400.0))
 
 
 class NnueBceLoss(nn.Module):
@@ -18,7 +18,7 @@ class NnueBceLoss(nn.Module):
     Supports soft targets y in [0.0, 1.0] (e.g. 1.0 = win, 0.5 = draw, 0.0 = loss).
     """
 
-    def __init__(self, eps: float = 1e-6) -> None:
+    def __init__(self, eps: float = 1e-9) -> None:
         super().__init__()
         self.eps = eps
 
@@ -34,4 +34,4 @@ class NnueMseLoss(nn.Module):
 
     def forward(self, raw_output: torch.Tensor, target_wdl: torch.Tensor) -> torch.Tensor:
         pred_wdl = output_to_wdl(raw_output)
-        return F.mse_loss(pred_wdl, target_wdl)
+        return F.mse_loss(pred_wdl, target_wdl).sqrt()

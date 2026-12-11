@@ -102,6 +102,7 @@ class ModularNNUE(nn.Module):
                 x = out
             else:
                 x = layer(x)
+
         if self.s_out != 1.0:
             x*=self.s_out
         return x
@@ -132,7 +133,6 @@ def build_mlp_nnue(
         is_last = idx == num_dense - 1
         if clip_hidden and not is_last:
             specs.append(LayerSpec(kind="clipped_relu", in_features=out_d, out_features=out_d))
-
     return ModularNNUE(specs,s_out)
 
 
