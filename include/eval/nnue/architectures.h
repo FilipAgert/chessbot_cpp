@@ -62,9 +62,10 @@ using ActScalar = uint8_t;   // clipped re lu clips to this.
 using WeightScalar = int8_t; // weights can be negative.
 using AccScalar = int32_t;   // dot products. need 2^32 since \sum 2^8*2^8 does not fit in 2^16.
 using OutScalar = int;
+using OutWeightScalar = int16_t;
 using Layer0 = TransformLayer<L1_size, ClippedReLU, AccumulatorScalar, ActScalar>;
 // template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut, ScalarAcc>
-using Layer1 = DenseLayer<L1_size, OUTSIZE, Identity, ActScalar, WeightScalar, OutScalar, AccScalar>;
+using Layer1 = DenseLayer<L1_size, OUTSIZE, Identity, ActScalar, OutWeightScalar, OutScalar, AccScalar, false>;
 using Hidden = Network<Layer0, Layer1>;
 constexpr int internal_units_to_centipawns = 400;
 using Net = NNUE<FT, Hidden, internal_units_to_centipawns>;

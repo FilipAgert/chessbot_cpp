@@ -193,13 +193,14 @@ template <int N> struct ProdPool {
 
 // A dense layer is a linear operation (matrix multiplication) plus a nonlinear layer after.
 template <int Nin, int Nout, typename PostOp, typename ScalarIn, typename ScalarWeight, typename ScalarOut_ = ScalarIn,
-          typename ScalarAcc = std::conditional_t<std::is_integral_v<ScalarOut_>, int32_t, ScalarOut_>>
+          typename ScalarAcc = std::conditional_t<std::is_integral_v<ScalarOut_>, int32_t, ScalarOut_>, bool shift_output = true>
 struct DenseLayer {
     using Input = Eigen::Matrix<ScalarIn, Nin, 1>;
 
     using Weights = Eigen::Matrix<ScalarWeight, Nout, Nin>;
     using Biases = Eigen::Matrix<ScalarAcc, Nout, 1>;
     using ScalarOut = ScalarOut_;
+    using WeightScalar = ScalarWeight;
     static constexpr int input_size = Nin;
     static constexpr int dense_output_size = Nout;
     static constexpr int num_params = input_size * dense_output_size + dense_output_size;
@@ -218,7 +219,7 @@ struct DenseLayer {
     Output forward(const Input &input) const {
         auto x = biases + weights.template cast<ScalarAcc>() * input.template cast<ScalarAcc>();
         // replace later with hand written instruction using vector instruciton.
-        if constexpr (std::is_integral_v<ScalarWeight>) {
+        if constexpr (shift_output && std::is_integral_v<ScalarWeight>) {
             constexpr int shift = QuantScale<ScalarWeight>::weight_shift;
             if constexpr (shift > 0) {
                 auto unscaled = x.unaryExpr([](ScalarAcc v) { return v >> shift; });
