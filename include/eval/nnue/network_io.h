@@ -72,6 +72,20 @@ struct NetworkReader {
         }
     }
 
+    template <typename ValueType> std::optional<ValueType> try_read_value(std::string_view name) const {
+        std::streampos pre = stream.tellg();
+        std::string line = next_line();
+        std::istringstream iss(line);
+
+        std::string header;
+        ValueType value;
+        if (!(iss >> header >> value) || header != name) {
+            stream.clear();
+            stream.seekg(pre);
+            return std::nullopt;
+        }
+        return std::make_optional(value);
+    }
     template <typename ValueType> ValueType read_value(std::string_view name) const {
         std::string line = next_line();
         std::istringstream iss(line);

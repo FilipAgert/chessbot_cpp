@@ -44,10 +44,11 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         if (version != IO_VERSION)
             throw std::runtime_error("Wrong i/o version in loaded file");
         reader.expect_value("IUTOCP", internal_units_to_centipawns);
-        int num_validation = reader.read_value<int>("NVALIDATION");
-        std::vector<double> evals(num_validation);
-        std::vector<Eigen::Matrix<int64_t, -1, 1>> features(num_validation);
-        for (int i = 0; i < num_validation; i++) {
+        std::optional<int> num_validation;
+        num_validation = reader.try_read_value<int>("NVALIDATION");
+        std::vector<double> evals(num_validation.value_or(0));
+        std::vector<Eigen::Matrix<int64_t, -1, 1>> features(num_validation.value_or(0));
+        for (int i = 0; i < num_validation.value_or(0); i++) {
             reader.expect_value("POSITION", i);
             evals.at(i) = reader.read_value<double>("EVAL");
             reader.template read_matrix("FEATURES", features[i]);
