@@ -15,6 +15,16 @@ class ClippedReLU(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return torch.clamp(x, min=self.min_val, max=self.max_val)
+class SqClippedReLU(nn.Module):
+    """Activation function clamping values to [0.0, 1.0] and then squaring."""
+
+    def __init__(self, min_val: float = 0.0, max_val: float = 1.0) -> None:
+        super().__init__()
+        self.min_val = min_val
+        self.max_val = max_val
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.clamp(x, min=self.min_val, max=self.max_val).square()
 
 
 @dataclass(frozen=True)
