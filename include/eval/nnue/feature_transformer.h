@@ -35,7 +35,8 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     Weights weights;
 
     FeatureTransformer() : weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
-
+    void reset(Accumulator &acc) { acc.output = biases; }
+    void set_high(Accumulator &acc, int feat_key) { acc.output += weights.row(feat_key).transpose(); }
     void refresh(Accumulator &acc, const Board &board) const {
         std::vector<Feature> features = gather_features(board);
         acc.output = biases;

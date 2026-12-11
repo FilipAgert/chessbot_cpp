@@ -1,6 +1,7 @@
 #pragma once
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/quantization.h"
+#include <sstream>
 #include <stdexcept>
 
 namespace Eval::NNUE {
@@ -42,10 +43,34 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         if (version != IO_VERSION)
             throw std::runtime_error("Wrong i/o version in loaded file");
         reader.expect_value("IUTOCP", internal_units_to_centipawns);
+        int num_validation = reader.read_value<int>("NVALIDATION");
+        std::vector<double> evals(num_validation);
+        std::vector<Eigen::VectorXi> features(num_validation);
+        for (int i = 0; i < num_validation; i++) {
+            reader.expect_value("POSITION", i);
+            evals.at(i) = reader.read_value<double>("EVAL");
+            reader.read_matrix("FEATURES", features[i]);
+        }
         reader.expect("FEATURE_TRANSFORMER");
         feature_transformer.read(reader);
         reader.expect("NETWORK");
         network.read(reader);
+
+        // take gathered positions and evaluate them.
+        for (int i = 0; i < num_validation; i++) {
+            typename FeatureTransformer::Accumulator acc;
+            feature_transformer.reset(acc);
+            for (int j = 0; j < features[i].size(); j++) {
+                int key = features[i][j];
+                feature_transformer.set_high(acc, key);
+            }
+            auto eval = evaluate(acc);
+            if (eval != evals[i]) {
+                std::ostringstream oss;
+                oss << "Reference was " << evals[i] << " but this network was " << eval;
+                throw std::runtime_error("Evaluations not identical: " + oss.str());
+            }
+        }
     }
 };
 } // namespace Eval::NNUE
