@@ -1,6 +1,7 @@
 #pragma once
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/quantization.h"
+#include <iostream>
 #include <sstream>
 #include <stdexcept>
 
@@ -45,11 +46,11 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         reader.expect_value("IUTOCP", internal_units_to_centipawns);
         int num_validation = reader.read_value<int>("NVALIDATION");
         std::vector<double> evals(num_validation);
-        std::vector<Eigen::VectorXi> features(num_validation);
+        std::vector<Eigen::Matrix<int64_t, -1, 1>> features(num_validation);
         for (int i = 0; i < num_validation; i++) {
             reader.expect_value("POSITION", i);
             evals.at(i) = reader.read_value<double>("EVAL");
-            reader.template read_matrix<Eigen::VectorXi, true>("FEATURES", features[i]);
+            reader.template read_matrix("FEATURES", features[i]);
         }
         reader.expect("FEATURE_TRANSFORMER");
         feature_transformer.read(reader);
@@ -57,6 +58,7 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         network.read(reader);
 
         // take gathered positions and evaluate them.
+        bool failed = false;
         for (int i = 0; i < num_validation; i++) {
             typename FeatureTransformer::Accumulator acc;
             feature_transformer.reset(acc);
@@ -67,9 +69,13 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
             auto eval = evaluate(acc);
             if (eval != evals[i]) {
                 std::ostringstream oss;
+                failed = true;
                 oss << "Reference was " << evals[i] << " but this network was " << eval;
-                throw std::runtime_error("Evaluations not identical: " + oss.str());
+                std::cerr << oss.str() << std::endl;
             }
+        }
+        if (failed) {
+            throw std::runtime_error("at least one eval failed");
         }
     }
 };

@@ -19,6 +19,8 @@ template <typename T> constexpr std::string_view scalar_type_name() {
         return "INT16";
     else if constexpr (std::is_same_v<T, int32_t>)
         return "INT32";
+    else if constexpr (std::is_same_v<T, int64_t>)
+        return "INT64";
     else
         static_assert(sizeof(T) == 0, "Unsupported scalar type");
 }
@@ -81,8 +83,7 @@ struct NetworkReader {
         }
         return value;
     }
-    template <typename Derived, bool dynamic = false>
-    void read_matrix(std::string_view name, Eigen::PlainObjectBase<Derived> &matrix, double scale = 1.0) const {
+    template <typename Derived> void read_matrix(std::string_view name, Eigen::MatrixBase<Derived> &matrix, double scale = 1.0) const {
         std::string header_line = next_line();
         std::istringstream hss(header_line);
 
@@ -93,12 +94,25 @@ struct NetworkReader {
         if (!(hss >> header >> rows >> cols >> scalarname) || header != name) {
             throw std::runtime_error("Unexpected matrix header: '" + header_line + "'");
         }
-        if constexpr (!dynamic) {
+        constexpr bool dyn_rows = (Derived::RowsAtCompileTime == Eigen::Dynamic);
+        constexpr bool dyn_cols = (Derived::ColsAtCompileTime == Eigen::Dynamic);
+        constexpr bool is_plain = std::is_base_of_v<Eigen::PlainObjectBase<Derived>, Derived>;
+        if constexpr (dyn_rows && dyn_cols && is_plain) {
+            matrix.derived().resize(rows, cols);
+        } else if constexpr (dyn_rows && !dyn_cols && is_plain) {
+            if (cols != matrix.cols()) {
+                throw std::runtime_error("Matrix column count does not match");
+            }
+            matrix.derived().resize(rows, Eigen::NoChange);
+        } else if constexpr (!dyn_rows && dyn_cols && is_plain) {
+            if (rows != matrix.rows()) {
+                throw std::runtime_error("Matrix row count does not match");
+            }
+            matrix.derived().resize(Eigen::NoChange, cols);
+        } else {
             if (rows != matrix.rows() || cols != matrix.cols()) {
                 throw std::runtime_error("Matrix dimensions do not match");
             }
-        } else {
-            matrix.resize(rows, cols);
         }
 
         const bool file_is_float = (scalarname == "FLOAT" || scalarname == "DOUBLE");
