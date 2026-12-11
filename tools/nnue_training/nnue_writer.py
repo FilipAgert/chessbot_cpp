@@ -17,6 +17,7 @@ def scalar_type_name(dtype: np.dtype | torch.dtype) -> str:
             torch.uint8: "UINT8",
             torch.int16: "INT16",
             torch.int32: "INT32",
+            torch.int64: "INT64"
         }
         if dtype not in mapping:
             raise ValueError(f"Unsupported torch dtype: {dtype}")
@@ -35,6 +36,8 @@ def scalar_type_name(dtype: np.dtype | torch.dtype) -> str:
         return "INT16"
     if np_dtype == np.int32:
         return "INT32"
+    if np_dtype == np.int64:
+        return "INT64"
     raise ValueError(f"Unsupported numpy dtype: {np_dtype}")
 class NetworkWriter:
     """Text writer matching C++ NetworkWriter (1 value per line in matrices, no brackets)."""
@@ -190,7 +193,7 @@ class NNUEExporter:
         writer.write_matrix("BIASES", b_ft.reshape(out_size, 1))
         writer.write_matrix("WEIGHTS", w_ft.reshape(in_size, out_size))
 
-    def export(self, model: ModularNNUE, output_path: Path | str, acc_name: str = "APSACC") -> None:
+    def export(self, model: ModularNNUE, validation, output_path: Path | str, acc_name: str = "APSACC") -> None:
         path = Path(output_path)
         self._model_s_out = getattr(model, "s_out", 1.0)
 
@@ -221,8 +224,16 @@ class NNUEExporter:
         with path.open("w", encoding="utf-8") as fp:
             writer = NetworkWriter(fp)
             writer.header("NNUE")
-            writer.value("VERSION", 1)
+            writer.value("VERSION", 2)
             writer.value("IUTOCP", self._model_s_out)
+            if validation:
+                writer.value("NVALIDATION", len(validation))
+                for i, d in enumerate(validation):
+                    writer.value("POSITION",i)
+                    writer.value("EVAL", d["eval"][0])
+                    feats = d["features"]
+                    writer.write_matrix("FEATURES",np.array(feats))
+
 
             self._write_feature_transformer(writer, modules[0], acc_name=acc_name)
             self._current_layer_size = getattr(modules[0], "out_features", None)

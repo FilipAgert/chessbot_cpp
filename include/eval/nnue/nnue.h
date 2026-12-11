@@ -10,7 +10,7 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
     FeatureTransformer feature_transformer;
     Network network;
 
-    constexpr static int IO_VERSION = 1;
+    constexpr static int IO_VERSION = 2;
     constexpr static int num_params = FeatureTransformer::num_params + Network::num_params;
     constexpr static bool WHITE_RELATIVE = FeatureTransformer::Accumulator::WHITE_RELATIVE;
 

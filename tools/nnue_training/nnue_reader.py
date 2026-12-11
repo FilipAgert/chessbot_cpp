@@ -185,7 +185,7 @@ class NNUELoader:
 
             reader.expect("NNUE")
             version = reader.read_int("VERSION")
-            if version != 1:
+            if version != 2:
                 raise ValueError(f"Unsupported NNUE version: {version}")
 
             s_out = reader.read_float("IUTOCP")

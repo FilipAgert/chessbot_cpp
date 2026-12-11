@@ -196,7 +196,43 @@ def train_nnue(
 
     return history
 
+def build_evals_list(
+    model: nn.Module,
+    X_val: torch.Tensor,
+    num_positions: int = 128,
+) -> list[dict[str, object]]:
+    k = min(int(num_positions), X_val.shape[0])
+    x_coal = X_val.coalesce()
+    rows, cols = x_coal.indices()[0], x_coal.indices()[1]
+    mask = rows < k
+    slice_rows = rows[mask]
+    slice_cols = cols[mask]
 
+    x_slice = torch.sparse_coo_tensor(
+        torch.stack([slice_rows, slice_cols], dim=0),
+        torch.ones(slice_rows.numel(), dtype=X_val.dtype, device=X_val.device),
+        size=(k, X_val.shape[1]),
+        dtype=X_val.dtype,
+        device=X_val.device,
+    ).coalesce()
+
+    was_training = model.training
+    model.eval()
+    with torch.no_grad():
+        preds = model(x_slice).detach().cpu()
+    if was_training:
+        model.train()
+
+    rows_cpu = slice_rows.cpu()
+    cols_cpu = slice_cols.cpu()
+
+    return [
+        {
+            "features": cols_cpu[rows_cpu == i].tolist(),
+            "eval": preds[i].tolist(),
+        }
+        for i in range(k)
+    ]
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Train and export an NNUE model.")
     parser.add_argument("train_file", type=Path, help="Path to the training data file.")
@@ -297,5 +333,8 @@ if __name__ == "__main__":
         )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    exporter.export(model, args.output, acc_name=args.accumulator.upper())
+
+    res = build_evals_list(model, X_val,16)
+    
+    exporter.export(model, res, args.output, acc_name=args.accumulator.upper())
     print(f"Exported final model to {args.output}")
