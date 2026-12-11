@@ -10,6 +10,7 @@ from nnue_model import build_mlp_nnue
 from nnue_reader import NNUELoader
 from nnue_writer import NNUEExporter
 from position_stream import PositionBatchStream, load_validation_set
+import math
 
 
 def clip_weights_only(model: nn.Module, min_val: float = -1.98, max_val: float = 1.98) -> None:
@@ -73,10 +74,21 @@ def train_nnue(
     Returns the mean training loss of each epoch.
     """
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+
+    steps_per_epoch = stream.steps_per_epoch
+    total_steps = epochs * steps_per_epoch
+    warmup_steps = min(500, total_steps // 20)
+
+    def lr_lambda(step):
+        if step < warmup_steps:
+            return (step + 1) / warmup_steps
+        progress = (step - warmup_steps) / max(1, total_steps - warmup_steps)
+        cosine = 0.5 * (1 + math.cos(math.pi * progress))
+        return (min_lr / lr) + (1 - min_lr / lr) * cosine   # floor at min_lr
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(
         optimizer,
-        T_max=epochs,
-        eta_min=min_lr,
+        lr_lambda
     )
     history: list[float] = []
 
@@ -110,6 +122,7 @@ def train_nnue(
             loss = loss_fn(pred, y)
             loss.backward()
             optimizer.step()
+            scheduler.step()
 
             if weight_clip is not None:
                 clip_weights_only(model, *weight_clip)
@@ -124,10 +137,9 @@ def train_nnue(
                 y_sq += (yd * yd).sum()
                 n_steps += 1
                 n_pos += y.numel()
-
-            print("Stream step", stream_step, "loss: ", loss.detach().double())
+            if stream_step % 100 == 0:
+                print("Stream step", stream_step, "lr:", optimizer.param_groups[0]["lr"], "loss: ", loss.detach().double())
             stream_step+=1
-        scheduler.step()
 
         if stream.epoch != epoch:
             raise RuntimeError(f"Trainer is on epoch {epoch} but the stream is on epoch {stream.epoch}.")
@@ -161,7 +173,8 @@ def train_nnue(
                 best_epoch = epoch
                 stagnation_count = 0
                 stag_str = ""
-            else:
+            elif optimizer.param_groups[0]["lr"] < 0.1 * lr :
+                # only start if lr is low enough
                 stagnation_count += 1
                 stag_str = f" | (stag: {stagnation_count}/{stagnation_limit})"
 
