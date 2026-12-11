@@ -30,15 +30,35 @@ struct ClippedReLU {
     static void read(NetworkReader &reader) { reader.expect(name); }
     static void write(NetworkWriter &writer) { writer.header(name); }
 };
+struct SqClippedReLU {
+    static constexpr int input_size = 1;
+    static constexpr int output_size = 1;
+    static constexpr std::string_view name = "SqClippedReLU";
+    template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
+        if constexpr (std::is_floating_point_v<ScalarOut>) {
+            return x.cwiseMax(0).cwiseMin(1).template cast<ScalarOut>().eval();
+
+        } else {
+            auto c = x.cwiseMax(0).cwiseMin(127).array();
+            return ((c * c) / 127).template cast<ScalarOut>.matrix().eval();
+        }
+    }
+    static void read(NetworkReader &reader) { reader.expect(name); }
+    static void write(NetworkWriter &writer) { writer.header(name); }
+};
 struct QuantMoid4 {
     static constexpr int input_size = 1;
     static constexpr int output_size = 1;
     static constexpr std::string_view name = "QuantMoid4";
     // https://official-stockfish.github.io/docs/nnue-pytorch-wiki/docs/nnue.html#quantmoid4
     template <typename ScalarOut, typename Derived> static auto apply(const Eigen::MatrixBase<Derived> &x) {
-        auto xa = x.array();
-        auto term = (xa.abs().min(127.0f) - 127.0f).square() / 256.0f;
-        return (xa > 0.0f).select(126.0f - term, term).matrix();
+        if constexpr (std::is_floating_point_v<ScalarOut>) {
+            return (1.0f / ((-4.0f * x.array()).exp() + 1.0f)).eval();
+        } else {
+            auto xa = x.array();
+            auto term = (xa.abs().min(127) - 127).square() / 256;
+            return (xa > 0).select(126 - term, term).matrix();
+        }
     }
     static void read(NetworkReader &reader) { reader.expect(name); }
     static void write(NetworkWriter &writer) { writer.header(name); }
