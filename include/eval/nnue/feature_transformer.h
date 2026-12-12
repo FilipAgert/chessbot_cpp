@@ -18,6 +18,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     using ScalarAcc = typename Accumulator::ScalarType;
     using WeightType = ScalarWeight;
     using Output = typename Accumulator::Output;
+    using BiasVec = Eigen::Matrix<ScalarAcc, Accumulator::output_size, 1>;
 
     static constexpr int input_size = Accumulator::input_size;
     static constexpr int output_size = Accumulator::output_size;
@@ -26,7 +27,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     using WeightsMatrix = Eigen::Matrix<ScalarWeight, input_size, output_size, Eigen::RowMajor>;
     using Weights = Eigen::Map<WeightsMatrix, Eigen::Aligned64>;
 
-    Output biases;
+    BiasVec biases;
     struct alignas(64) AlignedWeights {
         ScalarWeight data[input_size * output_size];
     };
@@ -34,41 +35,41 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     std::unique_ptr<AlignedWeights> weight_storage;
     Weights weights;
 
-    FeatureTransformer() : weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
+    FeatureTransformer() : biases(BiasVec::Zero()), weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
+
     void reset(Accumulator &acc) { acc.output = biases; }
+
     void set_high(Accumulator &acc, int feat_key) { acc.output += weights.row(feat_key).transpose(); }
+
     void refresh(Accumulator &acc, const Board &board) const {
         std::vector<Feature> features = gather_features(board);
-        acc.output = biases;
-        for (Feature feature : features) {
-            int key = Accumulator::key(feature);
-            acc.output += weights.row(key).transpose();
+        if constexpr (Accumulator::WHITE_RELATIVE) {
+            acc.output = biases;
+            for (Feature feature : features) {
+                const int key = Accumulator::key(feature);
+                acc.output += weights.row(key).transpose().template cast<ScalarAcc>();
+            }
+        } else {
+            constexpr int P = Accumulator::perspective_size;
+            auto w_view = acc.white_view();
+            auto b_view = acc.black_view();
+
+            w_view = biases.template head<P>();
+            b_view = biases.template segment<P>(P);
+
+            for (Feature feature : features) {
+                w_view += weights.row(Accumulator::template key<true>(feature)).transpose().template cast<ScalarAcc>();
+                b_view += weights.row(Accumulator::template key<false>(feature)).transpose().template cast<ScalarAcc>();
+            }
         }
     }
+
     void update(const Accumulator &acc_old, Accumulator &acc_new, std::span<const std::pair<Feature, int8_t>> features) const {
-        if (features.size() == 2) {
-            // Quiet move: moved from (-), moved to (+)
-            const auto &[f0, s0] = features[0];
-            const auto &[f1, s1] = features[1];
-            acc_new.output = acc_old.output + (s0 * weights.row(Accumulator::key(f0)) + s1 * weights.row(Accumulator::key(f1))).transpose();
-        } else if (features.size() == 3) {
-            // Capture / promotion.
-            const auto &[f0, s0] = features[0];
-            const auto &[f1, s1] = features[1];
-            const auto &[f2, s2] = features[2];
-            acc_new.output =
-                acc_old.output +
-                (s0 * weights.row(Accumulator::key(f0)) + s1 * weights.row(Accumulator::key(f1)) + s2 * weights.row(Accumulator::key(f2))).transpose();
-        } else if (features.size() == 1) {
-            // unknown. for completion.
-            const auto &[f0, s0] = features[0];
-            acc_new.output = acc_old.output + (s0 * weights.row(Accumulator::key(f0))).transpose();
+        if constexpr (Accumulator::WHITE_RELATIVE) {
+            apply_delta(acc_old.output, acc_new.output, features, [](Feature f) { return Accumulator::key(f); });
         } else {
-            // Fallback (e.g., castling with 4 features or null move with 0)
-            acc_new.output = acc_old.output;
-            for (const auto &[f, s] : features) {
-                acc_new.output += (s * weights.row(Accumulator::key(f))).transpose();
-            }
+            apply_delta(acc_old.white_view(), acc_new.white_view(), features, [](Feature f) { return Accumulator::template key<true>(f); });
+            apply_delta(acc_old.black_view(), acc_new.black_view(), features, [](Feature f) { return Accumulator::template key<false>(f); });
         }
     }
 
@@ -89,6 +90,28 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         reader.expect_value("OUTPUT_SIZE", output_size);
         reader.read_matrix("BIASES", biases, scale);
         reader.read_matrix("WEIGHTS", weights, scale);
+    }
+
+  private:
+    template <typename DstVec, typename SrcVec, typename KeyFn>
+    void apply_delta(const SrcVec &src, DstVec &dst, std::span<const std::pair<Feature, int8_t>> features, KeyFn &&key_fn) const {
+        const auto row_scaled = [&](const std::pair<Feature, int8_t> &item) {
+            const auto &[f, s] = item;
+            return (static_cast<ScalarAcc>(s) * weights.row(key_fn(f)).template cast<ScalarAcc>()).transpose();
+        };
+
+        if (features.size() == 2) {
+            dst = src + row_scaled(features[0]) + row_scaled(features[1]);
+        } else if (features.size() == 3) {
+            dst = src + row_scaled(features[0]) + row_scaled(features[1]) + row_scaled(features[2]);
+        } else if (features.size() == 1) {
+            dst = src + row_scaled(features[0]);
+        } else {
+            dst = src;
+            for (const auto &item : features) {
+                dst += row_scaled(item);
+            }
+        }
     }
 };
 
