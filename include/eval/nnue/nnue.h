@@ -16,15 +16,15 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
     constexpr static int num_params = FeatureTransformer::num_params + Network::num_params;
     constexpr static bool WHITE_RELATIVE = FeatureTransformer::Accumulator::WHITE_RELATIVE;
 
-    auto evaluate(const typename FeatureTransformer::Accumulator &accumulator) const {
+    auto evaluate(const typename FeatureTransformer::Accumulator &accumulator, bool white_to_move) const {
         using LastLayer = Network::LastLayer;
         constexpr int64_t s_W = int64_t(1) << QuantScale<typename LastLayer::WeightScalar>::weight_shift;
         constexpr int64_t s_O = int64_t(QuantScale<typename LastLayer::ScalarOut>::activation);
         constexpr int64_t div = s_W * s_O;
 
-        const int64_t raw = network.forward(accumulator.output).value(); // = s_W*s_O*x
-        const int64_t num = raw * internal_units_to_centipawns;          // x*400*div
-        return int((num >= 0 ? num + div / 2 : num - div / 2) / div);    // symmetric rounding
+        const int64_t raw = network.forward(accumulator.stm_view(white_to_move)).value(); // = s_W*s_O*x
+        const int64_t num = raw * internal_units_to_centipawns;                           // x*400*div
+        return int((num >= 0 ? num + div / 2 : num - div / 2) / div);                     // symmetric rounding
     }
     void write(NetworkWriter &writer) const {
         writer.header("NNUE");

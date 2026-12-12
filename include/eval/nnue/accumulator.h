@@ -9,23 +9,34 @@ template <typename Scalar, size_t N> struct APSAcc {
     static constexpr std::string_view name = "APSACC";
     static constexpr int NUM_FEATURES = 64 * 6 * 2;
     static constexpr int input_size = NUM_FEATURES;
-    static constexpr int output_size = N;
+    static constexpr int output_size = static_cast<int>(N);
     static constexpr bool WHITE_RELATIVE = true;
-    using Output = Eigen::Matrix<Scalar, output_size, 1>;
+
     using ScalarType = Scalar;
+    using Vec = Eigen::Matrix<Scalar, output_size, 1>;
+    using Output = Vec;
+    using View = Eigen::Map<Vec>;
+    using ConstView = Eigen::Map<const Vec>;
+
+    Output output;
 
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
         assert(f.p >= 1 && f.p <= 6);
         return per_c * f.is_white + (f.p - 1) * 64 + f.sq;
     }
-    Output output;
+
+    View stm_view(bool /*white_to_move*/) noexcept { return View(output.data()); }
+
+    ConstView stm_view(bool /*white_to_move*/) const noexcept { return ConstView(output.data()); }
+
     static void write(NetworkWriter &writer) {
         writer.header(name);
         writer.value("WHITE_RELATIVE", static_cast<int>(WHITE_RELATIVE));
         writer.value("INPUT_SIZE", input_size);
         writer.value("OUTPUT_SIZE", output_size);
     }
+
     static void read(NetworkReader &reader) {
         reader.expect(name);
         reader.expect_value("WHITE_RELATIVE", static_cast<int>(WHITE_RELATIVE));
