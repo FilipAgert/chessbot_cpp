@@ -14,7 +14,6 @@
 #include "eval/nnue/feature.h"
 #include "nnue_loader/lib/chess.h"
 #include "nnue_loader/training_data_loader_internal.h"
-#include "tools/position_filter.h"
 using namespace Eval::NNUE;
 struct CustomBatch {
     int size = 0;
