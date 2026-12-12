@@ -154,7 +154,7 @@ def train_nnue(
         if exporter is not None and export_path is not None and save_every > 0 and epoch % save_every == 0:
             ckpt_path = _export_checkpoint_path(export_path, epoch)
             ckpt_path.parent.mkdir(parents=True, exist_ok=True)
-            exporter.export(model, ckpt_path, acc_name=acc_name)
+            exporter.export(model,None, ckpt_path, acc_name=acc_name)
 
         val_str = ""
         should_stop = False
