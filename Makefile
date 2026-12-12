@@ -314,9 +314,9 @@ $(BINPACK_OBJ): | $(NNUE_LOADER_STAMP)
 $(BINPACK_OBJ): CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib -fPIC
 $(CORE_OBJ): CPPFLAGS += -fPIC
 
-$(DOBJ)/$(BINPACK_SO): $(BINPACK_OBJ) | $(NNUE_LOADER_STAMP)
+$(DOBJ)/$(BINPACK_SO): $(BINPACK_OBJ) $(CORE_OBJ) | $(NNUE_LOADER_STAMP)
 	@mkdir -p $(dir $@)
-	$(CXX) $(LDFLAGS) -shared -o $@ $(BINPACK_OBJ) $(LIBS) $(NNUE_LOADER_LIBS)
+	$(CXX) $(LDFLAGS) -shared -o $@ $(BINPACK_OBJ) $(CORE_OBJ) $(LIBS) $(NNUE_LOADER_LIBS)
 
 
 # ---- copy into bin/ (FORCE makes it copy every time) ----
