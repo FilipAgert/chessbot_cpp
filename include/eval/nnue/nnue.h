@@ -47,9 +47,11 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
         std::optional<int> num_validation;
         num_validation = reader.try_read_value<int>("NVALIDATION");
         std::vector<double> evals(num_validation.value_or(0));
+        std::vector<int> stm(num_validation.value_or(0));
         std::vector<Eigen::Matrix<int64_t, -1, 1>> features(num_validation.value_or(0));
         for (int i = 0; i < num_validation.value_or(0); i++) {
             reader.expect_value("POSITION", i);
+            stm.at(i) = reader.read_value<int>("WTM");
             evals.at(i) = reader.read_value<double>("EVAL");
             reader.template read_matrix("FEATURES", features[i]);
         }
@@ -68,7 +70,8 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
                 int key = features[i][j];
                 feature_transformer.set_high(acc, key);
             }
-            auto eval = evaluate(acc);
+            bool wtm = stm.at(i) == 1;
+            auto eval = evaluate(acc, wtm);
             if (eval != evals[i]) {
                 std::ostringstream oss;
                 failed = true;

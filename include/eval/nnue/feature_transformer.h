@@ -37,7 +37,19 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
 
     FeatureTransformer() : biases(BiasVec::Zero()), weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
 
-    void reset(Accumulator &acc) { acc.output = biases; }
+    void reset(Accumulator &acc) {
+        if constexpr (Accumulator::WHITE_RELATIVE) {
+            acc.output = biases;
+        } else {
+            constexpr int P = Accumulator::perspective_size();
+            auto w_view = acc.white_view();
+            auto b_view = acc.black_view();
+
+            w_view = biases.template head<P>();
+            b_view = biases.template segment<P>(P);
+            // biases are not stm relative.
+        }
+    }
 
     void set_high(Accumulator &acc, int feat_key) { acc.output += weights.row(feat_key).transpose(); }
 
