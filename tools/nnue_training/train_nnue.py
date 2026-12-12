@@ -276,7 +276,7 @@ def parse_args() -> argparse.Namespace:
         help="Required if not continuing. Layer structure of network.",
     )
     parser.add_argument("--accumulator", type=str, choices=["APSAcc"], required=False, help="Accumulator for network. Required if not continuing", default="APSAcc")
-    parser.add_argument("--s_out", type=int, default=32)
+    parser.add_argument("--s_out", type=int, default=400)
     return parser.parse_args()
 
 
