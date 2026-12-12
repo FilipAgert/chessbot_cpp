@@ -12,7 +12,9 @@
 #include "core/board.h"
 #include "eval/nnue/accumulator.h"
 #include "eval/nnue/feature.h"
+#include "nnue_loader/lib/chess.h"
 #include "nnue_loader/training_data_loader_internal.h"
+#include "tools/position_filter.h"
 using namespace Eval::NNUE;
 struct CustomBatch {
     int size = 0;
@@ -120,10 +122,22 @@ class BinpackLoader {
             }
 
             const auto &entry = *next_entry;
+
             std::string fen_str = entry.pos.fen();
             if (fen_str.empty()) {
                 continue;
             }
+            // FILTERING
+            if (entry.isCapturingMove())
+                continue;
+            if (entry.isInCheck())
+                continue;
+            if (entry.ply < 16)
+                continue;
+            if (std::abs(entry.score) > 10000)
+                continue;
+            if (entry.move.type == chess::MoveType::Promotion)
+                continue;
 
             Board board(fen_str);
             const bool white_stm = (board.get_turn_color() == pieces::white);
