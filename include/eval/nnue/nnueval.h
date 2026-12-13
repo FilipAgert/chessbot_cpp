@@ -92,14 +92,14 @@ class NNUEval : public Eval {
             // start at p + 1 since ply p is comptued.
             for (p++, is_white = !is_white; p <= acc_stack.top_idx; p++, is_white = !is_white) {
                 // copy weights from last acc
-                acc_stack[p].accumulator.output = acc_stack[p - 1].accumulator.output;
+                acc_stack[p].accumulator = acc_stack[p - 1].accumulator;
                 update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].delta, is_white);
                 acc_stack[p].computed = true;
             }
 #ifndef NDEBUG
             Accumulator v;
             nnue.feature_transformer.refresh(v, board);
-            assert(acc_stack.top().accumulator.output == v.output);
+            assert(acc_stack.top().accumulator == v);
 #endif
             // part 2: all accumulators updated. evaluate.
             auto out = nnue.evaluate(acc_stack.top().accumulator, is_white_og);

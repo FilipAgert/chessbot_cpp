@@ -25,6 +25,13 @@ template <typename Scalar, size_t N> struct APSAcc {
         assert(f.p >= 1 && f.p <= 6);
         return per_c * f.is_white + (f.p - 1) * 64 + f.sq;
     }
+    APSAcc &operator=(const APSAcc &other) noexcept {
+        if (this != &other) {
+            output = other.output;
+        }
+        return *this;
+    }
+    bool operator==(const APSAcc &other) const noexcept { return output == other.output; }
 
     View stm_view(bool /*white_to_move*/) noexcept { return View(output.data()); }
 
@@ -82,6 +89,8 @@ template <typename Scalar, size_t N> struct RelAcc {
     }
 
     RelAcc(RelAcc &&other) noexcept : storage(std::move(other.storage)), output(storage.data()) {}
+
+    bool operator==(const RelAcc &other) const noexcept { return stm_view(true) == other.stm_view(true); }
 
     RelAcc &operator=(RelAcc &&other) noexcept {
         if (this != &other) {
