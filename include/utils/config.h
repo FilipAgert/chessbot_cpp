@@ -20,7 +20,7 @@ inline std::string const ID_name = std::string(STR(BUILD_DATE)) + "_" + STR(BOT_
 inline std::string const ID_name = std::string(STR(BUILD_DATE)) + "_" + STR(BOT_BASE_NAME);
 #endif
 inline std::string const ID_author = "filipa";
-inline std::string const ID_version = "1.04";
+inline std::string const ID_version = "2.0";
 
 struct ConfigSettings {
     bool aspiration_enable = false;
