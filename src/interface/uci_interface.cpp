@@ -99,10 +99,11 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
     if (name_pos == std::string::npos || value_pos == std::string::npos || value_pos <= name_pos + 5) {
         return;
     }
+    std::string raw_name = command.substr(name_pos + 5, value_pos - (name_pos + 5));
+    std::string raw_value = command.substr(value_pos + 7);
 
-    std::string_view name = Utils::trim(command.substr(name_pos + 5, value_pos - (name_pos + 5)));
-    std::string_view value = Utils::trim(command.substr(value_pos + 7));
-
+    std::string_view name = Utils::trim(raw_name);
+    std::string_view value = Utils::trim(raw_value);
     if (name == "Ponder") {
         settings.should_ponder = (value == "true");
     } else if (name == "EnableAspiration") {
