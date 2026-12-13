@@ -228,7 +228,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
 }
 
 template <bool is_white> std::pair<int, SearchNodeType> Searcher::aspiration_search(int preveval, int depth) {
-    int delta = Parameters::ASPIRATION_WINDOW;
+    int delta = settings.initial_aspiration_window;
     int alpha = -INF;
     int beta = INF;
     if (depth > 1 && settings.enable_aspiration) {
@@ -308,7 +308,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
     if constexpr (node_type != NodeType::PV) {
         if (first_move && !king_checked && !board.is_move_capture(first_move.value())) {
             int rfp;
-            const int rfp_lim = beta + Parameters::RFP_DEPTH_SCALE * depth;
+            const int rfp_lim = beta + settings.rfp_depth_scale * depth;
             if (tt_probe.bound == SearchNodeType::exact || tt_probe.bound == SearchNodeType::ub) {
                 standing_pat = tt_probe.score;
                 rfp = standing_pat;
@@ -328,7 +328,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
     // this branch is not worth searching (Since our score is way too high) Even
     // doing nothing (worst possible move) is good.
     if constexpr (node_type != NodeType::CUT && !is_mate_search) {
-        const int reduction = Parameters::NULLMOVE_R;
+        const int reduction = settings.nullmove_r;
         if (!(king_checked | may_zugzwang) && (depth > reduction + 1) && !in_null) {
             in_null = true;
             make_nullmove<is_white>();
@@ -357,10 +357,10 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
     if constexpr (is_zw && node_type == NodeType::CUT && !is_mate_search) {
         // how do we check how many moves are available here without generating them??...
 
-        if (depth >= Parameters::MC_R) {
+        if (depth >= settings.mc_r) {
             int c = 0;
             int i = 0;
-            while (i < Parameters::MC_M && (Parameters::MC_M - i) >= (Parameters::MC_C - c)) {
+            while (i < settings.mc_m && (settings.mc_m - i) >= (settings.mc_c - c)) {
                 auto picked = picker.template next<false>();
                 if (!picked)
                     break;
@@ -368,14 +368,14 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
                 MoveOrder::PickedMove moveres = picked->second;
 
                 make_move<is_white>(moveres.move);
-                std::pair<int, SearchNodeType> res = alpha_beta<false, !is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - Parameters::MC_R, ply + 1,
-                                                                                                                        -beta, -(beta - 1), num_extensions);
+                std::pair<int, SearchNodeType> res =
+                    alpha_beta<false, !is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - settings.mc_r, ply + 1, -beta, -(beta - 1), num_extensions);
                 undo_move<is_white>();
                 if (res.second == SearchNodeType::timeout)
                     return res;
 
                 if (-res.first >= beta) {
-                    if (++c >= Parameters::MC_C) {
+                    if (++c >= settings.mc_c) {
                         return {beta, SearchNodeType::lb};
                     }
                 }
@@ -411,7 +411,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             //  if move does not check, it will likely not raise alpha.
             if constexpr (node_type != NodeType::PV) {
                 uint8_t mt = MoveOrder::get_movetype(moveres.score);
-                int margin = Parameters::FUTILITY_PRUNING_MARGIN;
+                int margin = settings.futility_pruning_margin;
                 if (depth <= 4 && !king_checked && !enemy_king_checked && (standing_pat + margin * depth <= alpha) &&
                     ((mt & (MoveOrder::ScoreType::QUIET_SAFE | MoveOrder::ScoreType::QUIET_UNSAFE)) > 0)) {
                     undo_move<is_white>();
@@ -548,7 +548,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         // delta futility pruning
         // prune branch if we cannot improve score even with best capture and
         // promotion.
-        if (delta_futility_pruning<is_white>(standing_pat, alpha, Parameters::DELTA_THRESHHOLD, board)) {
+        if (delta_futility_pruning<is_white>(standing_pat, alpha, settings.delta_futility_threshold, board)) {
             return {alpha, SearchNodeType::ub};
         }
         alpha = std::max(alpha, standing_pat);
@@ -579,7 +579,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
             assert(extra > 0);
 
             // worth checking branch!
-            if (!(standing_pat + extra + Parameters::DELTA_THRESHHOLD > alpha))
+            if (!(standing_pat + extra + settings.delta_futility_threshold > alpha))
                 continue;
         }
         // end delta pruning
@@ -638,7 +638,7 @@ long Searcher::total_nodes() const { return stats.nodes_evaluated + stats.nodes_
 bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
 
 int Searcher::reduction(int depth, int i) const {
-    int r = std::floor(Parameters::REDUCTION_OFFSET + std::log(double(depth)) * std::log(double(i)) * Parameters::REDUCTION_MULT);
+    int r = std::floor(settings.reduction_offset + std::log(double(depth)) * std::log(double(i)) * settings.reduction_mult);
     return std::min(r, depth - 2);
 }
 

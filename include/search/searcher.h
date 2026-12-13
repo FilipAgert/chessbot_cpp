@@ -49,7 +49,31 @@ struct SearchResult {
 };
 
 struct SearchSettings {
-    bool enable_aspiration;
+    // aspiration
+    bool enable_aspiration = true;
+    int initial_aspiration_window = Parameters::ASPIRATION_WINDOW;
+
+    // main search parameters
+    // LMR
+    float reduction_offset = Parameters::REDUCTION_OFFSET;
+    float reduction_mult = Parameters::REDUCTION_MULT;
+
+    // reverse futility pruning
+    int rfp_depth_scale = Parameters::RFP_DEPTH_SCALE;
+
+    // futility pruning
+    int futility_pruning_margin = Parameters::FUTILITY_PRUNING_MARGIN;
+
+    // null move pruning
+    int nullmove_r = Parameters::NULLMOVE_R;
+
+    // multicut pruning
+    int mc_r = Parameters::MC_R;
+    int mc_m = Parameters::MC_M;
+    int mc_c = Parameters::MC_C;
+
+    // q search parameters
+    int delta_futility_threshold = Parameters::DELTA_THRESHHOLD;
 };
 
 class Searcher {
