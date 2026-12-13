@@ -17,7 +17,7 @@ struct HashEntry {
 class StateStack {
   private:
     int top_idx = -1;
-    constexpr static int max_size = 512;
+    constexpr static int max_size = 1024;
     std::array<HashEntry, max_size> stack;
 
   public:
@@ -27,9 +27,19 @@ class StateStack {
             BitBoard::print(stack[i].hash);
         }
     }
-    inline void push(HashEntry hash) { stack[++top_idx] = hash; }
-    inline void pop() { top_idx--; }
-    inline HashEntry top() { return stack[top_idx]; }
+    inline void push(HashEntry hash) {
+        ++top_idx;
+        assert(top_idx < max_size);
+        stack[top_idx] = hash;
+    }
+    inline void pop() {
+        assert(top_idx >= 0);
+        top_idx--;
+    }
+    inline HashEntry top() {
+        assert(top_idx >= 0);
+        return stack[top_idx];
+    }
     /**
      * @brief Counts number of occurences of hash in stack.
      *

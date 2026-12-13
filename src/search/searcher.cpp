@@ -71,14 +71,14 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     SearchResult result = is_white ? think_loop<true>(limits) : think_loop<false>(limits);
 
     // check if we should ponder
-    std::vector<Move> pv = tt.get_pv(board, 2, state_stack);
+    std::vector<Move> pv = result.bestmove ? tt.get_pv(board, *result.bestmove, 2, state_stack) : std::vector<Move>{};
 
     if (pv.size() > 1 && result.bestmove.has_value()) {
         Move ponder_move = pv.at(1);
         Move bm = result.bestmove.value();
         if (board.is_move_legal_expensive(bm)) {
 
-            RestoreMoveInfo info = board.get_turn_color() ? board.do_move<true>(bm) : board.do_move<false>(bm);
+            RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bm) : board.do_move<false>(bm);
             bool is_valid = board.is_move_legal_expensive(ponder_move);
             board.undo_move(info, bm);
             if (is_valid)
@@ -116,6 +116,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
     }
 
     int max_depth = limits.depth.has_value() ? limits.depth.value() + 1 : MAX_PLY;
+    nodes_cap = limits.nodes.has_value() ? limits.nodes.value() : std::numeric_limits<long>::max();
     int preveval = 0;
 
     for (int depth = 1; ((depth < max_depth) && time_manager.get_should_start_new_iteration(depth)); depth++) {
@@ -164,21 +165,41 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
                 time_manager.set_matesearch_off();
             }
         }
+        if (nt == SearchNodeType::timeout) {
+            if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
+                if (!res.bestmove || *res.bestmove != root_best) {
+                    InfoMsg new_msg;
+                    new_msg.nodes = stats.nodes_evaluated + stats.nodes_quiesence_evaluated;
+                    new_msg.time = time_manager.get_time_elapsed();
+                    new_msg.depth = depth;
+                    new_msg.pv = tt.get_pv(board, root_best, depth, state_stack);
+                    new_msg.seldepth = stats.seldepth;
+                    new_msg.hashfill = tt.load_factor();
+                    new_msg.score = eval;
+                    new_msg.reduction_average = (float(stats.reductions_total) / float(stats.reductions_cnt));
+                    new_msg.reduction_research = (float(stats.research_cnt) / float(stats.reductions_cnt));
+                    new_msg.reduction_times = stats.reductions_cnt;
+                    on_info(std::move(new_msg));
+                }
+                res.bestmove = std::make_optional(root_best);
+                res.depth = depth;
+                res.score = eval;
+            }
+            break;
+        }
+
         if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
             res.bestmove = std::make_optional(root_best);
             res.depth = depth;
             res.score = eval;
         }
-
-        if (nt == SearchNodeType::timeout)
-            break;
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
-        new_msg.nodes = stats.nodes_evaluated + stats.nodes_quiesence_evaluated;
+        new_msg.nodes = total_nodes();
         new_msg.time = time_manager.get_time_elapsed();
         new_msg.depth = depth;
-        new_msg.pv = tt.get_pv(board, depth, state_stack);
+        new_msg.pv = res.bestmove ? tt.get_pv(board, *res.bestmove, depth, state_stack) : std::vector<Move>{};
         new_msg.seldepth = stats.seldepth;
         new_msg.hashfill = tt.load_factor();
         new_msg.score = eval;
@@ -194,7 +215,7 @@ template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits)
         }
         // Don't bother searching more if we only have 1 legal move & if we did not
         // specify a depth.
-        if (num_moves == 1 && (!limits.depth)) {
+        if (num_moves == 1 && (!limits.depth) && (!limits.nodes)) {
             break;
         }
     }
@@ -233,11 +254,11 @@ template <bool is_white> std::pair<int, SearchNodeType> Searcher::aspiration_sea
 
 template <bool is_root, bool is_white, bool is_zw, bool is_mate_search, NodeType node_type>
 std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alpha, int beta, int num_extensions) {
-    stats.nodes_evaluated++;
-    stats.seldepth = std::max(ply, stats.seldepth);
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
+    stats.nodes_evaluated++;
+    stats.seldepth = std::max(ply, stats.seldepth);
     if (is_draw(ply, false)) {
         return {0, SearchNodeType::exact}; // Checks if position is a repeat.
     }
@@ -500,10 +521,10 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
 }
 
 template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Searcher::quiesence(int ply, int alpha, int beta) {
-    stats.nodes_quiesence_evaluated++;
     if (should_abort()) {
         return {0, SearchNodeType::timeout};
     }
+    stats.nodes_quiesence_evaluated++;
     if (is_draw(ply, true))
         return {0, SearchNodeType::exact};
     if (ply >= MAX_PLY - 1) {
@@ -613,8 +634,8 @@ template <bool is_white> void Searcher::undo_move() {
     board.undo_move<is_white>(info, move);
     state_stack.pop();
 }
-
-bool Searcher::should_abort() const { return stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
+long Searcher::total_nodes() const { return stats.nodes_evaluated + stats.nodes_quiesence_evaluated; }
+bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
 
 int Searcher::reduction(int depth, int i) const {
     int r = std::floor(Parameters::REDUCTION_OFFSET + std::log(double(depth)) * std::log(double(i)) * Parameters::REDUCTION_MULT);

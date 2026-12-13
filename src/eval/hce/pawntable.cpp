@@ -1,4 +1,7 @@
 #include "eval/hce/pawntable.h"
+#include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <optional>
 #include <stdexcept>
@@ -23,8 +26,11 @@ PawnTable::PawnTable(int desired_size_MB) {
     if (!arr)
         throw std::bad_alloc();
 
-    if (madvise(arr, arr_bytes, MADV_HUGEPAGE) != 0)
-        perror("madvise");
+#if defined(MADV_HUGEPAGE)
+    if (madvise(arr, arr_bytes, MADV_HUGEPAGE) != 0 && errno != EINVAL) {
+        std::cerr << "madvise(MADV_HUGEPAGE) warning: " << std::strerror(errno) << '\n';
+    }
+#endif
 
     table_size_MB = table_size * entry_size / (1024 * 1024);
     clear(); // memset touches every page

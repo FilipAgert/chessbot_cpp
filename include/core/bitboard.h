@@ -1,17 +1,26 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
+#include "core/notation_interface.h"
 #include "utils/attribute.h"
 #include <array>
 #include <bit>
 #include <bitset>
 #include <cassert>
 #include <cstdint>
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <immintrin.h>
+#endif
 #include <iostream>
 #include <string>
 namespace BitBoard {
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #define BitLoop(X) for (; X; X = _blsr_u64(X)) // The bitloop iterates over a bitboard, repeatedly clearing the LSB.
+#else
+#define BitLoop(X) for (; X; X &= (X - 1)) // The bitloop iterates over a bitboard, repeatedly clearing the LSB.
+#endif
+
 #define BB uint64_t
 
 /** \
@@ -70,12 +79,24 @@ inline constexpr int bitcount(uint64_t bb) { return __builtin_popcountll(bb); }
  */
 inline constexpr int lsb(uint64_t bb) {
     ASSUME(bb != 0);
+#if defined(__x86_64__) || defined(_M_X64)
     return _tzcnt_u64(bb);
+#else
+    return std::countr_zero(bb);
+#endif
 }
 
 inline constexpr BB lsb_bb(uint64_t bb) { return bb & -bb; }
 
-inline constexpr uint64_t clear_lsb(uint64_t bb) { return _blsr_u64(bb); }
+inline constexpr uint64_t clear_lsb(uint64_t bb) {
+#if defined(__x86_64__) || defined(_M_X64)
+    return _blsr_u64(bb);
+#elif defined(__aarch64__) || defined(_M_ARM64) || defined(__arm__)
+    return bb & (bb - 1);
+#else
+    return bb & (bb - 1);
+#endif
+}
 
 /**
  * @brief Checks if bitboard is empty
@@ -169,8 +190,13 @@ static constexpr uint64_t around = sides | topbot;
 static constexpr uint64_t black_squares = []() {
     uint64_t out = 0;
     // a1 is black.
-    for (size_t i = 0; i < 64; i += 2) {
-        out |= BitBoard::one_high(i);
+    for (int row = 0; row < 8; row++) {
+        bool c0black = row % 2 == 0;
+        for (int col = 0; col < 8; col++) {
+            if (c0black)
+                out |= BitBoard::one_high(NotationInterface::idx(row, col));
+            c0black = !c0black;
+        }
     }
     return out;
 }();

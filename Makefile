@@ -78,7 +78,7 @@ else ifeq ($(BUILD_TYPE),PGO)
 else ifeq ($(BUILD_TYPE),Dev)
   FLAGS := -DDEBUG -g -Wall -std=c++23 -O2 -march=native -fsanitize=address
 else ifeq ($(BUILD_TYPE),Debug)
-  FLAGS := -DDEBUG -g -Wall -std=c++23 -O0 -march=native -fsanitize=address,undefined
+  FLAGS := -DDEBUG -g -Wall -std=c++23 -O1 -march=native -fsanitize=address,undefined,bounds -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS -fno-omit-frame-pointer
 else ifeq ($(BUILD_TYPE),Profile)
    FLAGS := -Wall -std=c++23 -O3 -DNDEBUG -march=native -g -fno-omit-frame-pointer -fno-optimize-sibling-calls
 else
@@ -113,7 +113,8 @@ INC_DIRS := $(shell find $(DINC) -type d)
 CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -Ilibraries -I$(EIGEN_DIR)
 CXXFLAGS := $(FLAGS)
 LDFLAGS  := $(FLAGS)
-LIBS     := -lgtest -lgtest_main -pthread
+LIBS     := -pthread
+TEST_LIBS     := -lgtest -lgtest_main
 
 # date
 BUILD_DATE := $(shell date +%y%b%d | tr '[:upper:]' '[:lower:]')
@@ -308,7 +309,7 @@ $(DOBJ)/$(TEXEL_EXE): $(CORE_OBJ) $(TEXEL_OBJ) | $(PAGMO_STAMP)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(PAGMO_LIBS)
 
 $(DOBJ)/$(TEST_EXE): $(CORE_OBJ) $(TEST_OBJ)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(TEST_LIBS)
 
 $(BINPACK_OBJ): | $(NNUE_LOADER_STAMP)
 $(BINPACK_OBJ): CPPFLAGS += -I$(NNUE_LOADER_DIR) -I$(NNUE_LOADER_DIR)/lib -fPIC

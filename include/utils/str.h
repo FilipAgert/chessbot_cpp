@@ -24,4 +24,5 @@ std::string join(const std::vector<std::string> &strings, char del);
 std::optional<int> try_process_int(std::string_view intstring);
 std::optional<double> try_process_double(std::string_view doublestring);
 std::optional<float> try_process_float(std::string_view floatstring);
+std::optional<long> try_process_long(std::string longstring);
 } // namespace Utils

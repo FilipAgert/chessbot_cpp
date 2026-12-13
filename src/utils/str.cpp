@@ -66,4 +66,13 @@ std::optional<float> try_process_float(std::string_view floatstring) {
     return value;
 }
 
+std::optional<long> try_process_long(std::string longstring) {
+    long depth;
+    try {
+        depth = std::stol(std::string(trim(longstring)));
+    } catch (const std::exception &e) {
+        return {};
+    }
+    return std::make_optional(depth);
+}
 } // namespace Utils
