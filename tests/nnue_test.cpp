@@ -3,6 +3,7 @@
 #include "eval/nnue/feature_transformer.h"
 #include "eval/nnue/layer.h"
 #include "eval/nnue/nnueval.h"
+#include "interface/engine.h"
 #include "movegen.h"
 #include <fstream>
 #include <gtest/gtest.h>
@@ -237,4 +238,19 @@ TEST(NNUE, TestUpdateMove) {
         ASSERT_NE(evalpre, evalpost);
         ASSERT_EQ(evalrefresh, evalpost);
     }
+}
+
+TEST(NNUE, EvaluateAfterGuiMove) {
+    std::string path = "tools/nnue_training/model1.dat";
+    std::ifstream file(path, std::ios::in);
+    if (!file.is_open()) {
+        throw std::runtime_error("Failed to open file: " + std::string(path));
+    }
+    NetworkReader reader(file);
+    NNUEval eval = NNUEval::template create<Network1::Net>(reader);
+    Engine engine(ConfigSettings{}, eval);
+
+    ASSERT_TRUE(engine.set_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
+    engine.gui_make_move(Move("e2e4"));
+    EXPECT_NO_THROW(eval.evaluate(engine.get_board()));
 }
