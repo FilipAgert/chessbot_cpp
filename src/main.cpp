@@ -53,7 +53,7 @@ int main(int argc, char *argv[]) {
 
     std::unique_ptr<Eval::Eval> eval_owner = Eval::NNUE::get_embedded_nnue();
 
-    Engine engine(settings, default_search_settings, *eval_owner);
+    Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt);
 
     if (argc > 1 && std::string(argv[1]) == "bench") {
         run_bench(engine);
@@ -110,11 +110,15 @@ int main(int argc, char *argv[]) {
             } else if (command == "ponderhit") {
                 uci.process_ponderhit_command();
             } else if (command == "d") {
-                uci.process_d_command(*eval_owner);
+                uci.process_d_command();
             } else if (command == "stop") {
                 uci.process_stop_command();
             } else if (command == "bench") {
-                uci.process_bench_command(body, *eval_owner);
+                if (eval_owner != nullptr)
+                    uci.process_bench_command(body, *eval_owner);
+                else {
+                    std::cerr << "No evaluator loaded!" << std::endl;
+                }
             } else if (command == "quit") {
                 uci.process_quit_command();
                 std::cout.flush();
@@ -123,7 +127,7 @@ int main(int argc, char *argv[]) {
                 uci.process_setoption_command(body, settings, default_search_settings, eval_owner);
                 engine.set_settings(settings);
             } else if (command == "self") {
-                uci.process_self_command(*eval_owner, body);
+                uci.process_self_command(body);
             } else if (command == "debug") {
                 std::cout << "Debug mode is not implemented yet." << std::endl;
             } else if (command == "help") {

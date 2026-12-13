@@ -61,6 +61,7 @@ class Engine {
     void info_queue_pop();
     std::atomic<bool> search_finished{false};
     void set_eval(Eval::Eval &new_eval);
+    std::optional<std::reference_wrapper<Eval::Eval>> get_eval();
 };
 
 #endif

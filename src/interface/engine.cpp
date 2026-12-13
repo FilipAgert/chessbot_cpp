@@ -166,3 +166,5 @@ void Engine::ponderhit() {
     if (searcher)
         searcher->ponderhit();
 }
+
+std::optional<std::reference_wrapper<Eval::Eval>> Engine::get_eval() { return eval; }

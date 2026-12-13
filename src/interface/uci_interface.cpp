@@ -434,13 +434,17 @@ void UCIInterface::send_bestmove(bool pondering) {
     }
 }
 
-void UCIInterface::process_d_command(Eval::Eval &eval) {
+void UCIInterface::process_d_command() {
     engine.display_board();
     UCIInterface::uci_response(engine.get_fen());
     Board board = engine.get_board();
-    int evaluation = eval.evaluate(board);
-    evaluation *= board.get_turn_color() == pieces::white ? 1 : -1;
-    UCIInterface::uci_response("Board evaluation (0 depth): " + std::to_string(evaluation));
+    auto eval = engine.get_eval();
+
+    if (eval) {
+        int evaluation = eval.value().get().evaluate(board);
+        evaluation *= board.get_turn_color() == pieces::white ? 1 : -1;
+        UCIInterface::uci_response("Board evaluation (0 depth): " + std::to_string(evaluation));
+    }
 }
 void UCIInterface::process_bench_command(std::string command, Eval::Eval &evaluator) {
     // Should be structured like:
@@ -496,7 +500,7 @@ void UCIInterface::process_fen_command(std::string command) {
 
 void UCIInterface::uci_response(std::string response) { std::cout << response << std::endl; }
 
-void UCIInterface::process_self_command(Eval::Eval &eval, std::string command) {
+void UCIInterface::process_self_command(std::string command) {
     std::string fen = engine.get_fen();
     std::vector<std::string> parts = Utils::split(command, ' ');
     if (parts.size() == 0) {
@@ -520,7 +524,7 @@ void UCIInterface::process_self_command(Eval::Eval &eval, std::string command) {
         }
         uci_response("I received command: position startpos fen " + comm);
         process_position_command("fen " + comm);
-        process_d_command(eval);
+        process_d_command();
     }
 }
 

@@ -15,9 +15,9 @@ class UCIInterface {
     void process_quit_command();
     void process_new_game_command();
     void send_bestmove(bool pondering);
-    void process_d_command(Eval::Eval &eval);
+    void process_d_command();
     void process_ponderhit_command();
-    void process_self_command(Eval::Eval &eval, std::string command);
+    void process_self_command(std::string command);
 
     /**
      * @brief Checks if game has info to send, if so: send info. Empties game queue.
