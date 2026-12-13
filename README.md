@@ -145,7 +145,13 @@ The texel tuning part ```src/texel``` & the json read/writer in ```src/eval/hce/
 
 ### Evaluation
 
-Shitty evaluation. Piece/location tables and material value.
+NNUE
+768 -> 512 -> 1
+
+Trained on stockfish eval.
+Yes that is cheating.
+In the future I will train on the engines own eval / WDL result mixture.
+I wanted to first validate training pipeline.
 
 ### Move generation
 
