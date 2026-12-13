@@ -94,7 +94,12 @@ Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, TimeManager &time_m
     precompute_reduction();
 }
 
-void Searcher::set_settings(SearchSettings &&settings_) { settings = settings_; }
+void Searcher::set_settings(SearchSettings &&settings_) {
+    bool recompute = settings.reduction_mult != settings_.reduction_mult || settings.reduction_offset != settings.reduction_offset;
+    settings = settings_;
+    if (recompute)
+        precompute_reduction();
+}
 
 template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits) {
     SearchResult res;
