@@ -167,3 +167,50 @@ void TranspositionTable::increment_age() { age++; }
 void TranspositionTable::reset_age() { age = 0; }
 
 TranspositionTable::~TranspositionTable() { std::free(arr); }
+
+TranspositionTable::TranspositionTable(TranspositionTable &&other) noexcept
+    : arr(other.arr), arr_bytes(other.arr_bytes), table_size(other.table_size), hasher(other.hasher), mask(other.mask), hits(other.hits), misses(other.misses),
+      collisions(other.collisions), overwrites(other.overwrites), writes(other.writes), table_size_MB(other.table_size_MB), age(other.age) {
+    other.arr = nullptr;
+    other.arr_bytes = 0;
+    other.table_size = 0;
+    other.mask = 0;
+    other.table_size_MB = 0;
+}
+
+TranspositionTable &TranspositionTable::operator=(TranspositionTable &&other) noexcept {
+    if (this == &other) {
+        return *this;
+    }
+
+    // Free the old buffer currently owned by *this (std::free(nullptr) is a no-op)
+    std::free(arr);
+
+    // Take ownership of other's allocation and state
+    arr = other.arr;
+    arr_bytes = other.arr_bytes;
+    table_size = other.table_size;
+    mask = other.mask;
+    hits = other.hits;
+    misses = other.misses;
+    collisions = other.collisions;
+    overwrites = other.overwrites;
+    writes = other.writes;
+    table_size_MB = other.table_size_MB;
+    age = other.age;
+
+    // Leave other safely empty so its destructor does not free the moved buffer
+    other.arr = nullptr;
+    other.arr_bytes = 0;
+    other.table_size = 0;
+    other.mask = 0;
+    other.table_size_MB = 0;
+    other.hits = 0;
+    other.misses = 0;
+    other.collisions = 0;
+    other.overwrites = 0;
+    other.writes = 0;
+    other.age = 0;
+
+    return *this;
+}

@@ -45,6 +45,9 @@ constexpr int MC_C_MAX = 100;
 constexpr int DELTA_FUTILITY_THRESHOLD_MIN = 0;
 constexpr int DELTA_FUTILITY_THRESHOLD_MAX = 5000;
 
+constexpr int TT_SIZE_MIN = 1;
+constexpr int TT_SIZE_MAX = 1024;
+
 std::string make_spin_option(std::string_view name, int def_val, int min_val, int max_val) {
     return "option name " + std::string(name) + " type spin default " + std::to_string(def_val) + " min " + std::to_string(min_val) + " max " +
            std::to_string(max_val);
@@ -59,6 +62,9 @@ std::string make_check_option(std::string_view name, bool def_val) {
 void UCIInterface::process_uci_command(ConfigSettings settings) {
     UCIInterface::uci_response("id name " + ID_name);
     UCIInterface::uci_response("id author " + ID_author);
+
+    UCIInterface::uci_response(make_spin_option("Threads", 1, 1, 1));
+    UCIInterface::uci_response(make_spin_option("Hash", TT_SIZE_MB, TT_SIZE_MIN, TT_SIZE_MAX));
 
     UCIInterface::uci_response(make_check_option("Ponder", settings.should_ponder));
 
@@ -106,6 +112,10 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
     std::string_view value = Utils::trim(raw_value);
     if (name == "Ponder") {
         settings.should_ponder = (value == "true");
+    } else if (name == "Hash") {
+        if (auto v = Utils::try_process_int(value)) {
+            settings.tt_size_mb = *v;
+        }
     } else if (name == "EnableAspiration") {
         if (value == "true" || value == "false") {
             search_settings.enable_aspiration = (value == "true");

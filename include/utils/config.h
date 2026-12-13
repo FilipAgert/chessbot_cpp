@@ -22,16 +22,16 @@ inline std::string const ID_name = std::string(STR(BUILD_DATE)) + "_" + STR(BOT_
 inline std::string const ID_author = "filipa";
 inline std::string const ID_version = "2.0";
 
+constexpr int TT_SIZE_MB = 128;
 struct ConfigSettings {
     bool should_ponder = false;
     std::string parameter_file = "input/parameters.json";
+    int tt_size_mb = TT_SIZE_MB;
 };
 
 constexpr int STANDARD_TIME = 60 * 1000; // 60 seconds. 60 * 5 * 1000;  // 5 minutes
 constexpr int STANDARD_TINC = 0;         // 0 seconds additional per move.
 constexpr int STANDARD_TIME_BUFFER = 10; // 50 ms buffer to aim for.
 constexpr int STANDARD_TIME_FRAC = 25;   // use 1/40th of remanining itme
-
-constexpr int TT_SIZE_MB = 128;
 
 #endif

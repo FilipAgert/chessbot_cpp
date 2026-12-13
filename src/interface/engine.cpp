@@ -17,15 +17,19 @@
 #include <thread>
 #include <utility>
 Engine::Engine(ConfigSettings settings, SearchSettings search_settings, Eval::Eval &eval_)
-    : eval(eval_), settings_(settings), search_settings(search_settings), tt(TT_SIZE_MB), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
+    : eval(eval_), settings_(settings), search_settings(search_settings), tt(settings.tt_size_mb), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
     board.read_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     start_game();
 }
 
 void Engine::set_settings(ConfigSettings settings) {
+    int old_tt_size = settings_.tt_size_mb;
     settings_ = settings;
     abort_search_and_wait();
     build_searcher();
+    if (old_tt_size != settings_.tt_size_mb) {
+        tt = TranspositionTable(settings.tt_size_mb);
+    }
 }
 void Engine::set_settings(SearchSettings settings) {
     search_settings = settings;

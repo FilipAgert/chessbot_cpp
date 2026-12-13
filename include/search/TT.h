@@ -76,7 +76,8 @@ struct TranspositionTable {
     TranspositionTable(const TranspositionTable &) = delete;
     TranspositionTable &operator=(const TranspositionTable &) = delete;
     ~TranspositionTable();
-
+    TranspositionTable(TranspositionTable &&other) noexcept;
+    TranspositionTable &operator=(TranspositionTable &&other) noexcept;
     /**
      * @brief Gets key to access the table with
      *
