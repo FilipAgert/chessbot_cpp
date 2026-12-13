@@ -267,8 +267,8 @@ $(PAGMO_STAMP): $(PAGMO_SRC)/CMakeLists.txt $(NLOPT_STAMP)
 pagmo: $(PAGMO_STAMP)
 
 # embed weights into binary
-WEIGHTS_FILE ?=
-NETWORK_ID ?=
+WEIGHTS_FILE ?=nets/model_512_relu_epoch.dat
+NETWORK_ID ?=0b_512_1
 GEN_SRC      := build/nnue_weights_embedded.cpp
 CORE_OBJ     += build/nnue_weights_embedded.o
 WEIGHTS_HDR  := eval/nnue/weights.h
