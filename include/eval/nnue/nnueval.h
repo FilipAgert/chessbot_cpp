@@ -79,7 +79,7 @@ class NNUEval : public Eval {
         int evaluate(const Board &board) override {
             // part 1: Update accumulator.
             int p = acc_stack.top_idx;
-            const bool is_white_og = board.get_turn_color();
+            const bool is_white_og = board.get_turn_color() == pieces::white;
             bool is_white = is_white_og;
             while (!acc_stack[p].computed && p > 0) {
                 is_white = !is_white;
