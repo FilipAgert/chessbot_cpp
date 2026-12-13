@@ -274,7 +274,7 @@ GEN_SRC      := build/nnue_weights_embedded.cpp
 CORE_OBJ     += build/nnue_weights_embedded.o
 WEIGHTS_HDR  := eval/nnue/weights.h
 
-.PHONY: gen-weights
+.PHONY: gen-weights .FORCE-nnue
 gen-weights: $(GEN_SRC)
 $(GEN_SRC): $(if $(EVALFILE),$(EVALFILE),) .FORCE-nnue
 	@mkdir -p $(dir $@)
@@ -294,7 +294,7 @@ $(GEN_SRC): $(if $(EVALFILE),$(EVALFILE),) .FORCE-nnue
 .PHONY: all test runtest magic binpack tune gen-weights run clean FORCE pgo
 
 all: $(DEXE)/$(EXE)$(SUFFIX)
-
+.DEFAULT_GOAL:=all
 # ---- link into build/<type>/ ----
 $(DOBJ)/$(EXE): $(CORE_OBJ) $(MAIN_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
