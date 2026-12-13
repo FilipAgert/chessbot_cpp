@@ -267,30 +267,25 @@ $(PAGMO_STAMP): $(PAGMO_SRC)/CMakeLists.txt $(NLOPT_STAMP)
 pagmo: $(PAGMO_STAMP)
 
 # embed weights into binary
-EVALFILE ?=nets/model_512_relu_epoch.dat
-NETWORK_ID ?=0b_512_1
+EVALFILE     ?= nets/model_512_relu_epoch.dat
 GEN_SRC      := build/nnue_weights_embedded.cpp
 CORE_OBJ     += build/nnue_weights_embedded.o
 WEIGHTS_HDR  := eval/nnue/weights.h
 
-.PHONY: gen-weights .FORCE-nnue
+.PHONY: gen-weights
 gen-weights: $(GEN_SRC)
 $(GEN_SRC): $(if $(EVALFILE),$(EVALFILE),) .FORCE-nnue
 	@mkdir -p $(dir $@)
-	@if [ -z "$(EVALFILE)" ] && [ -z "$(NETWORK_ID)" ]; then \
-		printf '#include "%s"\n\nnamespace Eval::NNUE {\nextern const std::string_view nnue_weights{};\nextern const std::string_view nnue_net_id{};\n} // namespace Eval::NNUE\n' "$(WEIGHTS_HDR)" > $@; \
-	elif [ -n "$(EVALFILE)" ] && [ -n "$(NETWORK_ID)" ]; then \
+	@if [ -z "$(EVALFILE)" ]; then \
+		printf '#include "%s"\n\nnamespace Eval::NNUE {\nextern const std::string_view nnue_weights{};\n} // namespace Eval::NNUE\n' "$(WEIGHTS_HDR)" > $@; \
+	else \
 		if [ ! -f "$(EVALFILE)" ]; then \
 			echo "Error: EVALFILE '$(EVALFILE)' not found." >&2; \
 			exit 1; \
 		fi; \
-		ESCAPED_ID=$$(printf '%s' "$(NETWORK_ID)" | sed 's/\\/\\\\/g; s/"/\\"/g'); \
 		printf '#include "%s"\n#include <cstddef>\n\nnamespace Eval::NNUE {\nalignas(64) static constexpr unsigned char raw_weights[] = {\n' "$(WEIGHTS_HDR)" > $@; \
 		od -An -tx1 -v "$(EVALFILE)" | awk '{ for (i = 1; i <= NF; i++) { printf "0x%s,", $$i; if (++c % 16 == 0) printf "\n"; } } END { if (c % 16 != 0) printf "\n"; }' >> $@; \
-		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\nextern const std::string_view nnue_net_id{"%s"};\n} // namespace Eval::NNUE\n' "$$ESCAPED_ID" >> $@; \
-	else \
-		echo "Error: EVALFILE and NETWORK_ID must either both be provided or both be empty." >&2; \
-		exit 1; \
+		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\n} // namespace Eval::NNUE\n' >> $@; \
 	fi
 
 # ---------- targets ----------

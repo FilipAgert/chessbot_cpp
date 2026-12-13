@@ -52,9 +52,9 @@ int main(int argc, char *argv[]) {
     SearchSettings default_search_settings;
     bool from_command_line = false; // TODO: let choose weights from configsettings or command line
 
-    Eval::NNUE::NNUEImpl nettype = Eval::NNUE::from_str(Eval::NNUE::nnue_net_id);
     std::ispanstream stream(Eval::NNUE::nnue_weights);
     Eval::NNUE::NetworkReader reader(stream);
+    Eval::NNUE::NNUEImpl nettype = Eval::NNUE::from_str(reader.read_value<std::string>("NETWORK_ID"));
     Eval::NNUE::NNUEval eval = Eval::NNUE::create_nnueval(nettype, reader);
 
     Engine engine(settings, default_search_settings, eval);
