@@ -42,7 +42,7 @@ class UCIInterface {
     void process_position_command(std::string command);
     void process_fen_command(std::string command);
     void process_stop_command();
-    void process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings);
+    void process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings, std::unique_ptr<Eval::Eval> &eval);
     /**
      * @brief Enters benchmarking mode. This evaluates to a certain depth all possible moves.
      * @param[in] command: String with three parts: <fentype> <depth> <threads>

@@ -39,7 +39,7 @@ void Engine::set_settings(SearchSettings settings) {
 
 bool Engine::set_fen(std::string FEN) {
     bool success = board.read_fen(FEN);
-    eval.init(board);
+    eval.get().init(board);
     reset_state_stack();
     tt.reset_age();
     return success;
@@ -48,16 +48,20 @@ void Engine::build_searcher() {
 
     auto on_info = [this](InfoMsg &&msg) { this->push_msg(std::move(msg)); };
 
-    searcher = std::make_unique<Searcher>(eval, tt, time_manager, stop_requested_, on_info, search_settings);
+    searcher = std::make_unique<Searcher>(eval.get(), tt, time_manager, stop_requested_, on_info, search_settings);
 }
-
+void Engine::set_eval(Eval::Eval &new_eval) {
+    abort_search_and_wait();
+    eval = new_eval;
+    build_searcher();
+}
 void Engine::start_game() {
     abort_search_and_wait();
     reset_state_stack();
     tt.clear();
     tt.reset_age();
     build_searcher();
-    eval.reset();
+    eval.get().reset();
 }
 
 void Engine::abort_search_and_wait() {
@@ -71,7 +75,7 @@ void Engine::abort_search_and_wait() {
 void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, std::optional<long> nodes, bool assign_worker) {
     abort_search_and_wait();
 
-    eval.init(board);
+    eval.get().init(board);
     search_finished = false;
     Limits limits = {tc, depth, nodes, ponder};
 
@@ -131,7 +135,7 @@ void Engine::gui_make_move(Move move) {
         info = board.do_move_no_flag<true>(move);
     else
         info = board.do_move_no_flag<false>(move);
-    eval.push_move(info.delta, move, board);
+    eval.get().push_move(info.delta, move, board);
     tt.increment_age();
 
     uint64_t state_hash = ZobroistHasher::instance().hash_board(board);

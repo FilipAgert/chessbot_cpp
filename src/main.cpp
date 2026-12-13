@@ -50,14 +50,10 @@ int main(int argc, char *argv[]) {
 
     ConfigSettings settings = parser.get_settings();
     SearchSettings default_search_settings;
-    bool from_command_line = false; // TODO: let choose weights from configsettings or command line
 
-    std::ispanstream stream(Eval::NNUE::nnue_weights);
-    Eval::NNUE::NetworkReader reader(stream);
-    Eval::NNUE::NNUEImpl nettype = Eval::NNUE::from_str(reader.read_value<std::string>("NETWORK_ID"));
-    Eval::NNUE::NNUEval eval = Eval::NNUE::create_nnueval(nettype, reader);
+    std::unique_ptr<Eval::Eval> eval_owner = Eval::NNUE::get_embedded_nnue();
 
-    Engine engine(settings, default_search_settings, eval);
+    Engine engine(settings, default_search_settings, *eval_owner);
 
     if (argc > 1 && std::string(argv[1]) == "bench") {
         run_bench(engine);
@@ -114,20 +110,20 @@ int main(int argc, char *argv[]) {
             } else if (command == "ponderhit") {
                 uci.process_ponderhit_command();
             } else if (command == "d") {
-                uci.process_d_command(eval);
+                uci.process_d_command(*eval_owner);
             } else if (command == "stop") {
                 uci.process_stop_command();
             } else if (command == "bench") {
-                uci.process_bench_command(body, eval);
+                uci.process_bench_command(body, *eval_owner);
             } else if (command == "quit") {
                 uci.process_quit_command();
                 std::cout.flush();
                 break;
             } else if (command == "setoption") {
-                uci.process_setoption_command(body, settings, default_search_settings);
+                uci.process_setoption_command(body, settings, default_search_settings, eval_owner);
                 engine.set_settings(settings);
             } else if (command == "self") {
-                uci.process_self_command(eval, body);
+                uci.process_self_command(*eval_owner, body);
             } else if (command == "debug") {
                 std::cout << "Debug mode is not implemented yet." << std::endl;
             } else if (command == "help") {

@@ -1,5 +1,8 @@
 #include "interface/uci_interface.h"
+#include "eval.h"
 #include "interface/engine.h"
+#include "nnue/implemented.h"
+#include "nnue/nnueval.h"
 #include "search/time_manager.h"
 #include "searcher.h"
 #include "tools/movegen_benchmark.h"
@@ -11,6 +14,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 namespace {
@@ -56,6 +60,9 @@ std::string make_spin_option(std::string_view name, int def_val, int min_val, in
 std::string make_check_option(std::string_view name, bool def_val) {
     return "option name " + std::string(name) + " type check default " + (def_val ? "true" : "false");
 }
+std::string make_string_option(std::string_view name, std::string_view val) {
+    return "option name " + std::string(name) + " type string default " + std::string(val);
+}
 
 } // namespace
 
@@ -65,6 +72,7 @@ void UCIInterface::process_uci_command(ConfigSettings settings) {
 
     UCIInterface::uci_response(make_spin_option("Threads", 1, 1, 1));
     UCIInterface::uci_response(make_spin_option("Hash", TT_SIZE_MB, TT_SIZE_MIN, TT_SIZE_MAX));
+    UCIInterface::uci_response(make_string_option("EvalFile", "nets/model_512_relu_epoch7.dat"));
 
     UCIInterface::uci_response(make_check_option("Ponder", settings.should_ponder));
 
@@ -99,7 +107,8 @@ void UCIInterface::process_uci_command(ConfigSettings settings) {
 
     UCIInterface::uci_response("uciok");
 }
-void UCIInterface::process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings) {
+void UCIInterface::process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings,
+                                             std::unique_ptr<Eval::Eval> &eval) {
     auto name_pos = command.find("name ");
     auto value_pos = command.find(" value ");
     if (name_pos == std::string::npos || value_pos == std::string::npos || value_pos <= name_pos + 5) {
@@ -116,7 +125,25 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
         if (auto v = Utils::try_process_int(value)) {
             settings.tt_size_mb = *v;
         }
-    } else if (name == "EnableAspiration") {
+    } else if (name == "EvalFile") {
+        std::unique_ptr<Eval::Eval> next_eval;
+        if (value.empty()) {
+            // load default weights
+            next_eval = Eval::NNUE::get_embedded_nnue();
+
+        } else {
+            next_eval = Eval::NNUE::load_nnue_from_file(value);
+        }
+
+        if (next_eval) {
+            engine.abort_search_and_wait();
+            eval = std::move(next_eval);
+            engine.set_eval(*eval);
+        }
+
+    }
+
+    else if (name == "EnableAspiration") {
         if (value == "true" || value == "false") {
             search_settings.enable_aspiration = (value == "true");
         }

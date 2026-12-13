@@ -18,7 +18,7 @@
 
 class Engine {
   private:
-    Eval::Eval &eval;
+    std::reference_wrapper<Eval::Eval> eval;
     ConfigSettings settings_;
     SearchSettings search_settings;
     Board board;
@@ -60,6 +60,7 @@ class Engine {
     InfoMsg info_queue_front();
     void info_queue_pop();
     std::atomic<bool> search_finished{false};
+    void set_eval(Eval::Eval &new_eval);
 };
 
 #endif
