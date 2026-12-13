@@ -10,6 +10,8 @@ namespace Eval::NNUE {
 NNUEImpl from_str(std::string_view network_id) {
     if (network_id == "0b_16_1")
         return NNUEImpl::NoBucket16_1;
+    if (network_id == "0b_32_1")
+        return NNUEImpl::NoBucket32_1;
     else if (network_id == "0b_512_1")
         return NNUEImpl::NoBucket512_1;
     else
@@ -21,6 +23,8 @@ NNUEval create_nnueval(NNUEImpl type, NetworkReader &reader) {
         return NNUEval::template create<Network_0B_16_1::Net>(reader);
     case NNUEImpl::NoBucket512_1:
         return NNUEval::template create<Network_0B_512_1::Net>(reader);
+    case NNUEImpl::NoBucket32_1:
+        return NNUEval::template create<Network_0B_32_1::Net>(reader);
 
     default:
         throw std::invalid_argument("Unknown network type!");
