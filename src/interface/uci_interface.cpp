@@ -5,6 +5,7 @@
 #include "tools/movegen_benchmark.h"
 #include "utils/config.h"
 #include "utils/exceptions.h"
+#include "utils/float_int_conversion.h"
 #include "utils/str.h"
 #include <algorithm>
 #include <chrono>
@@ -12,25 +13,142 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+namespace {
+
+constexpr float REDUCTION_OFFSET_MIN = 0.0f;
+constexpr float REDUCTION_OFFSET_MAX = 5.0f;
+
+constexpr float REDUCTION_MULT_MIN = 0.0f;
+constexpr float REDUCTION_MULT_MAX = 5.0f;
+
+constexpr int ASPIRATION_WINDOW_MIN = 1;
+constexpr int ASPIRATION_WINDOW_MAX = 100;
+
+constexpr int RFP_DEPTH_SCALE_MIN = 0;
+constexpr int RFP_DEPTH_SCALE_MAX = 1000;
+
+constexpr int FUTILITY_PRUNING_MARGIN_MIN = 0;
+constexpr int FUTILITY_PRUNING_MARGIN_MAX = 5000;
+
+constexpr int NULLMOVE_R_MIN = 0;
+constexpr int NULLMOVE_R_MAX = 10;
+
+constexpr int MC_R_MIN = 0;
+constexpr int MC_R_MAX = 10;
+
+constexpr int MC_M_MIN = 0;
+constexpr int MC_M_MAX = 100;
+
+constexpr int MC_C_MIN = 0;
+constexpr int MC_C_MAX = 100;
+
+constexpr int DELTA_FUTILITY_THRESHOLD_MIN = 0;
+constexpr int DELTA_FUTILITY_THRESHOLD_MAX = 5000;
+
+std::string make_spin_option(std::string_view name, int def_val, int min_val, int max_val) {
+    return "option name " + std::string(name) + " type spin default " + std::to_string(def_val) + " min " + std::to_string(min_val) + " max " +
+           std::to_string(max_val);
+}
+
+std::string make_check_option(std::string_view name, bool def_val) {
+    return "option name " + std::string(name) + " type check default " + (def_val ? "true" : "false");
+}
+
+} // namespace
 
 void UCIInterface::process_uci_command(ConfigSettings settings) {
     UCIInterface::uci_response("id name " + ID_name);
     UCIInterface::uci_response("id author " + ID_author);
-    UCIInterface::uci_response("option name Ponder type check default true");
+
+    UCIInterface::uci_response(make_check_option("Ponder", settings.should_ponder));
+
+    // Aspiration
+    UCIInterface::uci_response(make_check_option("EnableAspiration", true));
+    UCIInterface::uci_response(make_spin_option("InitialAspirationWindow", Parameters::ASPIRATION_WINDOW, ASPIRATION_WINDOW_MIN, ASPIRATION_WINDOW_MAX));
+
+    // LMR (scaled by 100)
+    UCIInterface::uci_response(make_spin_option("ReductionOffset", Utils::float_to_uci_int(Parameters::REDUCTION_OFFSET),
+                                                Utils::float_to_uci_int(REDUCTION_OFFSET_MIN), Utils::float_to_uci_int(REDUCTION_OFFSET_MAX)));
+    UCIInterface::uci_response(make_spin_option("ReductionMult", Utils::float_to_uci_int(Parameters::REDUCTION_MULT),
+                                                Utils::float_to_uci_int(REDUCTION_MULT_MIN), Utils::float_to_uci_int(REDUCTION_MULT_MAX)));
+
+    // Reverse futility pruning
+    UCIInterface::uci_response(make_spin_option("RfpDepthScale", Parameters::RFP_DEPTH_SCALE, RFP_DEPTH_SCALE_MIN, RFP_DEPTH_SCALE_MAX));
+
+    // Futility pruning
+    UCIInterface::uci_response(
+        make_spin_option("FutilityPruningMargin", Parameters::FUTILITY_PRUNING_MARGIN, FUTILITY_PRUNING_MARGIN_MIN, FUTILITY_PRUNING_MARGIN_MAX));
+
+    // Null move pruning
+    UCIInterface::uci_response(make_spin_option("NullmoveR", Parameters::NULLMOVE_R, NULLMOVE_R_MIN, NULLMOVE_R_MAX));
+
+    // Multicut pruning
+    UCIInterface::uci_response(make_spin_option("McR", Parameters::MC_R, MC_R_MIN, MC_R_MAX));
+    UCIInterface::uci_response(make_spin_option("McM", Parameters::MC_M, MC_M_MIN, MC_M_MAX));
+    UCIInterface::uci_response(make_spin_option("McC", Parameters::MC_C, MC_C_MIN, MC_C_MAX));
+
+    // Quiescence delta pruning
+    UCIInterface::uci_response(
+        make_spin_option("DeltaFutilityThreshold", Parameters::DELTA_THRESHHOLD, DELTA_FUTILITY_THRESHOLD_MIN, DELTA_FUTILITY_THRESHOLD_MAX));
+
     UCIInterface::uci_response("uciok");
 }
-
 void UCIInterface::process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings) {
     auto name_pos = command.find("name ");
     auto value_pos = command.find(" value ");
-    if (name_pos == std::string::npos || value_pos == std::string::npos) {
+    if (name_pos == std::string::npos || value_pos == std::string::npos || value_pos <= name_pos + 5) {
         return;
     }
 
     std::string_view name = Utils::trim(command.substr(name_pos + 5, value_pos - (name_pos + 5)));
-    std::string_view value = Utils::trim(command.substr(value_pos + 6));
+    std::string_view value = Utils::trim(command.substr(value_pos + 7));
+
     if (name == "Ponder") {
         settings.should_ponder = (value == "true");
+    } else if (name == "EnableAspiration") {
+        if (value == "true" || value == "false") {
+            search_settings.enable_aspiration = (value == "true");
+        }
+    } else if (name == "InitialAspirationWindow") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.initial_aspiration_window = *v;
+        }
+    } else if (name == "ReductionOffset") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.reduction_offset = Utils::uci_int_to_float(*v);
+        }
+    } else if (name == "ReductionMult") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.reduction_mult = Utils::uci_int_to_float(*v);
+        }
+    } else if (name == "RfpDepthScale") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.rfp_depth_scale = *v;
+        }
+    } else if (name == "FutilityPruningMargin") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.futility_pruning_margin = *v;
+        }
+    } else if (name == "NullmoveR") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.nullmove_r = *v;
+        }
+    } else if (name == "McR") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.mc_r = *v;
+        }
+    } else if (name == "McM") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.mc_m = *v;
+        }
+    } else if (name == "McC") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.mc_c = *v;
+        }
+    } else if (name == "DeltaFutilityThreshold") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.delta_futility_threshold = *v;
+        }
     }
 }
 void UCIInterface::process_isready_command() { UCIInterface::uci_response("readyok"); }

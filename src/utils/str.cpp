@@ -39,40 +39,21 @@ std::string join(const std::vector<std::string> &strings, char del) {
     }
     return str;
 }
-
-std::optional<int> try_process_int(std::string_view intstring) {
-    intstring = trim(intstring);
-    int value = 0;
-    auto [ptr, ec] = std::from_chars(intstring.data(), intstring.data() + intstring.size(), value);
-    if (ec != std::errc{} || ptr != intstring.data() + intstring.size())
+template <typename T> std::optional<T> parse_number(std::string_view sv) {
+    T out{};
+    const auto *begin = sv.data();
+    const auto *end = sv.data() + sv.size();
+    auto [ptr, ec] = std::from_chars(begin, end, out);
+    if (ec != std::errc{} || ptr != end) {
         return std::nullopt;
-    return value;
-}
-
-std::optional<double> try_process_double(std::string_view doublestring) {
-    doublestring = trim(doublestring);
-    double value = 0.0;
-    auto [ptr, ec] = std::from_chars(doublestring.data(), doublestring.data() + doublestring.size(), value);
-    if (ec != std::errc{} || ptr != doublestring.data() + doublestring.size())
-        return std::nullopt;
-    return value;
-}
-std::optional<float> try_process_float(std::string_view floatstring) {
-    floatstring = trim(floatstring);
-    float value = 0.0;
-    auto [ptr, ec] = std::from_chars(floatstring.data(), floatstring.data() + floatstring.size(), value);
-    if (ec != std::errc{} || ptr != floatstring.data() + floatstring.size())
-        return std::nullopt;
-    return value;
-}
-
-std::optional<long> try_process_long(std::string longstring) {
-    long depth;
-    try {
-        depth = std::stol(std::string(trim(longstring)));
-    } catch (const std::exception &e) {
-        return {};
     }
-    return std::make_optional(depth);
+    return out;
 }
+std::optional<int> try_process_int(std::string_view intstring) { return parse_number<int>(intstring); }
+
+std::optional<double> try_process_double(std::string_view doublestring) { return parse_number<double>(doublestring); }
+
+std::optional<float> try_process_float(std::string_view floatstring) { return parse_number<float>(floatstring); }
+
+std::optional<long> try_process_long(std::string_view longstring) { return parse_number<long>(longstring); }
 } // namespace Utils
