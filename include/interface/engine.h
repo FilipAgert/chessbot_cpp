@@ -18,7 +18,7 @@
 
 class Engine {
   private:
-    std::reference_wrapper<Eval::Eval> eval;
+    std::optional<std::reference_wrapper<Eval::Eval>> eval;
     ConfigSettings settings_;
     SearchSettings search_settings;
     Board board;
@@ -37,7 +37,7 @@ class Engine {
     void build_searcher();
 
   public:
-    Engine(ConfigSettings settings, SearchSettings search_settings, Eval::Eval &eval);
+    Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval);
     Engine() = delete;
     void set_settings(ConfigSettings settings);
     void set_settings(SearchSettings settings);
