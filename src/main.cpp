@@ -3,6 +3,7 @@
 #include "eval/hce/parameter_config.h"
 #include "eval/nnue/implemented.h"
 #include "eval/nnue/weights.h"
+#include "interface/bench.h"
 #include "interface/engine.h"
 #include "interface/uci_interface.h"
 #include "iostream"
@@ -37,7 +38,7 @@ class ThreadSafeCommandQueue {
 
 int main(int argc, char *argv[]) {
     std::string config_file = "/home/filip/projects/chessbot_cpp/input/input.json";
-    if (argc > 1) {
+    if (argc > 1 && std::string(argv[1]) != "bench") {
         config_file = argv[1];
     }
 
@@ -57,6 +58,12 @@ int main(int argc, char *argv[]) {
     Eval::NNUE::NNUEval eval = Eval::NNUE::create_nnueval(nettype, reader);
 
     Engine engine(settings, default_search_settings, eval);
+
+    if (argc > 1 && std::string(argv[1]) == "bench") {
+        run_bench(engine);
+        return 0;
+    }
+
     UCIInterface uci(engine);
     uci.process_position_command("startpos"); // set startpos
 
