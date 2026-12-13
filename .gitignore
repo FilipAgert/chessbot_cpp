@@ -1,3 +1,5 @@
+tune
+.venv-tune
 *wrapper.sh
 fastchess.sh
 engine-interface.txt
@@ -47,7 +49,7 @@ libraries
 .clangd
 data
 batch_pgn_to_fen.sh
-.venv   
+.venv
 
 config.json
 tools/bench/performance_scoreboard.json
