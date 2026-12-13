@@ -269,12 +269,14 @@ $(PAGMO_STAMP): $(PAGMO_SRC)/CMakeLists.txt $(NLOPT_STAMP)
 pagmo: $(PAGMO_STAMP)
 
 # embed weights into binary
-EVALFILE     ?= nets/model_512_relu_epoch.dat
+EVALFILE     ?=
 GEN_SRC      := build/nnue_weights_embedded.cpp
 CORE_OBJ     += build/nnue_weights_embedded.o
 WEIGHTS_HDR  := eval/nnue/weights.h
 
-.PHONY: gen-weights .FORCE-nnue
+.PHONY: .FORCE-nnue gen-weights
+.FORCE-nnue:
+
 gen-weights: $(GEN_SRC)
 $(GEN_SRC): $(if $(EVALFILE),$(EVALFILE),) .FORCE-nnue
 	@mkdir -p $(dir $@)
