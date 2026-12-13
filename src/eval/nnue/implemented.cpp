@@ -30,8 +30,17 @@ std::unique_ptr<NNUEval> get_embedded_nnue() {
 
     std::ispanstream stream(nnue_weights);
     NetworkReader reader(stream);
-    NNUEImpl nettype = from_str(reader.read_value<std::string>("NETWORK_ID"));
-    return std::make_unique<NNUEval>(create_nnueval(nettype, reader));
+    try {
+        NNUEImpl nettype = from_str(reader.read_value<std::string>("NETWORK_ID"));
+        return std::make_unique<NNUEval>(create_nnueval(nettype, reader));
+    } catch (const std::exception &e) {
+        std::cerr << "NNUE embedding could not load: " << e.what() << std::endl;
+        return nullptr;
+    } catch (...) {
+        std::cerr << "Unknown error in loading embedded NNUE" << std::endl;
+    }
+
+    return nullptr;
 }
 std::unique_ptr<NNUEval> load_nnue_from_file(const std::filesystem::path &path) {
     std::error_code ec;
