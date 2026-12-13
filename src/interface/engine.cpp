@@ -117,10 +117,12 @@ void Engine::push_msg(InfoMsg &&msg) {
 
 void Engine::gui_make_move(Move move) {
     assert(move.is_valid());
+    RestoreMoveInfo info;
     if (board.get_turn_color() == pieces::white)
-        board.do_move_no_flag<true>(move);
+        info = board.do_move_no_flag<true>(move);
     else
-        board.do_move_no_flag<false>(move);
+        info = board.do_move_no_flag<false>(move);
+    eval.push_move(info.delta, move, board);
     tt.increment_age();
 
     uint64_t state_hash = ZobroistHasher::instance().hash_board(board);

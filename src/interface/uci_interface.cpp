@@ -268,6 +268,7 @@ void UCIInterface::process_d_command(Eval::Eval &eval) {
     UCIInterface::uci_response(engine.get_fen());
     Board board = engine.get_board();
     int evaluation = eval.evaluate(board);
+    evaluation *= board.get_turn_color() == pieces::white ? 1 : -1;
     UCIInterface::uci_response("Board evaluation (0 depth): " + std::to_string(evaluation));
 }
 void UCIInterface::process_bench_command(std::string command, Eval::Eval &evaluator) {
