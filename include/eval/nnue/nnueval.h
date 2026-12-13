@@ -5,6 +5,7 @@
 #include "eval/nnue/feature.h"
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/nnue.h"
+#include "move.h"
 #include <memory>
 #include <stdexcept>
 
@@ -59,7 +60,7 @@ class NNUEval : public Eval {
             std::array<std::pair<Feature, int8_t>, 4> feats;
             int num_feats = 0;
             // supports nullmove.
-            if (delta.move.is_valid()) {
+            if (delta.move.is_valid() && delta.move.flag != moveflag::MOVEFLAG_null_move) {
                 feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.moved_piece), mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
                 if (delta.delta.captured_piece) {
                     feats[num_feats++] = {Feature{otherkingloc, Piece::get_type(delta.delta.captured_piece), !mover_is_white, delta.delta.capture_sq}, -1};
