@@ -92,7 +92,7 @@ class ModularNNUE(nn.Module):
                     )
                 layers.append(SqClippedReLU(spec.clip_min, spec.clip_max))
                 current_dim = out_f
-                
+
             else:
                 raise ValueError(f"Unknown layer kind: {spec.kind!r}")
 
@@ -140,7 +140,7 @@ def build_mlp_nnue(
     """
     if len(layer_dims) < 2:
         raise ValueError("layer_dims must have at least input and output sizes")
-    
+
     specs: list[LayerSpec] = []
     num_dense = len(layer_dims) - 1
     for idx in range(num_dense):
@@ -151,7 +151,7 @@ def build_mlp_nnue(
         # Apply ClippedReLU (0, 1) after hidden dense layers, not after the final raw output
         is_last = idx == num_dense - 1
         if clip_hidden and not is_last:
-            specs.append(LayerSpec(kind="sq_clipped_relu", in_features=out_d, out_features=out_d))
+            specs.append(LayerSpec(kind="clipped_relu", in_features=out_d, out_features=out_d))
     return ModularNNUE(specs,s_out)
 
 
