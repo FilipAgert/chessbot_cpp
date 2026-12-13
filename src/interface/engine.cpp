@@ -53,6 +53,7 @@ void Engine::build_searcher() {
 void Engine::set_eval(Eval::Eval &new_eval) {
     abort_search_and_wait();
     eval = new_eval;
+    eval.get().init(board);
     build_searcher();
 }
 void Engine::start_game() {
