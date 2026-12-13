@@ -1,10 +1,12 @@
 #include "interface/uci_interface.h"
 #include "interface/engine.h"
 #include "search/time_manager.h"
+#include "searcher.h"
 #include "tools/movegen_benchmark.h"
 #include "utils/config.h"
 #include "utils/exceptions.h"
 #include "utils/str.h"
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -18,7 +20,7 @@ void UCIInterface::process_uci_command(ConfigSettings settings) {
     UCIInterface::uci_response("uciok");
 }
 
-void UCIInterface::process_setoption_command(std::string command, ConfigSettings &settings) {
+void UCIInterface::process_setoption_command(std::string command, ConfigSettings &settings, SearchSettings &search_settings) {
     auto name_pos = command.find("name ");
     auto value_pos = command.find(" value ");
     if (name_pos == std::string::npos || value_pos == std::string::npos) {

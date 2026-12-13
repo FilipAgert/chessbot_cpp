@@ -23,7 +23,6 @@ inline std::string const ID_author = "filipa";
 inline std::string const ID_version = "2.0";
 
 struct ConfigSettings {
-    bool aspiration_enable = false;
     bool should_ponder = false;
     std::string parameter_file = "input/parameters.json";
 };

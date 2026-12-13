@@ -41,8 +41,6 @@ bool ConfigParser::read_bool(const std::string &key, bool default_val) const {
 ConfigSettings ConfigParser::get_settings() const {
     ConfigSettings settings;
 
-    settings.aspiration_enable = data.value("aspiration", json::object()).value("enable", false);
-
     settings.should_ponder = data.value("ponder", json::object()).value("enable", false);
 
     settings.parameter_file = data.value("eval", json::object()).value("parameter_file", std::string("config/parameters.json"));

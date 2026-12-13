@@ -7,6 +7,7 @@
 #include "interface/uci_interface.h"
 #include "iostream"
 #include "parameter_config.h"
+#include "searcher.h"
 #include "string"
 #include "thread"
 #include "utils/config.h"
@@ -47,6 +48,7 @@ int main(int argc, char *argv[]) {
     }
 
     ConfigSettings settings = parser.get_settings();
+    SearchSettings default_search_settings;
     bool from_command_line = false; // TODO: let choose weights from configsettings or command line
 
     Eval::NNUE::NNUEImpl nettype = Eval::NNUE::from_str(Eval::NNUE::nnue_net_id);
@@ -54,7 +56,7 @@ int main(int argc, char *argv[]) {
     Eval::NNUE::NetworkReader reader(stream);
     Eval::NNUE::NNUEval eval = Eval::NNUE::create_nnueval(nettype, reader);
 
-    Engine engine(settings, eval);
+    Engine engine(settings, default_search_settings, eval);
     UCIInterface uci(engine);
     uci.process_position_command("startpos"); // set startpos
 
@@ -115,7 +117,7 @@ int main(int argc, char *argv[]) {
                 std::cout.flush();
                 break;
             } else if (command == "setoption") {
-                uci.process_setoption_command(body, settings);
+                uci.process_setoption_command(body, settings, default_search_settings);
                 engine.set_settings(settings);
             } else if (command == "self") {
                 uci.process_self_command(eval, body);

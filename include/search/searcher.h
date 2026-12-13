@@ -82,6 +82,12 @@ class Searcher {
     SearchResult search(const Board &root, const StateStack &state_stack, const Limits &limits);
     void ponderhit();
     void new_game(); // clears move_history, killers; called on ucinewgame
+    /**
+     * @brief Sets new search settings.
+     *
+     * @param settings
+     */
+    void set_settings(SearchSettings &&settings);
 
   private:
     // Search methods

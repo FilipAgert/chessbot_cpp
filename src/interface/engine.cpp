@@ -6,6 +6,7 @@
 #include "eval/eval.h"
 #include "search/TT.h"
 #include "search/time_manager.h"
+#include "searcher.h"
 #include "utils/config.h"
 #include <climits> // For infinity
 #include <cstdint>
@@ -15,14 +16,19 @@
 #include <string>
 #include <thread>
 #include <utility>
-Engine::Engine(ConfigSettings settings, Eval::Eval &eval_)
-    : eval(eval_), settings_(settings), tt(TT_SIZE_MB), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
+Engine::Engine(ConfigSettings settings, SearchSettings search_settings, Eval::Eval &eval_)
+    : eval(eval_), settings_(settings), search_settings(search_settings), tt(TT_SIZE_MB), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
     board.read_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     start_game();
 }
 
 void Engine::set_settings(ConfigSettings settings) {
     settings_ = settings;
+    abort_search_and_wait();
+    build_searcher();
+}
+void Engine::set_settings(SearchSettings settings) {
+    search_settings = settings;
     abort_search_and_wait();
     build_searcher();
 }
@@ -38,7 +44,6 @@ void Engine::build_searcher() {
 
     auto on_info = [this](InfoMsg &&msg) { this->push_msg(std::move(msg)); };
 
-    SearchSettings search_settings = {settings_.aspiration_enable};
     searcher = std::make_unique<Searcher>(eval, tt, time_manager, stop_requested_, on_info, search_settings);
 }
 

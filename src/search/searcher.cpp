@@ -94,6 +94,8 @@ Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, TimeManager &time_m
     precompute_reduction();
 }
 
+void Searcher::set_settings(SearchSettings &&settings_) { settings = settings_; }
+
 template <bool is_white> SearchResult Searcher::think_loop(const Limits &limits) {
     SearchResult res;
     bool king_checked = board.king_checked<is_white>();

@@ -20,6 +20,7 @@ class Engine {
   private:
     Eval::Eval &eval;
     ConfigSettings settings_;
+    SearchSettings search_settings;
     Board board;
     StateStack state_stack;
     TranspositionTable tt;
@@ -36,9 +37,10 @@ class Engine {
     void build_searcher();
 
   public:
-    Engine(ConfigSettings settings, Eval::Eval &eval);
+    Engine(ConfigSettings settings, SearchSettings search_settings, Eval::Eval &eval);
     Engine() = delete;
     void set_settings(ConfigSettings settings);
+    void set_settings(SearchSettings settings);
     void start_game();
     void start_thinking(const TimeControl &tc, std::optional<int> depth, bool ponder, std::optional<long> nodes, bool assign_worker = true);
     void abort_search_and_wait();
