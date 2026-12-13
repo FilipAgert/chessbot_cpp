@@ -150,6 +150,7 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
             search_settings.delta_futility_threshold = *v;
         }
     }
+    engine.set_settings(search_settings);
 }
 void UCIInterface::process_isready_command() { UCIInterface::uci_response("readyok"); }
 void UCIInterface::process_quit_command() {
