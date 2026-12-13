@@ -103,7 +103,7 @@ endif
 MAKEFLAGS += -j 2
 
 # ---------- toolchain ----------
-CXX      := clang++
+CXX      ?= clang++
 PROFTOOL := $(shell \
     command -v llvm-profdata 2>/dev/null || \
     command -v llvm-profdata-$$($(CXX) -dumpversion | cut -d. -f1) 2>/dev/null || \
