@@ -8,6 +8,7 @@
 #include "interface/uci_interface.h"
 #include "iostream"
 #include "parameter_config.h"
+#include "parameters.h"
 #include "searcher.h"
 #include "string"
 #include "thread"
@@ -37,7 +38,7 @@ class ThreadSafeCommandQueue {
 };
 
 int main(int argc, char *argv[]) {
-    std::string config_file = "/home/filip/projects/chessbot_cpp/input/input.json";
+    std::string config_file = "input/input.json";
     if (argc > 1 && std::string(argv[1]) != "bench") {
         config_file = argv[1];
     }
@@ -54,6 +55,10 @@ int main(int argc, char *argv[]) {
     std::unique_ptr<Eval::Eval> eval_owner = Eval::NNUE::get_embedded_nnue();
     if (eval_owner == nullptr)
         eval_owner = Eval::NNUE::load_nnue_from_file(Eval::NNUE::base_nnuefile);
+    if (eval_owner == nullptr) {
+        Eval::HCE::ParameterConfig cfg(settings.parameter_file);
+        eval_owner = std::make_unique<Eval::HCE::HCEval>(cfg.params);
+    }
 
     Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt);
 
