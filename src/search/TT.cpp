@@ -67,7 +67,7 @@ std::vector<Move> TranspositionTable::get_pv(Board &board, Move bestmove, int de
     std::vector<Move> pv_line{bestmove};
     RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bestmove) : board.do_move<false>(bestmove);
     restore_stack.push(info);
-    int pre_len = stack.len();
+    [[maybe_unused]] int pre_len = stack.len();
     stack.push({hasher.hash_board(board), board.get_num_pieces()});
 
     for (int i = 0; i < depth - 1; i++) {
