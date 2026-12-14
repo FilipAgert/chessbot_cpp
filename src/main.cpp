@@ -45,12 +45,11 @@ int main(int argc, char *argv[]) {
     }
 
     ConfigParser parser;
-
-    if (!parser.load(config_file)) {
-        throw std::runtime_error("Failed to load configuration");
+    ConfigSettings settings;
+    if (parser.load(config_file)) {
+        settings = parser.get_settings();
     }
 
-    ConfigSettings settings = parser.get_settings();
     SearchSettings default_search_settings;
 
     std::unique_ptr<Eval::Eval> eval_owner = Eval::NNUE::get_embedded_nnue();
