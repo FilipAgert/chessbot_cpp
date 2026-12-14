@@ -1,4 +1,5 @@
 // Copyright 2025 Filip Agert
+#include "eval/dummy.h"
 #include "eval/hce/hceval.h"
 #include "eval/hce/parameter_config.h"
 #include "eval/nnue/implemented.h"
@@ -58,6 +59,12 @@ int main(int argc, char *argv[]) {
     if (eval_owner == nullptr) {
         Eval::HCE::ParameterConfig cfg(settings.parameter_file);
         eval_owner = std::make_unique<Eval::HCE::HCEval>(cfg.params);
+        if (eval_owner != nullptr)
+            std::cerr << "Warning: HCE eval loaded" << std::endl;
+    }
+    if (eval_owner == nullptr) {
+        eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
+        std::cerr << "Warning: Dummy eval loaded" << std::endl;
     }
 
     Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt);
