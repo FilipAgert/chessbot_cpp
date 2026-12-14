@@ -287,12 +287,14 @@ ParameterVector EvalParameters::to_vector() {
         });
         return cnt;
     };
+#ifndef NDEBUG
     int mg_count = serialize_phase.template operator()<Phase::MG>(mg);
     assert(mg_count == FeatureLayout::MIDDLE_GAME_PARAMS);
 
     int eg_count = serialize_phase.template operator()<Phase::EG>(eg);
     assert(eg_count == FeatureLayout::END_GAME_PARAMS);
     assert(eg_count + mg_count + shared_count == FeatureLayout::TOTAL_FEATURES);
+#endif
     return params;
 }
 EvalParameters::EvalParameters(const ParameterVector &params) {
