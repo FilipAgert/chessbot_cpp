@@ -61,7 +61,7 @@ int main(int argc, char *argv[]) {
         eval_owner = std::make_unique<Eval::HCE::HCEval>(cfg.params);
         if (eval_owner != nullptr)
             std::cerr << "Warning: HCE eval loaded" << std::endl;
-    }
+    } //
     if (eval_owner == nullptr) {
         eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
         if (eval_owner != nullptr)
