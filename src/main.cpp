@@ -62,9 +62,11 @@ int main(int argc, char *argv[]) {
         if (eval_owner != nullptr)
             std::cerr << "Warning: HCE eval loaded" << std::endl;
     }
+    bool loaded_dummy = false;
     if (eval_owner == nullptr) {
         eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
-        std::cerr << "Warning: Dummy eval loaded" << std::endl;
+        if (eval_owner != nullptr)
+            std::cerr << "Warning: Dummy eval loaded" << std::endl;
     }
 
     Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt);
