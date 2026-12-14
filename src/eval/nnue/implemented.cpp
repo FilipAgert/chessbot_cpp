@@ -7,6 +7,7 @@
 #include <spanstream>
 
 namespace Eval::NNUE {
+const std::string_view base_nnuefile = "nets/model_512_relu_epoch7.dat";
 NNUEImpl from_str(std::string_view network_id) {
     if (network_id == "0b_16_1")
         return NNUEImpl::NoBucket16_1;

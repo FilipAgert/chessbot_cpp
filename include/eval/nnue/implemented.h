@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace Eval::NNUE {
-
+extern const std::string_view base_nnuefile;
 enum class NNUEImpl { NoBucket16_1, NoBucket512_1, NoBucket32_1 };
 NNUEImpl from_str(std::string_view network_id);
 NNUEval create_nnueval(NNUEImpl type, NetworkReader &reader);

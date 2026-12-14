@@ -72,7 +72,7 @@ void UCIInterface::process_uci_command(ConfigSettings settings) {
 
     UCIInterface::uci_response(make_spin_option("Threads", 1, 1, 1));
     UCIInterface::uci_response(make_spin_option("Hash", TT_SIZE_MB, TT_SIZE_MIN, TT_SIZE_MAX));
-    UCIInterface::uci_response(make_string_option("EvalFile", "nets/model_512_relu_epoch7.dat"));
+    UCIInterface::uci_response(make_string_option("EvalFile", Eval::NNUE::base_nnuefile));
 
     UCIInterface::uci_response(make_check_option("Ponder", settings.should_ponder));
 
