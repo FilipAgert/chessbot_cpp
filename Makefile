@@ -54,7 +54,7 @@ PAGMO_LIBS := -L$(PAGMO_LIB_DIR) \
               -lpagmo -lnlopt
 
 # ---------- build type ----------
-BUILD_TYPE ?= Dev
+BUILD_TYPE ?= Release
 PGO_DIR  := build/pgo
 PROFRAW  := $(PGO_DIR)/default.profraw
 PROFDATA := $(PGO_DIR)/default.profdata
