@@ -54,8 +54,9 @@ void Engine::build_searcher() {
         auto on_info = [this](InfoMsg &&msg) { this->push_msg(std::move(msg)); };
 
         searcher = std::make_unique<Searcher>((*eval).get(), tt, time_manager, stop_requested_, on_info, search_settings);
+    } else {
+        std::cerr << "Eval not initialized. Please load a network" << std::endl;
     }
-    std::cerr << "Eval not initialized. Please load a network" << std::endl;
 }
 void Engine::set_eval(Eval::Eval &new_eval) {
     abort_search_and_wait();
@@ -72,8 +73,9 @@ void Engine::start_game() {
         tt.reset_age();
         build_searcher();
         eval.value().get().reset();
+    } else {
+        std::cerr << "Eval not initialized. Please load a network" << std::endl;
     }
-    std::cerr << "Eval not initialized. Please load a network" << std::endl;
 }
 
 void Engine::abort_search_and_wait() {
