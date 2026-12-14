@@ -57,12 +57,6 @@ int main(int argc, char *argv[]) {
     if (eval_owner == nullptr)
         eval_owner = Eval::NNUE::load_nnue_from_file(Eval::NNUE::base_nnuefile);
     if (eval_owner == nullptr) {
-        Eval::HCE::ParameterConfig cfg(settings.parameter_file);
-        eval_owner = std::make_unique<Eval::HCE::HCEval>(cfg.params);
-        if (eval_owner != nullptr)
-            std::cerr << "Warning: HCE eval loaded" << std::endl;
-    } //
-    if (eval_owner == nullptr) {
         eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
         if (eval_owner != nullptr)
             std::cerr << "Warning: Dummy eval loaded" << std::endl;
