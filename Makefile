@@ -270,8 +270,9 @@ pagmo: $(PAGMO_STAMP)
 
 # embed weights into binary
 EVALFILE     ?=
-GEN_SRC      := build/nnue_weights_embedded.cpp
-CORE_OBJ     += build/nnue_weights_embedded.o
+GEN_SRC      := $(DOBJ)/nnue_weights_embedded.cpp
+EMBED_OBJ    := $(GEN_SRC:.cpp=.o)
+CORE_OBJ     += $(EMBED_OBJ)
 WEIGHTS_HDR  := eval/nnue/weights.h
 
 .PHONY: .FORCE-nnue gen-weights
@@ -291,6 +292,10 @@ $(GEN_SRC): $(if $(EVALFILE),$(EVALFILE),) .FORCE-nnue
 		od -An -tx1 -v "$(EVALFILE)" | awk '{ for (i = 1; i <= NF; i++) { printf "0x%s,", $$i; if (++c % 16 == 0) printf "\n"; } } END { if (c % 16 != 0) printf "\n"; }' >> $@; \
 		printf '\n};\nextern const std::string_view nnue_weights{reinterpret_cast<const char*>(raw_weights), sizeof(raw_weights)};\n} // namespace Eval::NNUE\n' >> $@; \
 	fi
+
+$(EMBED_OBJ): $(GEN_SRC) | $(JSON_DIR)/json.hpp $(EIGEN_DIR)
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 # ---------- targets ----------
 .PHONY: all test runtest magic binpack tune gen-weights run clean FORCE pgo
