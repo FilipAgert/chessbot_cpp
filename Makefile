@@ -72,13 +72,13 @@ else
 endif
 
 ifeq ($(BUILD_TYPE),Release)
-  FLAGS := -Wall -std=c++23 -O3 -DNDEBUG -march=native -fopenmp $(PGO_FLAGS)
+  FLAGS := -Wall -Werror -std=c++23 -O3 -DNDEBUG -march=native -fopenmp $(PGO_FLAGS)
 else ifeq ($(BUILD_TYPE),PGO)
-  FLAGS := -Wall -std=c++23 -O3 -DNDEBUG -march=native -fopenmp -fprofile-generate=$(PROFRAW)
+  FLAGS := -Wall -Werror -std=c++23 -O3 -DNDEBUG -march=native -fopenmp -fprofile-generate=$(PROFRAW)
 else ifeq ($(BUILD_TYPE),Dev)
-  FLAGS := -DDEBUG -g -Wall -std=c++23 -O2 -march=native -fsanitize=address
+  FLAGS := -DDEBUG -Werror -g -Wall -std=c++23 -O2 -march=native -fsanitize=address
 else ifeq ($(BUILD_TYPE),Debug)
-  FLAGS := -DDEBUG -g -Wall -std=c++23 -O0 -march=native -fsanitize=address,undefined,bounds -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS -fno-omit-frame-pointer
+  FLAGS := -DDEBUG -Werror -g -Wall -std=c++23 -O0 -march=native -fsanitize=address,undefined,bounds -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS -fno-omit-frame-pointer
 else ifeq ($(BUILD_TYPE),Profile)
    FLAGS := -Wall -std=c++23 -O3 -DNDEBUG -march=native -g -fno-omit-frame-pointer -fno-optimize-sibling-calls
 else
