@@ -35,7 +35,7 @@ static KillerMoves killers_work;
 template <bool is_white>
 int movegen_benchmark::recurse_moves(Board &state, int print_depth, int curr_depth, int to_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
     if (eval)
-        int e = eval.value().get().evaluate(state);
+        (void)eval.value().get().evaluate(state);
     bool checked = state.king_checked<is_white>();
     if (curr_depth == to_depth)
         return state.get_moves<full_search, is_white>(movegen_benchmark::move_arr[curr_depth], checked);

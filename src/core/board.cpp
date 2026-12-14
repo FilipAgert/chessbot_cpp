@@ -320,7 +320,7 @@ template <bool is_white> bool Board::is_move_legal_assume_pseudolegal(const Move
 #ifndef NDEBUG
     assert(is_move_pseudolegal<is_white>(move));
     if (!is_move_legal_expensive(move) == (!is_king_check)) {
-        bool bla = is_move_pseudolegal<is_white>(move);
+        (void)is_move_pseudolegal<is_white>(move);
         std::array<Move, 218> arr;
         int n = get_moves<full_search, is_white>(arr, king_checked<is_white>());
         std::string fen = fen_from_state();
