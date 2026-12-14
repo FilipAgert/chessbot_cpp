@@ -53,7 +53,7 @@ template <typename FT, typename Net, int internal_units_to_centipawns> struct NN
             reader.expect_value("POSITION", i);
             stm.at(i) = reader.read_value<int>("WTM");
             evals.at(i) = reader.read_value<double>("EVAL");
-            reader.template read_matrix("FEATURES", features[i]);
+            reader.read_matrix("FEATURES", features[i]);
         }
         reader.expect("FEATURE_TRANSFORMER");
         feature_transformer.read(reader);
