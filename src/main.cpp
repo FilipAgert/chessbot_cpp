@@ -53,8 +53,11 @@ int main(int argc, char *argv[]) {
     SearchSettings default_search_settings;
 
     std::unique_ptr<Eval::Eval> eval_owner = Eval::NNUE::get_embedded_nnue();
-    if (eval_owner == nullptr)
+    if (eval_owner == nullptr) {
+        std::cerr << "No embedded network found. Loading default" << std::endl;
         eval_owner = Eval::NNUE::load_nnue_from_file(Eval::NNUE::base_nnuefile);
+    }
+
     if (eval_owner == nullptr) {
         eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
         if (eval_owner != nullptr)
