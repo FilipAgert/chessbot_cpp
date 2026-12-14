@@ -323,6 +323,9 @@ $(DOBJ)/$(BINPACK_SO): $(BINPACK_OBJ) $(CORE_OBJ) | $(NNUE_LOADER_STAMP)
 $(DEXE)/%$(SUFFIX): $(DOBJ)/% FORCE
 	@mkdir -p $(DEXE)
 	@cmp -s $< $@ || cp -f $< $@
+	@if [ "$(origin EXE)" != "file" ]; then \
+		cmp -s $< $(EXE) || cp -f $< $(EXE); \
+	fi
 
 FORCE:
 
