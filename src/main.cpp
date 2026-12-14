@@ -62,7 +62,6 @@ int main(int argc, char *argv[]) {
         if (eval_owner != nullptr)
             std::cerr << "Warning: HCE eval loaded" << std::endl;
     }
-    bool loaded_dummy = false;
     if (eval_owner == nullptr) {
         eval_owner = std::make_unique<Eval::Dummy::DummyEval>();
         if (eval_owner != nullptr)
