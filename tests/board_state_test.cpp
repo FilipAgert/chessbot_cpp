@@ -36,7 +36,7 @@ TEST(BoardTest, doUndoMovePromotion) {
 
     Move move = Move(NotationInterface::idx_from_string("a7"), NotationInterface::idx_from_string("a8"), PieceType(PieceType::QUEEN));
 
-    ASSERT_EQ(move.flag, moveflag::MOVEFLAG_promote_queen);
+    ASSERT_EQ(move.flag, Move::MOVEFLAG_promote_queen);
 
     RestoreMoveInfo info = board.do_move_no_flag<true>(move);
 
@@ -111,8 +111,8 @@ TEST(BoardTest, doUndoMoveEnPassant) {
 
     m1 = Move("e7e5");
     m2 = Move("d5e6");
-    m1.flag = moveflag::MOVEFLAG_pawn_double_push;
-    m2.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    m1.flag = Move::MOVEFLAG_pawn_double_push;
+    m2.flag = Move::MOVEFLAG_pawn_ep_capture;
     RestoreMoveInfo info1 = modified.do_move<false>(m1);
     RestoreMoveInfo info2 = modified.do_move<true>(m2);
     ASSERT_EQ(modified.get_num_pieces(), 3);
@@ -133,7 +133,7 @@ TEST(BoardTest, doUndoMoveEnPassantFEN) {
     Move ep_move;
     ep_move.source = NotationInterface::idx_from_string("e5");
     ep_move.target = NotationInterface::idx_from_string("d6");
-    ep_move.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    ep_move.flag = Move::MOVEFLAG_pawn_ep_capture;
 
     RestoreMoveInfo info = board.do_move<true>(ep_move);
 
@@ -217,14 +217,14 @@ TEST(BoardTest, chainedMovesCapturePromotionUndoEquality) {
     Move m1, m2, m3, m4, m5, m6;
 
     m1 = Move("e7e5");
-    m1.flag = moveflag::MOVEFLAG_pawn_double_push;
+    m1.flag = Move::MOVEFLAG_pawn_double_push;
     m2 = Move("d5e6");
-    m2.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    m2.flag = Move::MOVEFLAG_pawn_ep_capture;
     m3 = Move("g7f6");
     m4 = Move("e6e7");
     m5 = Move("f6f7");
     m6 = Move("e7e8Q");
-    m6.flag = moveflag::MOVEFLAG_promote_queen;
+    m6.flag = Move::MOVEFLAG_promote_queen;
 
     auto info1 = modified.do_move<false>(m1);
     auto info2 = modified.do_move<true>(m2);

@@ -13,7 +13,7 @@
 namespace MoveOrder {
 
 template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board) {
-    PieceType captured = move.flag != moveflag::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.target).type() : PieceType::PAWN;
+    PieceType captured = move.flag != Move::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.target).type() : PieceType::PAWN;
     PieceType moved = board.get_piece_at(move.source).type();
     PieceType piece_on_square = !move.is_promotion() ? moved : move.get_promotion();
     int16_t promoscore = move.is_promotion() ? moveorder_piecevals[move.get_promotion().v] - moveorder_piecevals[PieceType::PAWN] : 0;
@@ -21,7 +21,7 @@ template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board
 
     // SEE-loop: Start from pawns: compute atk bb. If any
     BB occupancy = (board.occupancy() ^ BitBoard::one_high(move.source)) &
-                   ~(move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? BitBoard::one_high(move.target + (is_white ? (-8) : 8)) : 0);
+                   ~(move.flag == Move::MOVEFLAG_pawn_ep_capture ? BitBoard::one_high(move.target + (is_white ? (-8) : 8)) : 0);
     BB queens = board.get_piece_bb(PieceType::QUEEN);
     BB rooks = board.get_piece_bb(PieceType::ROOK) | queens;
     BB bishops = board.get_piece_bb(PieceType::BISHOP) | queens;

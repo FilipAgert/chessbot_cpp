@@ -60,8 +60,8 @@ TEST(ZobroistTest, nullMoveHashDelta) {
     board.read_fen(NotationInterface::starting_FEN());
 
     uint64_t before = hasher.hash_board(board);
-    Move null_move(0, 0, moveflag::MOVEFLAG_null_move);
-    auto info = board.do_move<true, moveflag::MOVEFLAG_null_move>(null_move);
+    Move null_move(0, 0, Move::MOVEFLAG_null_move);
+    auto info = board.do_move<true, Move::MOVEFLAG_null_move>(null_move);
 
     uint64_t after = hasher.hash_board(board);
     EXPECT_EQ(after, before ^ hasher.delta(info.delta));
@@ -84,11 +84,11 @@ TEST(ZobroistTest, multiMoveIncrementalHashDelta) {
     // 4. Black knight move (standard piece move)
     // 5. White king move (revokes White castling rights)
     const std::array<Move, 5> moves = {{
-        Move(NotationInterface::idx_from_string("e2"), NotationInterface::idx_from_string("e4"), moveflag::MOVEFLAG_pawn_double_push),
-        Move(NotationInterface::idx_from_string("c7"), NotationInterface::idx_from_string("c5"), moveflag::MOVEFLAG_pawn_double_push),
-        Move(NotationInterface::idx_from_string("g1"), NotationInterface::idx_from_string("f3"), moveflag::MOVEFLAG_silent),
-        Move(NotationInterface::idx_from_string("b8"), NotationInterface::idx_from_string("c6"), moveflag::MOVEFLAG_silent),
-        Move(NotationInterface::idx_from_string("e1"), NotationInterface::idx_from_string("e2"), moveflag::MOVEFLAG_silent),
+        Move(NotationInterface::idx_from_string("e2"), NotationInterface::idx_from_string("e4"), Move::MOVEFLAG_pawn_double_push),
+        Move(NotationInterface::idx_from_string("c7"), NotationInterface::idx_from_string("c5"), Move::MOVEFLAG_pawn_double_push),
+        Move(NotationInterface::idx_from_string("g1"), NotationInterface::idx_from_string("f3"), Move::MOVEFLAG_silent),
+        Move(NotationInterface::idx_from_string("b8"), NotationInterface::idx_from_string("c6"), Move::MOVEFLAG_silent),
+        Move(NotationInterface::idx_from_string("e1"), NotationInterface::idx_from_string("e2"), Move::MOVEFLAG_silent),
     }};
 
     std::vector<RestoreMoveInfo> history;

@@ -573,8 +573,8 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         if (!in_check && mt <= MoveOrder::ScoreType::SEE_BAD)
             break; // do not consider bad captures.
 #ifndef NDEBUG
-        if (!(in_check || (board.get_piece_at(moveres.move.target) != Piece::NONE || moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ||
-                           moveres.move.is_promotion()))) {
+        if (!(in_check ||
+              (board.get_piece_at(moveres.move.target) != Piece::NONE || moveres.move.flag == Move::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
             picked = picker.template next<true>(gen_all);
         }
 #endif
@@ -584,7 +584,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
             int extra = piecevals[board.get_piece_at(moveres.move.target).type().v];
             extra += piecevals[moveres.move.get_promotion().v]; // doesn't detract pawn
                                                                 // value if promotion...
-            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
+            extra += moveres.move.flag == Move::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
             assert(extra > 0);
 
             // worth checking branch!
@@ -613,8 +613,8 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
     return {alpha, SearchNodeType::ub};
 }
 template <bool is_white> void Searcher::make_nullmove() {
-    Move nullmove = Move(0, 0, moveflag::MOVEFLAG_null_move);
-    RestoreMoveInfo info = board.do_move<is_white, moveflag::MOVEFLAG_null_move>(nullmove);
+    Move nullmove = Move(0, 0, Move::MOVEFLAG_null_move);
+    RestoreMoveInfo info = board.do_move<is_white, Move::MOVEFLAG_null_move>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, nullmove, board);

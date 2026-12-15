@@ -17,9 +17,9 @@ using namespace movegen;
 bool Board::is_square_empty(uint8_t square) const { return this->get_piece_at(square) == Piece::NONE; }
 
 bool Board::is_move_quiet(const Move move) const {
-    return is_square_empty(move.target) && (move.flag != moveflag::MOVEFLAG_pawn_ep_capture) && (!moveflag::is_promotion(move.flag));
+    return is_square_empty(move.target) && (move.flag != Move::MOVEFLAG_pawn_ep_capture) && (!move.is_promotion());
 }
-bool Board::is_move_capture(const Move move) const { return !(is_square_empty(move.target) && (move.flag != moveflag::MOVEFLAG_pawn_ep_capture)); }
+bool Board::is_move_capture(const Move move) const { return !(is_square_empty(move.target) && (move.flag != Move::MOVEFLAG_pawn_ep_capture)); }
 void Board::clear_board() {
     for (size_t i = 0; i < 64; i++) {
         this->game_board[i] = Piece::NONE;
@@ -323,7 +323,7 @@ template <bool is_white> bool Board::is_move_legal_assume_pseudolegal(const Move
         int n = get_moves<full_search, is_white>(arr, king_checked<is_white>());
         std::string fen = fen_from_state();
         Display_board();
-        std::cerr << "moveflag: " << move.flag << std::endl;
+        std::cerr << "Move: " << move.flag << std::endl;
         for (int i = 0; i < n; ++i) {
             const Move &generated = arr[i];
 
@@ -353,7 +353,7 @@ template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
 
     switch (move.flag) {
 
-    case moveflag::MOVEFLAG_silent:
+    case Move::MOVEFLAG_silent:
         if (piece.type() == PieceType::PAWN) {
             if (NotationInterface::row(move.target) != (get_pawn_promote_rank<is_white>()) && (!en_passant_square || move.target != en_passant_square) &&
                 std::abs(static_cast<int>(move.target) - static_cast<int>(move.source)) != 16 &&
@@ -366,7 +366,7 @@ template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
             if ((move.source == friendly_longsq) || (move.source == friendly_shortsq))
                 return false;
         } else if (piece.type() == PieceType::KING) {
-            uint8_t kingstart = get_castle_from_sq<is_white, PieceType::KING, moveflag::MOVEFLAG_short_castling>();
+            uint8_t kingstart = get_castle_from_sq<is_white, PieceType::KING, Move::MOVEFLAG_short_castling>();
             if (kingstart == move.source)
                 return false;
         }
@@ -375,51 +375,51 @@ template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
             return true;
 
         break;
-    case moveflag::MOVEFLAG_pawn_double_push:
+    case Move::MOVEFLAG_pawn_double_push:
         if (piece.type() == PieceType::PAWN && NotationInterface::row(move.source) == get_pawn_pre_promote_rank<!is_white>() &&
             (target_bb & movegen::pawn_forward_moves<is_white>(source_bb, occupancy()))) {
             return true;
         }
         break;
-    case moveflag::MOVEFLAG_pawn_ep_capture:
+    case Move::MOVEFLAG_pawn_ep_capture:
         if (piece.type() == PieceType::PAWN && en_passant_square &&
             (target_bb & movegen::pawn_attack_moves<is_white>(source_bb, 0, BitBoard::one_high(en_passant_square))))
             return true;
         break;
-    case moveflag::MOVEFLAG_promote_queen:
+    case Move::MOVEFLAG_promote_queen:
         [[fallthrough]];
-    case moveflag::MOVEFLAG_promote_bishop:
+    case Move::MOVEFLAG_promote_bishop:
         [[fallthrough]];
-    case moveflag::MOVEFLAG_promote_knight:
+    case Move::MOVEFLAG_promote_knight:
         [[fallthrough]];
-    case moveflag::MOVEFLAG_promote_rook:
+    case Move::MOVEFLAG_promote_rook:
         if (piece.type() == PieceType::PAWN && NotationInterface::row(move.source) == get_pawn_pre_promote_rank<is_white>() &&
             // check it actually can go there...
             (target_bb & movegen::pawn_moves<is_white>(source_bb, occupancy<is_white>(), occupancy<!is_white>(), 0))) {
             return true;
         }
         break;
-    case moveflag::MOVEFLAG_long_castling:
+    case Move::MOVEFLAG_long_castling:
         [[fallthrough]];
-    case moveflag::MOVEFLAG_short_castling:
+    case Move::MOVEFLAG_short_castling:
         if (piece.type() == PieceType::KING &&
             (target_bb & movegen::king_castle_moves(source_bb, occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
             return true;
         }
         break;
-    case moveflag::MOVEFLAG_remove_all_castle:
+    case Move::MOVEFLAG_remove_all_castle:
         if (piece.type() == PieceType::KING && (target_bb & movegen::king_atk_bb(source_bb))) {
             return true;
         }
         break;
-    case moveflag::MOVEFLAG_remove_short_castle:
+    case Move::MOVEFLAG_remove_short_castle:
         [[fallthrough]];
-    case moveflag::MOVEFLAG_remove_long_castle:
+    case Move::MOVEFLAG_remove_long_castle:
         if (piece.type() == PieceType::ROOK && (target_bb & movegen::rook_atk(move.source, occupancy()))) {
             return true;
         }
         break;
-    case moveflag::MOVEFLAG_null_move:
+    case Move::MOVEFLAG_null_move:
         assert(false && "Should not be here");
         break;
     default:
