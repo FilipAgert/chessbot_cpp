@@ -69,7 +69,7 @@ PieceType Piece::type() const { return static_cast<PieceType::Value>(v & piece_m
 
 bool Piece::is_piece() const { return v > 0; }
 char Piece::to_char() const {
-    const std::string symbols = " KQRNBP  kqrnbp";
+    const std::string symbols = " kqrnbp  KQRNBP";
     return symbols[v];
 }
 Piece Piece::from_character(char c) {
