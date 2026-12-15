@@ -15,6 +15,7 @@ struct PieceType {
     char to_char() const;
     std::string to_string() const;
     static constexpr std::array<Value, 6> ALL = {KING, QUEEN, ROOK, KNIGHT, BISHOP, PAWN};
+    static constexpr std::array<Value, 4> PROMOS = {QUEEN, ROOK, KNIGHT, BISHOP};
 };
 
 struct Piece {

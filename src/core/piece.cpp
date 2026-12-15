@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
-using namespace pieces;
 char PieceType::to_char() const {
     switch (v) {
     case KING:
