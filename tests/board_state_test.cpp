@@ -256,17 +256,17 @@ TEST(BoardTest, enPassantSquare) {
     Move move;
     move.source = NotationInterface::idx_from_string("a2");
     move.target = NotationInterface::idx_from_string("a4");
-    auto info = board.do_move_no_flag<true>(move);
+    (void)board.do_move_no_flag<true>(move);
     ASSERT_EQ(board.get_en_passant_square(), NotationInterface::idx_from_string("a3"));
     ASSERT_TRUE(board.get_en_passant());
 
     move.source = NotationInterface::idx_from_string("a7");
     move.target = NotationInterface::idx_from_string("a5");
-    auto info2 = board.do_move_no_flag<false>(move);
+    (void)board.do_move_no_flag<false>(move);
     ASSERT_TRUE(board.get_en_passant());
     ASSERT_EQ(board.get_en_passant_square(), NotationInterface::idx_from_string("a6"));
 
     move = Move("b7b6");
-    auto info3 = board.do_move_no_flag<true>(move);
+    (void)board.do_move_no_flag<true>(move);
     ASSERT_FALSE(board.get_en_passant());
 }

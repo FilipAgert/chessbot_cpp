@@ -1,3 +1,4 @@
+#include "config.h"
 #include "core/board.h"
 #include "eval/nnue/architectures.h"
 #include "eval/nnue/feature_transformer.h"
@@ -5,6 +6,7 @@
 #include "eval/nnue/nnueval.h"
 #include "interface/engine.h"
 #include "movegen.h"
+#include "searcher.h"
 #include <fstream>
 #include <gtest/gtest.h>
 #include <limits>
@@ -127,8 +129,8 @@ TEST(NNUE, QuantizedForwardPassCloseSmall) {
     quant_net.feature_transformer.refresh(quant_acc, board);
 
     // 4. Forward pass through both networks and assert outputs are close
-    const auto float_out = float_net.evaluate(float_acc); // or forward(float_acc)
-    const auto quant_out = quant_net.evaluate(quant_acc); // or forward(quant_acc)
+    const auto float_out = float_net.evaluate(float_acc, true); // or forward(float_acc)
+    const auto quant_out = quant_net.evaluate(quant_acc, true); // or forward(quant_acc)
 
     // Quantization introduces rounding error across layers, so use a realistic tolerance
     EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 1);
@@ -189,8 +191,8 @@ TEST(NNUE, QuantizedForwardPassClose) {
     quant_net.feature_transformer.refresh(quant_acc, board);
 
     // 4. Forward pass through both networks and assert outputs are close
-    const auto float_out = float_net.evaluate(float_acc); // or forward(float_acc)
-    const auto quant_out = quant_net.evaluate(quant_acc); // or forward(quant_acc)
+    const auto float_out = float_net.evaluate(float_acc, true); // or forward(float_acc)
+    const auto quant_out = quant_net.evaluate(quant_acc, true); // or forward(quant_acc)
 
     // Quantization introduces rounding error across layers, so use a realistic tolerance
     EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 1);
@@ -248,7 +250,7 @@ TEST(NNUE, EvaluateAfterGuiMove) {
     }
     NetworkReader reader(file);
     NNUEval eval = NNUEval::template create<Network1::Net>(reader);
-    Engine engine(ConfigSettings{}, eval);
+    Engine engine(ConfigSettings{}, SearchSettings{}, eval);
 
     ASSERT_TRUE(engine.set_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
     engine.gui_make_move(Move("e2e4"));

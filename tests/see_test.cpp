@@ -112,7 +112,7 @@ template <bool is_white> void verify_see_on_fen(const std::string &fen) {
         auto [score_ref, quiet_ref] = MoveOrder::see<is_white>(m, board);
         auto [score_bb, quiet_bb] = MoveOrder::see_bb<is_white>(m, board);
         if (score_ref != score_bb) {
-            auto bla = MoveOrder::see_bb<is_white>(m, board);
+            (void)MoveOrder::see_bb<is_white>(m, board);
             std::cerr << "MISMATCH on FEN: " << fen << "\n"
                       << "Move: " << m.toString() << "\n"
                       << "see (ref): " << score_ref << " vs see_bb: " << score_bb << "\n";
