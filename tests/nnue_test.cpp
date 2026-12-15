@@ -6,6 +6,7 @@
 #include "eval/nnue/nnueval.h"
 #include "interface/engine.h"
 #include "movegen.h"
+#include "nnue/implemented.h"
 #include "searcher.h"
 #include <fstream>
 #include <gtest/gtest.h>
@@ -198,29 +199,13 @@ TEST(NNUE, QuantizedForwardPassClose) {
     EXPECT_NEAR(static_cast<double>(float_out), static_cast<double>(quant_out), 1);
 }
 
-TEST(NNUE, TestReadPython) {
-    Network1::Net net;
-    std::string path = "tools/nnue_training/model1.dat";
-    std::ifstream file(path, std::ios::in);
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to open file: " + std::string(path));
-    }
-    NetworkReader reader(file);
-    ASSERT_NO_THROW(net.read(reader));
-}
-
 TEST(NNUE, TestUpdateMove) {
-    std::string path = "tools/nnue_training/model1.dat";
-    std::ifstream file(path, std::ios::in);
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to open file: " + std::string(path));
-    }
-    NetworkReader reader(file);
-    NNUEval eval = NNUEval::template create<Network1::Net>(reader);
+
+    std::unique_ptr<NNUEval> eval = load_nnue_from_file(base_nnuefile);
     for (int d = 1; d < 20; d++) {
         Board board("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-        eval.init(board);
-        int evalpre = eval.evaluate(board);
+        eval->init(board);
+        int evalpre = eval->evaluate(board);
         bool w = true;
         for (int i = 0; i < d; i++) {
             std::array<Move, 256> work;
@@ -228,15 +213,15 @@ TEST(NNUE, TestUpdateMove) {
             w ? board.get_moves<full_search, true>(work, checked) : board.get_moves<full_search, false>(work, checked);
             RestoreMoveInfo info = w ? board.do_move_no_flag<true>(work[0]) : board.do_move_no_flag<false>(work[0]);
 
-            ASSERT_NO_FATAL_FAILURE(eval.push_move(info.delta, work[0], board));
+            ASSERT_NO_FATAL_FAILURE(eval->push_move(info.delta, work[0], board));
 
             w = !w;
         }
-        int evalpost = eval.evaluate(board);
+        int evalpost = eval->evaluate(board);
         Board board2(board.fen_from_state());
         eval.reset();
-        eval.init(board2);
-        int evalrefresh = eval.evaluate(board2);
+        eval->init(board2);
+        int evalrefresh = eval->evaluate(board2);
         ASSERT_NE(evalpre, evalpost);
         ASSERT_EQ(evalrefresh, evalpost);
     }
@@ -249,10 +234,10 @@ TEST(NNUE, EvaluateAfterGuiMove) {
         throw std::runtime_error("Failed to open file: " + std::string(path));
     }
     NetworkReader reader(file);
-    NNUEval eval = NNUEval::template create<Network1::Net>(reader);
-    Engine engine(ConfigSettings{}, SearchSettings{}, eval);
+    auto eval = load_nnue_from_file(base_nnuefile);
+    Engine engine(ConfigSettings{}, SearchSettings{}, *eval);
 
     ASSERT_TRUE(engine.set_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
     engine.gui_make_move(Move("e2e4"));
-    EXPECT_NO_THROW(eval.evaluate(engine.get_board()));
+    EXPECT_NO_THROW(eval->evaluate(engine.get_board()));
 }
