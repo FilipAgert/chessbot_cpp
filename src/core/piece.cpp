@@ -1,11 +1,10 @@
 // Copyright 2025 Filip Agert
 #include "core/piece.h"
+#include "color.h"
 #include <cstdint>
 #include <stdexcept>
 #include <string>
 using namespace pieces;
-PieceType::PieceType(Value v) : v(v) {}
-
 char PieceType::to_char() const {
     switch (v) {
     case KING:
@@ -24,75 +23,56 @@ char PieceType::to_char() const {
         return '0';
     }
 }
-
-const std::string Piece::white_pieces = "KQRNBP";
-const std::string Piece::black_pieces = "kqrnbp";
-const std::string Piece::all_piece_symbols = " kqrnbp wKQRNBP bkqrnbp";
-char Piece::get_char() const { return all_piece_symbols[value]; }
-char Piece::get_char_lc() const { return all_piece_symbols[this->get_type()]; }
-
-Piece::Piece(char c) {
-    uint8_t color = piece_col_from_char(c);
-    uint8_t type = piece_type_from_char(c);
-    this->value = (color | type);
-}
-
-uint8_t Piece::piece_col_from_char(char c) {
-    if (Piece::piece_type_from_char(c) == none) { // First check if the character is a valid Piece
-        return none;
-    }
-
-    if (c >= 'A' && c <= 'Z') {
-        return white;
-    } else if (c >= 'a' && c <= 'z') {
-        return black;
-    }
-    return none; // Return none if the character is not a valid Piece
-}
-
-std::string Piece::str_from_piece_type(uint8_t p) {
-    if (p == king)
+std::string PieceType::to_string() const {
+    switch (v) {
+    case KING:
         return "king";
-    if (p == queen)
+    case QUEEN:
         return "queen";
-    if (p == rook)
+    case ROOK:
         return "rook";
-    if (p == knight)
+    case KNIGHT:
         return "knight";
-    if (p == pawn)
-        return "pawn";
-    if (p == bishop)
+    case BISHOP:
         return "bishop";
-    throw std::runtime_error("Invalid piece type.");
-}
-uint8_t Piece::piece_type_from_str(std::string s) {
-    if (s == "king")
-        return king;
-    if (s == "queen")
-        return queen;
-    if (s == "rook")
-        return rook;
-    if (s == "knight")
-        return knight;
-    if (s == "bishop")
-        return bishop;
-    if (s == "pawn")
-        return pawn;
-    return none;
-}
-uint8_t Piece::piece_type_from_char(char c) {
-    if (c == 'K' || c == 'k') {
-        return king;
-    } else if (c == 'Q' || c == 'q') {
-        return queen;
-    } else if (c == 'R' || c == 'r') {
-        return rook;
-    } else if (c == 'N' || c == 'n') {
-        return knight;
-    } else if (c == 'B' || c == 'b') {
-        return bishop;
-    } else if (c == 'P' || c == 'p') {
-        return pawn;
+    case PAWN:
+        return "pawn";
+    case NONE:
+        return "none";
     }
-    return none; // Return none if the character is not a valid Piece
 }
+PieceType::PieceType(Value v) : v(v) {}
+PieceType::PieceType(std::string s) {
+    if (s == "king")
+        v = KING;
+    else if (s == "queen")
+        v = QUEEN;
+    else if (s == "rook")
+        v = ROOK;
+    else if (s == "bishop")
+        v = BISHOP;
+    else if (s == "knight")
+        v = KNIGHT;
+    else if (s == "pawn")
+        v = PAWN;
+    else if (s == "none")
+        v = NONE;
+    else
+        throw std::runtime_error("String not accepted " + s);
+}
+Color Piece::color() const {
+    if (v > 7)
+        return Color::WHITE;
+    else if (v > 0)
+        return Color::BLACK;
+    throw std::runtime_error("This piece has no color.");
+}
+PieceType Piece::type() const { return static_cast<PieceType::Value>(v & piece_mask); }
+
+bool Piece::is_piece() const { return v > 0; }
+char Piece::to_char() const {
+    const std::string symbols = " KQRNBP  kqrnbp";
+    return symbols[v];
+}
+Piece::Piece(Value v) : v(v) {}
+Piece::Piece(PieceType type, Color color) : v(static_cast<Value>(static_cast<uint8_t>(type.v) | (static_cast<uint8_t>(color.v) << 3))) {}
