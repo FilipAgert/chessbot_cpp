@@ -5,10 +5,15 @@
 #include "core/integer_representation.h"
 
 #include <cstdint> // for int8_t, uint8_t
-#include <iostream>
 #include <string>
 
-#define Piece_t uint8_t
+struct PieceType {
+    enum Value : uint8_t { NONE = 0, KING = 1, QUEEN = 2, ROOK = 3, KNIGHT = 4, BISHOP = 5, PAWN = 6 };
+    Value v;
+
+    PieceType(Value v);
+    char to_char() const;
+};
 
 struct Piece {
   protected:

@@ -4,6 +4,27 @@
 #include <stdexcept>
 #include <string>
 using namespace pieces;
+PieceType::PieceType(Value v) : v(v) {}
+
+char PieceType::to_char() const {
+    switch (v) {
+    case KING:
+        return 'K';
+    case QUEEN:
+        return 'Q';
+    case ROOK:
+        return 'R';
+    case KNIGHT:
+        return 'N';
+    case BISHOP:
+        return 'B';
+    case PAWN:
+        return 'P';
+    case NONE:
+        return '0';
+    }
+}
+
 const std::string Piece::white_pieces = "KQRNBP";
 const std::string Piece::black_pieces = "kqrnbp";
 const std::string Piece::all_piece_symbols = " kqrnbp wKQRNBP bkqrnbp";
