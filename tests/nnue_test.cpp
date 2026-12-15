@@ -219,7 +219,7 @@ TEST(NNUE, TestUpdateMove) {
         }
         int evalpost = eval->evaluate(board);
         Board board2(board.fen_from_state());
-        eval.reset();
+        eval->reset();
         eval->init(board2);
         int evalrefresh = eval->evaluate(board2);
         ASSERT_NE(evalpre, evalpost);
