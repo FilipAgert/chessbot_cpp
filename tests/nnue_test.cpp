@@ -228,12 +228,6 @@ TEST(NNUE, TestUpdateMove) {
 }
 
 TEST(NNUE, EvaluateAfterGuiMove) {
-    std::string path = "tools/nnue_training/model1.dat";
-    std::ifstream file(path, std::ios::in);
-    if (!file.is_open()) {
-        throw std::runtime_error("Failed to open file: " + std::string(path));
-    }
-    NetworkReader reader(file);
     auto eval = load_nnue_from_file(base_nnuefile);
     Engine engine(ConfigSettings{}, SearchSettings{}, *eval);
 
