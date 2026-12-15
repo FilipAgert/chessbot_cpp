@@ -2,8 +2,6 @@
 #ifndef PIECE_H
 #define PIECE_H
 
-#include "core/integer_representation.h"
-
 #include "core/color.h"
 #include <array>
 #include <cstdint> // for int8_t, uint8_t
