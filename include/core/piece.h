@@ -10,7 +10,7 @@ struct PieceType {
     enum Value : uint8_t { NONE = 0, KING = 1, QUEEN = 2, ROOK = 3, KNIGHT = 4, BISHOP = 5, PAWN = 6 };
     Value v;
 
-    PieceType(Value v);
+    constexpr PieceType(Value v) : v(v) {}
     PieceType(std::string s);
     char to_char() const;
     std::string to_string() const;
@@ -34,11 +34,12 @@ struct Piece {
         WHITE_BISHOP = 13,
         WHITE_PAWN = 14
     };
-    const uint8_t piece_mask = 0b111;
+    static const uint8_t piece_mask = 0b111;
 
     Value v;
     Piece(Value v);
     Piece(PieceType type, Color color);
+    static Piece from_character(char c);
     Color color() const;
     PieceType type() const;
     bool is_piece() const;

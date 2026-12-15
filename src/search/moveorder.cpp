@@ -11,22 +11,6 @@
 #include <algorithm>
 #include <array>
 namespace MoveOrder {
-template <bool is_white> int16_t see(int to, Board &board) {
-    // here: Gather all friendly pieces which can attack this one.
-    std::optional<Move> move = board.get_smallest_attacking_move<is_white, pieces::pawn>(to);
-    int16_t value = 0;
-    if (move) {
-        assert(move.value().is_valid());
-        RestoreMoveInfo info = board.do_move<is_white>(move.value());
-
-        uint8_t captured = move.value().flag != moveflag::MOVEFLAG_pawn_ep_capture ? info.captured : pieces::pawn;
-        assert(info.captured <= 6);
-        int16_t promoscore = move.value().is_promotion() ? moveorder_piecevals[move.value().get_promotion()] - moveorder_piecevals[pieces::pawn] : 0;
-        value = std::max(0, moveorder_piecevals[captured] + promoscore - see<!is_white>(to, board));
-        board.undo_move<is_white>(info, move.value());
-    }
-    return value;
-}
 
 template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board) {
     uint8_t captured = move.flag != moveflag::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.target).get_type() : pieces::pawn;

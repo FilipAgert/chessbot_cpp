@@ -3,9 +3,8 @@
 #define MOVE_H
 #include "core/notation_interface.h"
 #include "core/piece.h"
-#include "integer_representation.h"
-
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 using Flag_t = uint16_t;
 namespace moveflag {
@@ -32,16 +31,19 @@ inline constexpr bool is_promotion(Flag_t flag) {
     return ((flag == MOVEFLAG_promote_queen) || (flag == MOVEFLAG_promote_bishop) || (flag == MOVEFLAG_promote_knight) || (flag == MOVEFLAG_promote_rook));
 }
 inline constexpr bool is_castle(Flag_t flag) { return (flag & (MOVEFLAG_short_castling | MOVEFLAG_long_castling)); }
-template <Flag_t flag> inline constexpr Piece_t promotion_flag() {
+template <Flag_t flag> static inline constexpr PieceType promotion_flag() {
     static_assert(is_promotion<flag>());
     if constexpr (flag == MOVEFLAG_promote_queen) {
-        return pieces::queen;
+        return PieceType::QUEEN;
     } else if constexpr (flag == MOVEFLAG_promote_bishop) {
-        return pieces::bishop;
+        return PieceType::BISHOP;
     } else if constexpr (flag == MOVEFLAG_promote_knight) {
-        return pieces::knight;
+        return PieceType::KNIGHT;
     } else if constexpr (flag == MOVEFLAG_promote_rook)
-        return pieces::rook;
+        return PieceType::ROOK;
+    else {
+        static_assert(flag != flag);
+    }
 }
 } // namespace moveflag
 struct Move {
@@ -50,16 +52,16 @@ struct Move {
     uint16_t target : 6 = 0;
 
     inline constexpr bool is_promotion() const { return moveflag::is_promotion(flag); }
-    inline constexpr Piece_t get_promotion() const {
+    inline constexpr PieceType get_promotion() const {
         if (flag == moveflag::MOVEFLAG_promote_queen)
-            return pieces::queen;
+            return PieceType::QUEEN;
         else if (flag == moveflag::MOVEFLAG_promote_knight)
-            return pieces::knight;
+            return PieceType::KNIGHT;
         else if (flag == moveflag::MOVEFLAG_promote_rook)
-            return pieces::rook;
+            return PieceType::ROOK;
         else if (flag == moveflag::MOVEFLAG_promote_bishop)
-            return pieces::bishop;
-        return pieces::none;
+            return PieceType::BISHOP;
+        return PieceType::NONE;
     }
     inline constexpr bool is_castle() const { return moveflag::is_castle(flag); }
 
@@ -71,19 +73,22 @@ struct Move {
         this->source = source;
         this->target = target;
         if (move_str.length() == 5) {
-            switch (Piece::piece_type_from_char(move_str[4])) {
-            case pieces::queen:
+            switch (Piece::from_character(move_str[4]).type().v) {
+            case PieceType::QUEEN:
                 this->flag = moveflag::MOVEFLAG_promote_queen;
                 break;
-            case pieces::knight:
+            case PieceType::KNIGHT:
                 this->flag = moveflag::MOVEFLAG_promote_knight;
                 break;
-            case pieces::rook:
+            case PieceType::ROOK:
                 this->flag = moveflag::MOVEFLAG_promote_rook;
                 break;
-            case pieces::bishop:
+            case PieceType::BISHOP:
                 this->flag = moveflag::MOVEFLAG_promote_bishop;
                 break;
+
+            default:
+                throw std::runtime_error("This promotion should not be possibe");
             }
         }
     }
@@ -93,20 +98,23 @@ struct Move {
         this->flag = 0;
     }
     constexpr Move(uint8_t from, uint8_t to, Flag_t flagval) : Move(from, to) { this->flag = flagval; }
-    constexpr Move(uint8_t from, uint8_t to, Piece promo) : Move(from, to) {
-        switch (promo.get_type()) {
-        case (pieces::queen):
+    constexpr Move(uint8_t from, uint8_t to, PieceType promo) : Move(from, to) {
+        switch (promo.v) {
+        case (PieceType::QUEEN):
             this->flag = moveflag::MOVEFLAG_promote_queen;
             break;
-        case (pieces::knight):
+        case (PieceType::KNIGHT):
             this->flag = moveflag::MOVEFLAG_promote_knight;
             break;
-        case (pieces::rook):
+        case (PieceType::ROOK):
             this->flag = moveflag::MOVEFLAG_promote_rook;
             break;
-        case (pieces::bishop):
+        case (PieceType::BISHOP):
             this->flag = moveflag::MOVEFLAG_promote_bishop;
             break;
+
+        default:
+            throw std::runtime_error("This is an invalid promotion");
         }
     }
     std::string toString() const {

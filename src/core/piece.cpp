@@ -40,7 +40,6 @@ std::string PieceType::to_string() const {
         return "none";
     }
 }
-PieceType::PieceType(Value v) : v(v) {}
 PieceType::PieceType(std::string s) {
     if (s == "king")
         v = KING;
@@ -72,6 +71,29 @@ bool Piece::is_piece() const { return v > 0; }
 char Piece::to_char() const {
     const std::string symbols = " KQRNBP  kqrnbp";
     return symbols[v];
+}
+Piece from_character(char c) {
+    constexpr char a = 'b';
+    Color col = c >= 'a' ? Color::BLACK : Color::WHITE;
+    constexpr char dist = 'a' - 'A';
+    const char upper = (col.v == Color::BLACK) ? c - dist : c;
+    PieceType type = PieceType::NONE;
+
+    if (upper == 'K')
+        type = PieceType::KING;
+    else if (upper == 'Q')
+        type = PieceType::QUEEN;
+    else if (upper == 'N')
+        type = PieceType::KNIGHT;
+    else if (upper == 'R')
+        type = PieceType::ROOK;
+    else if (upper == 'B')
+        type = PieceType::BISHOP;
+    else if (upper == 'P')
+        type = PieceType::PAWN;
+    else
+        throw std::runtime_error("Unknown character:");
+    return Piece(type, col);
 }
 Piece::Piece(Value v) : v(v) {}
 Piece::Piece(PieceType type, Color color) : v(static_cast<Value>(static_cast<uint8_t>(type.v) | (static_cast<uint8_t>(color.v) << 3))) {}
