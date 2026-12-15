@@ -41,16 +41,16 @@ struct History {
     History();
     void reset_history();
 
-    template <bool is_white> inline int16_t get(Piece_t piece, uint8_t to) const {
+    template <bool is_white> inline int16_t get(PieceType piece, uint8_t to) const {
         const HistoryArr &h = arr<is_white>();
-        assert(piece > 0 && piece <= 6);
-        return h[piece - 1][to];
+        assert(piece.v > 0 && piece.v <= 6);
+        return h[piece.v - 1][to];
     }
 
-    template <bool is_white> inline void update(Piece_t piece, uint8_t to, int bonus) {
+    template <bool is_white> inline void update(PieceType piece, uint8_t to, int bonus) {
         HistoryArr &h = arr<is_white>();
         int16_t clamped_bonus = std::clamp<int16_t>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        assert(piece > 0 && piece <= 6);
-        h[piece - 1][to] += clamped_bonus - h[piece - 1][to] * abs(clamped_bonus) / MAX_HISTORY;
+        assert(piece.v > 0 && piece.v <= 6);
+        h[piece.v - 1][to] += clamped_bonus - h[piece.v - 1][to] * abs(clamped_bonus) / MAX_HISTORY;
     }
 };

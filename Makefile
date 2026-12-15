@@ -7,7 +7,6 @@ DEXE  := bin
 EXE       ?= filipbot
 TEST_EXE  := testsuite
 MAGIC_EXE := gen_magics
-TEXEL_EXE := tune
 BINPACK_SO:=libbinpack_load.so
 BINPACK_SRC:=$(DSRC)/tools/load_binpack.cpp
 
@@ -112,7 +111,7 @@ PROFTOOL := $(shell \
     ls -1 /usr/lib/llvm-*/bin/llvm-profdata /usr/bin/llvm-profdata-* /opt/homebrew/opt/llvm/bin/llvm-profdata 2>/dev/null | sort -V | tail -n1 \
 )
 INC_DIRS := $(shell find $(DINC) -type d)
-CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -Ilibraries -I$(EIGEN_DIR)
+CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -isystem libraries -isystem -I$(EIGEN_DIR)
 CXXFLAGS := $(FLAGS)
 LDFLAGS  := $(FLAGS)
 LIBS     := -pthread
@@ -141,10 +140,9 @@ $(DOBJ)/src/interface/uci_interface.o: $(BUILD_META_FILE)
 # ---------- source discovery ----------
 MAIN_SRC  := $(DSRC)/main.cpp
 MAGIC_SRC := $(DSRC)/tools/gen_magic_nums.cpp
-TEXEL_SRC := $(shell find $(DSRC)/texel -name '*.cpp' 2>/dev/null)
 
 ALL_SRC   := $(shell find $(DSRC) -name '*.cpp')
-CORE_SRC  := $(filter-out $(MAIN_SRC) $(MAGIC_SRC) $(TEXEL_SRC) $(BINPACK_SRC),$(ALL_SRC))
+CORE_SRC  := $(filter-out $(MAIN_SRC) $(MAGIC_SRC) $(BINPACK_SRC),$(ALL_SRC))
 TEST_SRC  := $(shell find $(DTEST) -name '*.cpp')
 
 # src/a/b.cpp -> build/<type>/src/a/b.o
@@ -153,22 +151,12 @@ to_obj = $(patsubst %.cpp,$(DOBJ)/%.o,$(1))
 CORE_OBJ  := $(call to_obj,$(CORE_SRC))
 MAIN_OBJ  := $(call to_obj,$(MAIN_SRC))
 MAGIC_OBJ := $(call to_obj,$(MAGIC_SRC))
-TEXEL_OBJ := $(call to_obj,$(TEXEL_SRC))
 TEST_OBJ  := $(call to_obj,$(TEST_SRC))
 BINPACK_OBJ = $(call to_obj,$(BINPACK_SRC))
 
 
-ALL_OBJ := $(CORE_OBJ) $(MAIN_OBJ) $(MAGIC_OBJ) $(TEXEL_OBJ) $(TEST_OBJ)
+ALL_OBJ := $(CORE_OBJ) $(MAIN_OBJ) $(MAGIC_OBJ) $(TEST_OBJ)
 $(ALL_OBJ): | $(JSON_DIR)/json.hpp $(EIGEN_DIR)
-# add eigen include only to texel objects.
-$(TEXEL_OBJ): CPPFLAGS += \
-	-I$(EIGEN_DIR) \
-	-I$(ARGPARSE_DIR) \
-	-I$(PAGMO_INCLUDE) \
-	-I$(NLOPT_INCLUDE) \
-	-fpermissive
-
-$(TEXEL_OBJ): | $(EIGEN_DIR) $(ARGPARSE_DIR) $(PAGMO_STAMP)
 
 $(EIGEN_DIR):
 	@echo "Downloading Eigen header-only library..."
@@ -309,8 +297,6 @@ $(DOBJ)/$(EXE): $(CORE_OBJ) $(MAIN_OBJ)
 $(DOBJ)/$(MAGIC_EXE): $(CORE_OBJ) $(MAGIC_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS)
 
-$(DOBJ)/$(TEXEL_EXE): $(CORE_OBJ) $(TEXEL_OBJ) | $(PAGMO_STAMP)
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(PAGMO_LIBS)
 
 $(DOBJ)/$(TEST_EXE): $(CORE_OBJ) $(TEST_OBJ)
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LIBS) $(TEST_LIBS)
@@ -361,11 +347,10 @@ filter ?= *
 
 test: $(DEXE)/$(TEST_EXE)$(SUFFIX)
 magic: $(DEXE)/$(MAGIC_EXE)$(SUFFIX)
-tune: $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
 binpack: $(DOBJ)/$(BINPACK_SO)
 
 clean:
-	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX)
+	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(SUFFIX)
 clean_all:
-	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(DEXE)/$(TEXEL_EXE)$(SUFFIX) libraries
+	rm -rf build $(DEXE)/$(EXE)$(SUFFIX) $(DEXE)/$(TEST_EXE)$(SUFFIX) $(DEXE)/$(MAGIC_EXE)$(SUFFIX) $(SUFFIX) libraries
 

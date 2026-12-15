@@ -8,12 +8,14 @@
 #include <string>
 struct PieceType {
     enum Value : uint8_t { NONE = 0, KING = 1, QUEEN = 2, ROOK = 3, KNIGHT = 4, BISHOP = 5, PAWN = 6 };
-    Value v;
+    Value v = NONE;
 
     constexpr PieceType(Value v) : v(v) {}
+    constexpr PieceType() : v(NONE) {}
     PieceType(std::string s);
     char to_char() const;
     std::string to_string() const;
+    auto operator<=>(const PieceType &) const = default;
     static constexpr std::array<Value, 6> ALL = {KING, QUEEN, ROOK, KNIGHT, BISHOP, PAWN};
     static constexpr std::array<Value, 4> PROMOS = {QUEEN, ROOK, KNIGHT, BISHOP};
 };
@@ -35,9 +37,11 @@ struct Piece {
         WHITE_PAWN = 14
     };
     static const uint8_t piece_mask = 0b111;
-
+    auto operator<=>(const Piece &) const = default;
     Value v;
-    Piece(Value v);
+    constexpr Piece(Value v) : v(v) {}
+    constexpr Piece() : v(NONE) {}
+
     Piece(PieceType type, Color color);
     static Piece from_character(char c);
     Color color() const;

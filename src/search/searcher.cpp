@@ -5,6 +5,7 @@
 #include "killers.h"
 #include "move.h"
 #include "moveorder.h"
+#include "piece.h"
 #include "search/TT.h"
 #include "search/time_manager.h"
 #include <algorithm>
@@ -17,14 +18,15 @@ constexpr int MATE_BOUND = Eval::MATE_SCORE - 256; // anything beyond this is a 
 static constexpr std::array<int, 7> piecevals = {0, 0, 900, 500, 300, 300, 100};
 
 template <bool is_white> bool delta_futility_pruning(int standing_pat, int alpha, int threshhold, const Board &board) {
-    Piece_t most_valuable_piece = board.get_piece_bb<!is_white>(pieces::queen) > 0
-                                      ? pieces::queen
-                                      : (board.get_piece_bb<!is_white>(pieces::rook) > 0                                                       ? pieces::rook
-                                         : (board.get_piece_bb<!is_white>(pieces::bishop) | board.get_piece_bb<!is_white>(pieces::knight)) > 0 ? pieces::bishop
-                                                                                                                                               : pieces::pawn);
-    int big_delta = piecevals[most_valuable_piece] + threshhold;
+    PieceType most_valuable_piece =
+        board.get_piece_bb<!is_white>(PieceType::QUEEN) > 0
+            ? PieceType::QUEEN
+            : (board.get_piece_bb<!is_white>(PieceType::ROOK) > 0                                                          ? PieceType::ROOK
+               : (board.get_piece_bb<!is_white>(PieceType::BISHOP) | board.get_piece_bb<!is_white>(PieceType::KNIGHT)) > 0 ? PieceType::BISHOP
+                                                                                                                           : PieceType::PAWN);
+    int big_delta = piecevals[most_valuable_piece.v] + threshhold;
     if (board.has_pawn_promotion<is_white>()) {
-        big_delta += piecevals[pieces::queen] - piecevals[pieces::pawn];
+        big_delta += piecevals[PieceType::QUEEN] - piecevals[PieceType::PAWN];
     }
     return standing_pat + big_delta < alpha;
 }
@@ -67,7 +69,7 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     must_finish_search = false;
 
     // search
-    bool is_white = board.get_turn_color() == pieces::white;
+    bool is_white = board.get_turn_color() == Color::WHITE;
     SearchResult result = is_white ? think_loop<true>(limits) : think_loop<false>(limits);
 
     // check if we should ponder
@@ -78,7 +80,7 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
         Move bm = result.bestmove.value();
         if (board.is_move_legal_expensive(bm)) {
 
-            RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bm) : board.do_move<false>(bm);
+            RestoreMoveInfo info = board.get_turn_color() == Color::WHITE ? board.do_move<true>(bm) : board.do_move<false>(bm);
             bool is_valid = board.is_move_legal_expensive(ponder_move);
             board.undo_move(info, bm);
             if (is_valid)
@@ -488,7 +490,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             if (move_quiet) {
                 killer_moves[ply].insert(moveres.move);
                 int bonus = depth * depth;
-                Piece_t moved_piece = board.get_piece_at(moveres.move.source).get_type();
+                PieceType moved_piece = board.get_piece_at(moveres.move.source).type();
                 if constexpr (!is_root)
                     move_history.update<is_white>(moved_piece, moveres.move.target, bonus);
 
@@ -496,7 +498,7 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
                 for (int j = picker.index_of_latest_move() - 1; j >= picker.quiet_first(); j--) {
                     if (move_quiet) {
                         // penalize old moves.
-                        Piece_t moved_piece = board.get_piece_at(move_arr[ply][j].source).get_type();
+                        PieceType moved_piece = board.get_piece_at(move_arr[ply][j].source).type();
                         move_history.update<is_white>(moved_piece, move_arr[ply][j].target, -bonus);
                         if constexpr (!is_root) {
                             countermove_history.update(prevmove, moved_piece, move_arr[ply][j].target, -bonus);
@@ -571,18 +573,18 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
         if (!in_check && mt <= MoveOrder::ScoreType::SEE_BAD)
             break; // do not consider bad captures.
 #ifndef NDEBUG
-        if (!(in_check ||
-              (board.get_piece_at(moveres.move.target).value || moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
+        if (!(in_check || (board.get_piece_at(moveres.move.target) != Piece::NONE || moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ||
+                           moveres.move.is_promotion()))) {
             picked = picker.template next<true>(gen_all);
         }
 #endif
         // delta pruning:
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
-            int extra = piecevals[board.get_piece_at(moveres.move.target).get_type()];
-            extra += piecevals[moveres.move.get_promotion()]; // doesn't detract pawn
-                                                              // value if promotion...
-            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? piecevals[pieces::pawn] : 0;
+            int extra = piecevals[board.get_piece_at(moveres.move.target).type().v];
+            extra += piecevals[moveres.move.get_promotion().v]; // doesn't detract pawn
+                                                                // value if promotion...
+            extra += moveres.move.flag == moveflag::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
             assert(extra > 0);
 
             // worth checking branch!

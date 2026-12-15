@@ -72,8 +72,7 @@ char Piece::to_char() const {
     const std::string symbols = " KQRNBP  kqrnbp";
     return symbols[v];
 }
-Piece from_character(char c) {
-    constexpr char a = 'b';
+Piece Piece::from_character(char c) {
     Color col = c >= 'a' ? Color::BLACK : Color::WHITE;
     constexpr char dist = 'a' - 'A';
     const char upper = (col.v == Color::BLACK) ? c - dist : c;
@@ -95,5 +94,4 @@ Piece from_character(char c) {
         throw std::runtime_error("Unknown character:");
     return Piece(type, col);
 }
-Piece::Piece(Value v) : v(v) {}
 Piece::Piece(PieceType type, Color color) : v(static_cast<Value>(static_cast<uint8_t>(type.v) | (static_cast<uint8_t>(color.v) << 3))) {}

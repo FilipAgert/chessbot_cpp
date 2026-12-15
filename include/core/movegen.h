@@ -488,8 +488,8 @@ constexpr uint64_t king_atk_bb(uint64_t king_bb) { return BitBoard::bitboard_ope
  * @return [TODO:description]
  */
 uint64_t king_moves(const uint8_t king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
-                    const uint8_t turn_color);
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const uint8_t turn_color);
+                    const Color turn_color);
+uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color);
 
 /**
  * @brief Generates all moves for rooks given a bitboard of its location
@@ -577,42 +577,40 @@ inline uint64_t bishop_atk_bb(uint64_t bishop_bb, const uint64_t occ) {
     return out;
 }
 
-template <Piece_t pval, bool is_white> BB get_atk_bb(BB pcs, uint64_t occ) {
-    constexpr Piece_t ptype = pval & pieces::piece_mask;
-    if constexpr (ptype == pieces::pawn) {
+template <PieceType ptype, bool is_white> BB get_atk_bb(BB pcs, uint64_t occ) {
+    if constexpr (ptype == PieceType::PAWN) {
         return movegen::pawn_atk_bb<is_white>(pcs);
-    } else if constexpr (ptype == pieces::bishop) {
+    } else if constexpr (ptype == PieceType::BISHOP) {
         return movegen::bishop_atk_bb(pcs, occ);
-    } else if constexpr (ptype == pieces::knight) {
+    } else if constexpr (ptype == PieceType::KNIGHT) {
         return movegen::knight_atk_bb(pcs);
-    } else if constexpr (ptype == pieces::rook) {
+    } else if constexpr (ptype == PieceType::ROOK) {
         return movegen::rook_atk_bb(pcs, occ);
-    } else if constexpr (ptype == pieces::queen) {
+    } else if constexpr (ptype == PieceType::QUEEN) {
         return movegen::rook_atk_bb(pcs, occ) | movegen::bishop_atk_bb(pcs, occ);
-    } else if constexpr (ptype == pieces::king) {
+    } else if constexpr (ptype == PieceType::KING) {
         return movegen::king_atk_bb(pcs);
     } else {
         return 0;
     }
     return 0;
 }
-template <Piece_t pval, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
-    constexpr Piece_t ptype = pval & pieces::piece_mask;
-    if constexpr (ptype == pieces::pawn) {
+template <PieceType ptype, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
+    if constexpr (ptype == PieceType::PAWN) {
         if constexpr (is_white) {
             return movegen::pawn_attack_lookup[1][sq];
         } else {
             return movegen::pawn_attack_lookup[0][sq];
         }
-    } else if constexpr (ptype == pieces::bishop) {
+    } else if constexpr (ptype == PieceType::BISHOP) {
         return movegen::bishop_atk(sq, occ);
-    } else if constexpr (ptype == pieces::knight) {
+    } else if constexpr (ptype == PieceType::KNIGHT) {
         return movegen::knight_atk(sq);
-    } else if constexpr (ptype == pieces::rook) {
+    } else if constexpr (ptype == PieceType::ROOK) {
         return movegen::rook_atk(sq, occ);
-    } else if constexpr (ptype == pieces::queen) {
+    } else if constexpr (ptype == PieceType::QUEEN) {
         return movegen::queen_atk(sq, occ);
-    } else if constexpr (ptype == pieces::king) {
+    } else if constexpr (ptype == PieceType::KING) {
         return movegen::king_atk(sq);
     } else {
         return 0;
@@ -620,22 +618,21 @@ template <Piece_t pval, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
     return 0;
 }
 
-template <bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ, Piece_t p) {
-    Piece_t t = Piece::get_type(p);
-    ASSUME(t >= 1 && t <= 6);
-    switch (t) {
-    case pieces::king:
-        return get_atk_bb<pieces::king, is_white>(sq, occ);
-    case pieces::queen:
-        return get_atk_bb<pieces::queen, is_white>(sq, occ);
-    case pieces::rook:
-        return get_atk_bb<pieces::rook, is_white>(sq, occ);
-    case pieces::knight:
-        return get_atk_bb<pieces::knight, is_white>(sq, occ);
-    case pieces::bishop:
-        return get_atk_bb<pieces::bishop, is_white>(sq, occ);
-    case pieces::pawn:
-        return get_atk_bb<pieces::pawn, is_white>(sq, occ);
+template <bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ, PieceType p) {
+    ASSUME(p.v >= 1 && p.v <= 6);
+    switch (p.v) {
+    case PieceType::KING:
+        return get_atk_bb<PieceType::KING, is_white>(sq, occ);
+    case PieceType::QUEEN:
+        return get_atk_bb<PieceType::QUEEN, is_white>(sq, occ);
+    case PieceType::ROOK:
+        return get_atk_bb<PieceType::ROOK, is_white>(sq, occ);
+    case PieceType::KNIGHT:
+        return get_atk_bb<PieceType::KNIGHT, is_white>(sq, occ);
+    case PieceType::BISHOP:
+        return get_atk_bb<PieceType::BISHOP, is_white>(sq, occ);
+    case PieceType::PAWN:
+        return get_atk_bb<PieceType::PAWN, is_white>(sq, occ);
     default:
         __builtin_unreachable();
     }

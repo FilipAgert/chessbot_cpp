@@ -22,8 +22,8 @@ template <typename Scalar, size_t N> struct APSAcc {
 
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
-        assert(f.p >= 1 && f.p <= 6);
-        return per_c * f.is_white + (f.p - 1) * 64 + f.sq;
+        assert(f.p.v >= 1 && f.p.v <= 6);
+        return per_c * f.is_white + (f.p.v - 1) * 64 + f.sq;
     }
     APSAcc &operator=(const APSAcc &other) noexcept {
         if (this != &other) {
@@ -102,10 +102,10 @@ template <typename Scalar, size_t N> struct RelAcc {
 
     template <bool white> static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
-        assert(f.p >= 1 && f.p <= 6);
+        assert(f.p.v >= 1 && f.p.v <= 6);
         bool is_ours = !(f.is_white ^ white);
         uint8_t relsq = white ? f.sq : static_cast<uint8_t>(f.sq ^ 56);
-        return per_c * is_ours + (f.p - 1) * 64 + relsq;
+        return per_c * is_ours + (f.p.v - 1) * 64 + relsq;
     }
 
     PerspectiveMap white_view() noexcept { return PerspectiveMap(storage.data()); }

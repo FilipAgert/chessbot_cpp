@@ -11,7 +11,7 @@
 namespace Eval::NNUE {
 struct Feature {
     uint8_t kingloc;
-    Piece_t p;
+    PieceType p;
     bool is_white;
     uint8_t sq;
 };

@@ -1,5 +1,6 @@
 // Copyright 2025 Filip Agert
 #include "core/movegen.h"
+#include "color.h"
 using namespace dirs;
 using namespace masks;
 namespace magic {
@@ -86,37 +87,37 @@ extern const std::array<std::array<BB, 64>, 2> pawn_attack_lookup = []() {
     return arr;
 }();
 uint64_t king_moves(const uint8_t king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
-                    const uint8_t turn_color) {
+                    const Color turn_color) {
     uint64_t king_bb = BitBoard::one_high(king_loc);
     return (king_castle_moves(king_bb, all_bb, enemy_atk_bb, castle, turn_color) | (king_atk(king_loc))) & (~(friendly_bb | enemy_atk_bb));
 }
 
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const uint8_t turn_color) {
+uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color) {
     // Castle flag is 0bxxxx
     //                  qkQK. First, check if our side can castle.
-    const uint8_t castle_flag = 0b0011 * (turn_color == pieces::white) + 0b1100 * (turn_color == pieces::black);
+    const uint8_t castle_flag = 0b0011 * (turn_color == Color::WHITE) + 0b1100 * (turn_color == Color::BLACK);
     if ((castle_flag & castle) == 0)
         return 0;
     const uint8_t kingside = 0b0101;
     const uint8_t queenside = 0b1010;
     const uint64_t kingside_atk_board = // No pieces may attack these positions
-        0b0111000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001110000 * (turn_color == pieces::white);
+        0b0111000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001110000 * (turn_color == Color::WHITE);
     const uint64_t kingside_move_board = // No pieces may block these positions
-        0b0110000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001100000 * (turn_color == pieces::white);
+        0b0110000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001100000 * (turn_color == Color::WHITE);
     const uint64_t queenside_move_board = // No pieces may block these positions
-        0b0000111000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000001110 * (turn_color == pieces::white);
+        0b0000111000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000001110 * (turn_color == Color::WHITE);
     const uint64_t queenside_atk_board = // No pieces may atk these positions
-        0b0001110000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000011100 * (turn_color == pieces::white);
+        0b0001110000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000011100 * (turn_color == Color::WHITE);
     const uint64_t kingside_to = // Where king moves kingside
-        0b0100000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001000000 * (turn_color == pieces::white);
+        0b0100000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001000000 * (turn_color == Color::WHITE);
     const uint64_t queenside_to = // Where king moves queenside
-        0b0000010000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000000100 * (turn_color == pieces::white);
+        0b0000010000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000000100 * (turn_color == Color::WHITE);
     // Now we know we can castle. Get castle moves as branchless execution
 
     uint64_t castle_moves =

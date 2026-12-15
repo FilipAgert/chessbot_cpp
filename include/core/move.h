@@ -47,6 +47,7 @@ template <Flag_t flag> static inline constexpr PieceType promotion_flag() {
 }
 } // namespace moveflag
 struct Move {
+
     Flag_t flag : 4 = 0;
     uint16_t source : 6 = 0;
     uint16_t target : 6 = 0;

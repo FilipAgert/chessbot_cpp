@@ -6,6 +6,7 @@
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/nnue.h"
 #include "move.h"
+#include "piece.h"
 #include <memory>
 #include <stdexcept>
 
@@ -61,17 +62,17 @@ class NNUEval : public Eval {
             int num_feats = 0;
             // supports nullmove.
             if (delta.move.is_valid() && delta.move.flag != moveflag::MOVEFLAG_null_move) {
-                feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.moved_piece), mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
-                if (delta.delta.captured_piece) {
-                    feats[num_feats++] = {Feature{otherkingloc, Piece::get_type(delta.delta.captured_piece), !mover_is_white, delta.delta.capture_sq}, -1};
+                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
+                if (delta.delta.captured_piece.v != Piece::NONE) {
+                    feats[num_feats++] = {Feature{otherkingloc, delta.delta.captured_piece.type(), !mover_is_white, delta.delta.capture_sq}, -1};
                     // this covers EP capture.
                 }
-                feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.placed_piece), mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
+                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
 
                 // handle castling:
-                if (delta.delta.rook_piece) { // castle activated
-                    feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.rook_piece), mover_is_white, delta.delta.rook_from}, -1};
-                    feats[num_feats++] = {Feature{kingloc, Piece::get_type(delta.delta.rook_piece), mover_is_white, delta.delta.rook_to}, 1};
+                if (delta.delta.rook_piece != Piece::NONE) { // castle activated
+                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_from}, -1};
+                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_to}, 1};
                 }
             }
             nnue.feature_transformer.update(acc_old, acc_new, std::span(feats).first(num_feats));
@@ -80,7 +81,7 @@ class NNUEval : public Eval {
         int evaluate(const Board &board) override {
             // part 1: Update accumulator.
             int p = acc_stack.top_idx;
-            const bool is_white_og = board.get_turn_color() == pieces::white;
+            const bool is_white_og = board.get_turn_color() == Color::WHITE;
             bool is_white = is_white_og;
             while (!acc_stack[p].computed && p > 0) {
                 is_white = !is_white;
