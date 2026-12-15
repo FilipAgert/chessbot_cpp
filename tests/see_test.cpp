@@ -131,7 +131,8 @@ TEST(see_tests, test7) { verify_see_on_fen<true>("r2q1rk1/p3bppp/2pp1n2/1N2n3/4P
 TEST(see_tests, speed1) {
     benchmark_see_fens<false>({"r4rk1/pbnpq1pp/1p1p1n2/3p1p2/2P2N2/P3B1P1/1P2PPBP/R2Q1RK1 b - - 3 13",
                                "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ - 0 1",
-                               "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"});
+                               "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"},
+                              0.1);
 }
 TEST(see_tests, test_large) {
     std::vector<Utils::Position> positions = Utils::read_dataset("data/quiet-labeled.epd", 100000);
