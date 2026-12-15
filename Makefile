@@ -111,7 +111,7 @@ PROFTOOL := $(shell \
     ls -1 /usr/lib/llvm-*/bin/llvm-profdata /usr/bin/llvm-profdata-* /opt/homebrew/opt/llvm/bin/llvm-profdata 2>/dev/null | sort -V | tail -n1 \
 )
 INC_DIRS := $(shell find $(DINC) -type d)
-CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -isystem libraries -isystem -I$(EIGEN_DIR)
+CPPFLAGS := $(addprefix -I,$(INC_DIRS)) -MMD -MP -isystem $(LIBRARIES) -isystem $(EIGEN_DIR)
 CXXFLAGS := $(FLAGS)
 LDFLAGS  := $(FLAGS)
 LIBS     := -pthread

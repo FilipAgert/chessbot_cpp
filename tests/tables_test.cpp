@@ -194,12 +194,12 @@ TEST(ZobroistTest, TranspositionIdentity) {
         Move{62, 45}  // 3... Nf6
     };
 
-    board_A.do_move<false>(moves_A[0]); // 1. e4
-    board_A.do_move<true>(moves_A[1]);  // 1... e5
-    board_A.do_move<false>(moves_A[2]); // 2. Nf3
-    board_A.do_move<true>(moves_A[3]);  // 2... Nc6
-    board_A.do_move<false>(moves_A[4]); // 3. Nc3
-    board_A.do_move<true>(moves_A[5]);  // 3... Nf6
+    board_A.do_move<true>(moves_A[0]);  // 1. e4
+    board_A.do_move<false>(moves_A[1]); // 1... e5
+    board_A.do_move<true>(moves_A[2]);  // 2. Nf3
+    board_A.do_move<false>(moves_A[3]); // 2... Nc6
+    board_A.do_move<true>(moves_A[4]);  // 3. Nc3
+    board_A.do_move<false>(moves_A[5]); // 3... Nf6
 
     const ZobroistHasher &hasher = ZobroistHasher::instance();
     uint64_t hash_A = hasher.hash_board(board_A);
@@ -218,12 +218,12 @@ TEST(ZobroistTest, TranspositionIdentity) {
     };
 
     // Apply moves_B with alternating template parameter: false, true, false, true, false, true
-    board_B.do_move<false>(moves_B[0]); // 1. e4
-    board_B.do_move<true>(moves_B[1]);  // 1... e5
-    board_B.do_move<false>(moves_B[2]); // 2. Nc3
-    board_B.do_move<true>(moves_B[3]);  // 2... Nf6
-    board_B.do_move<false>(moves_B[4]); // 3. Nf3
-    board_B.do_move<true>(moves_B[5]);  // 3... Nc6
+    board_B.do_move<true>(moves_B[0]);  // 1. e4
+    board_B.do_move<false>(moves_B[1]); // 1... e5
+    board_B.do_move<true>(moves_B[2]);  // 2. Nc3
+    board_B.do_move<false>(moves_B[3]); // 2... Nf6
+    board_B.do_move<true>(moves_B[4]);  // 3. Nf3
+    board_B.do_move<false>(moves_B[5]); // 3... Nc6
     uint64_t hash_B = hasher.hash_board(board_B);
 
     // --- ASSERTION ---
