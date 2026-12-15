@@ -266,7 +266,7 @@ TEST(BoardTest, enPassantSquare) {
     ASSERT_TRUE(board.get_en_passant());
     ASSERT_EQ(board.get_en_passant_square(), NotationInterface::idx_from_string("a6"));
 
-    move = Move("b7b6");
+    move = Move("b2b3");
     (void)board.do_move_no_flag<true>(move);
     ASSERT_FALSE(board.get_en_passant());
 }
