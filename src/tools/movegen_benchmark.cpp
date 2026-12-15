@@ -10,7 +10,7 @@
 #include <functional>
 #include <iostream>
 #include <string>
-int movegen_benchmark::gen_num_moves(std::string FEN, int depth, int print_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
+int MovegenBenchmark::gen_num_moves(std::string FEN, int depth, int print_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
     Board board;
     bool success = board.read_fen(FEN);
     if (!success) {
@@ -19,7 +19,7 @@ int movegen_benchmark::gen_num_moves(std::string FEN, int depth, int print_depth
     }
     return gen_num_moves(board, depth, print_depth, eval);
 }
-int movegen_benchmark::gen_num_moves(Board state, int depth, int print_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
+int MovegenBenchmark::gen_num_moves(Board state, int depth, int print_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
     bool is_white = state.get_turn_color() == pieces::white;
     if (is_white)
         return recurse_moves<true>(state, print_depth, 1, depth, eval);
@@ -30,16 +30,16 @@ const static History history;
 const static CounterMoveHistory hst;
 const static Move prevmove;
 static std::array<MoveOrder::MoveScore, max_legal_moves> scores_work;
-std::array<std::array<Move, max_legal_moves>, 32> movegen_benchmark::move_arr;
+std::array<std::array<Move, max_legal_moves>, 32> MovegenBenchmark::move_arr;
 static KillerMoves killers_work;
 template <bool is_white>
-int movegen_benchmark::recurse_moves(Board &state, int print_depth, int curr_depth, int to_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
+int MovegenBenchmark::recurse_moves(Board &state, int print_depth, int curr_depth, int to_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
     if (eval)
         (void)eval.value().get().evaluate(state);
     bool checked = state.king_checked<is_white>();
     if (curr_depth == to_depth)
-        return state.get_moves<full_search, is_white>(movegen_benchmark::move_arr[curr_depth], checked);
-    MoveOrder::MoveGenContext ctx(movegen_benchmark::move_arr[curr_depth], scores_work, state, std::nullopt, killers_work, hst, prevmove, history, checked);
+        return state.get_moves<full_search, is_white>(MovegenBenchmark::move_arr[curr_depth], checked);
+    MoveOrder::MoveGenContext ctx(MovegenBenchmark::move_arr[curr_depth], scores_work, state, std::nullopt, killers_work, hst, prevmove, history, checked);
     long bla;
     MoveOrder::MovePicker<is_white> picker(std::move(ctx), bla);
     long total_moves = 0;

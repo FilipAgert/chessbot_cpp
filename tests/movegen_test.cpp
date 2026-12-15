@@ -144,7 +144,7 @@ TEST(perft, kiwipete) {
     std::string starting_fen = "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 1 1";
     int max = 4;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
@@ -154,7 +154,7 @@ TEST(perft, p3) {
     std::string starting_fen = "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1";
     int max = 5;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
@@ -164,7 +164,7 @@ TEST(perft, p4w) {
     std::string starting_fen = "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1";
     int max = 5;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
@@ -174,7 +174,7 @@ TEST(perft, p4b) {
     std::string starting_fen = "r2q1rk1/pP1p2pp/Q4n2/bbp1p3/Np6/1B3NBn/pPPP1PPP/R3K2R b KQ - 0 1";
     int max = 5;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
@@ -185,7 +185,7 @@ TEST(perft, p5) {
     std::string starting_fen = "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
     int max = 4;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
@@ -195,14 +195,14 @@ TEST(perft, p6) {
     std::string starting_fen = "r4rk1/1pp1qppp/p1np1n2/2b1p1B1/2B1P1b1/P1NP1N2/1PP1QPPP/R4RK1 w - - 0 10";
     int max = 4;
     for (int i = 0; i < max; i++) {
-        int num_moves = movegen_benchmark::gen_num_moves(starting_fen, i + 1);
+        int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, i + 1);
         size_t expected = moves[i];
         ASSERT_EQ(expected, num_moves);
     }
 }
 TEST(perft, ep_remove_check) {
     std::string starting_fen = "8/8/3p4/1Pp4r/1K3p2/6k1/4P1P1/1R6 w - c6 0 3";
-    int num_moves = movegen_benchmark::gen_num_moves(starting_fen, 1);
+    int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, 1);
     size_t expected = 7;
     ASSERT_EQ(expected, num_moves);
 }
@@ -262,12 +262,12 @@ TEST(Movegentest, capture_check) {
 TEST(Movegentest, two_deep) {
     int depth = 1;
     std::string starting_fen = NotationInterface::starting_FEN();
-    int num_moves = movegen_benchmark::gen_num_moves(starting_fen, depth);
+    int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, depth);
     size_t expected = 20; // First position offers 20 legal moves;
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 20. Actual found moves is" << num_moves;
 
     depth = 2;
-    num_moves = movegen_benchmark::gen_num_moves(starting_fen, depth);
+    num_moves = MovegenBenchmark::gen_num_moves(starting_fen, depth);
     expected = 20 * 20;
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 40. Actual found moves is" << num_moves;
 }
@@ -837,14 +837,14 @@ TEST(castle_test, kingside_white) {
 TEST(Movegentest, three_deep) {
     int depth = 3;
     std::string starting_fen = NotationInterface::starting_FEN();
-    int num_moves = movegen_benchmark::gen_num_moves(starting_fen, depth);
+    int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, depth);
     size_t expected = 8902;
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 8902. Actual found moves is" << num_moves;
 }
 TEST(Movegentest, four_deep) {
     int depth = 4;
     std::string starting_fen = NotationInterface::starting_FEN();
-    int num_moves = movegen_benchmark::gen_num_moves(starting_fen, depth);
+    int num_moves = MovegenBenchmark::gen_num_moves(starting_fen, depth);
     size_t expected = 197281;
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 197281. Actual found moves is" << num_moves;
 }

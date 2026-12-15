@@ -277,7 +277,7 @@ void UCIInterface::process_go_command(std::string command, bool assign_worker) {
                 UCIInterface::uci_response("Error: \"perft\" command should be followed by an integer but found: " + int_token);
                 return;
             }
-            int nodes = movegen_benchmark::gen_num_moves(engine.get_board(), depth, print_depth);
+            int nodes = MovegenBenchmark::gen_num_moves(engine.get_board(), depth, print_depth);
             std::string nodes_searched = std::to_string(nodes);
             UCIInterface::uci_response("\nNodes searched: " + nodes_searched);
             return;
@@ -481,7 +481,7 @@ void UCIInterface::process_bench_command(std::string command, Eval::Eval &evalua
     // int threads = std::stoi(parts[depthloc + 1]);
     UCIInterface::uci_response("Generating moves to depth: " + std::to_string(depth));
     auto start = std::chrono::high_resolution_clock::now();
-    int64_t nummoves = movegen_benchmark::gen_num_moves(engine.get_board(), depth, -1, eval ? std::make_optional(std::ref(evaluator)) : std::nullopt);
+    int64_t nummoves = MovegenBenchmark::gen_num_moves(engine.get_board(), depth, -1, eval ? std::make_optional(std::ref(evaluator)) : std::nullopt);
     auto stop = std::chrono::high_resolution_clock::now();
     auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(stop - start);
     UCIInterface::uci_response(std::to_string(nummoves) + " nodes found at this depth.");

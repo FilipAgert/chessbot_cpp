@@ -1,6 +1,6 @@
 // Copyright 2025 Filip Agert
-#ifndef MOVEGEN_BENCHMARK_H
-#define MOVEGEN_BENCHMARK_H
+#ifndef MovegenBenchmark_H
+#define MovegenBenchmark_H
 #include "core/board.h"
 #include "eval/eval.h"
 #include <string>
@@ -8,7 +8,7 @@
  * @brief Class to assist with testing of movement generation. Timing
  * movegeneration and for checking number of moves from a state.
  */
-class movegen_benchmark {
+class MovegenBenchmark {
   public:
     /**
      * @brief Function to generate and get number of moves at a certain depth.
