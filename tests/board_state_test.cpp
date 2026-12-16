@@ -13,9 +13,7 @@ TEST(BoardTest, doUndoMove) {
     std::string starting_fen = NotationInterface::starting_FEN();
     board.read_fen(starting_fen);
 
-    Move move;
-    move.from() = Square("a2");
-    move.to() = Square("a4");
+    Move move("a2a4");
     ASSERT_EQ(board.get_turn_color(), Color::WHITE);
     RestoreMoveInfo info = board.do_move_no_flag<true>(move);
     ASSERT_TRUE(board.is_square_empty(move.from()));
@@ -35,11 +33,11 @@ TEST(BoardTest, doUndoMovePromotion) {
     std::string fen = "8/P7/8/8/8/8/8/8 w - - 0 1";
     board.read_fen(fen);
 
-    Move move = Move(Square("a7"), Square("a8"), PieceType(PieceType::QUEEN));
+    Move move = Move(Square("a7"), Square("a8"), PieceType::QUEEN);
 
     ASSERT_EQ(move.flag(), Move::MOVEFLAG_promote_queen);
 
-    RestoreMoveInfo info = board.do_move_no_flag<true>(move);
+    RestoreMoveInfo info = board.do_move<true>(move);
 
     ASSERT_TRUE(board.is_square_empty(move.from()));
     ASSERT_EQ(board.get_piece_at(move.to()), Piece::WHITE_QUEEN);
@@ -60,9 +58,7 @@ TEST(BoardTest, doUndoMoveCapture) {
     modified.read_fen(fen);
     original.read_fen(fen);
 
-    Move move;
-    move.from() = Square("e4");
-    move.to() = Square("d5");
+    Move move("e4d5");
 
     Piece captured = modified.get_piece_at(move.to());
     RestoreMoveInfo info = modified.do_move_no_flag<true>(move);
@@ -108,7 +104,7 @@ TEST(BoardTest, doUndoMoveEnPassant) {
     original.read_fen(fen);
     modified.read_fen(fen);
 
-    Move m1(Square::E7, Square::E7, Move::MOVEFLAG_pawn_double_push);
+    Move m1(Square::E7, Square::E5, Move::MOVEFLAG_pawn_double_push);
     Move m2(Square::D5, Square::E6, Move::MOVEFLAG_pawn_ep_capture);
     RestoreMoveInfo info1 = modified.do_move<false>(m1);
     RestoreMoveInfo info2 = modified.do_move<true>(m2);
@@ -236,15 +232,12 @@ TEST(BoardTest, enPassantSquare) {
     std::string starting_fen = NotationInterface::starting_FEN();
     board.read_fen(starting_fen);
 
-    Move move;
-    move.from() = Square("a2");
-    move.to() = Square("a4");
+    Move move("a2a4");
     (void)board.do_move_no_flag<true>(move);
     ASSERT_EQ(board.get_en_passant_square(), Square("a3"));
     ASSERT_TRUE(board.is_en_passant());
 
-    move.from() = Square("a7");
-    move.to() = Square("a5");
+    move = Move("a7a5");
     (void)board.do_move_no_flag<false>(move);
     ASSERT_TRUE(board.is_en_passant());
     ASSERT_EQ(board.get_en_passant_square(), Square("a6"));
