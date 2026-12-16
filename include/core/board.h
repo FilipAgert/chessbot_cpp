@@ -40,7 +40,6 @@ struct alignas(64) Board {
     uint8_t castleinfo = err_val8;
     Color turn_color = Color::None;
     Square en_passant_square = Square::A1;
-    uint8_t check = 0; // 0 For no check, white for white checked, black for black checked.
     uint8_t ply_moves;
     // Color                 W          B
     // Bitboards: Pieces: [9-14]   [17-22].
@@ -58,7 +57,6 @@ struct alignas(64) Board {
     int get_full_moves() const { return full_moves; }
     bool is_move_quiet(const Move move) const;
     bool is_move_capture(const Move move) const;
-    uint8_t get_check() const { return check; }
     bool is_move_legal_expensive(const Move move);
     /**
      * @brief Checks if move is legal, but assumes that is_move_pseudolegal is already called and passed.
@@ -621,7 +619,6 @@ struct alignas(64) Board {
         castleinfo = err_val8;
         turn_color = Color::None;
         en_passant_square = Square::A1;
-        check = 0;
         ply_moves = err_val8;
         full_moves = err_val8;
         clear_board();

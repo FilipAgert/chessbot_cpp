@@ -48,8 +48,6 @@ bool Board::operator==(const Board &other) const {
         return false;
     if ((en_passant_square != other.en_passant_square))
         return false;
-    if (check != other.check)
-        return false;
     if (ply_moves != other.ply_moves)
         return false;
     if (full_moves != other.full_moves)
