@@ -1,5 +1,5 @@
 #include "eval/nnue/feature.h"
-
+#include "core/piece.h"
 namespace Eval::NNUE {
 std::vector<Feature> gather_features(const Board &board) {
     std::vector<Feature> out;
