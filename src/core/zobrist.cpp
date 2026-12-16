@@ -1,6 +1,6 @@
 #include "core/zobrist.h"
-#include "color.h"
-#include "piece.h"
+#include "core/color.h"
+#include "core/piece.h"
 
 ZobroistHasher::ZobroistHasher() {
     initialize_engine();
