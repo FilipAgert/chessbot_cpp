@@ -37,7 +37,7 @@ Rank::Rank(std::string_view rank_str) {
     rank = R(r - '1');
 }
 
-Square Square::other_perspective() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 0b11111000)); }
+Square Square::other_perspective() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 0b11111000u)); }
 Square Square::rotation_180() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 0b11111111)); }
 
 Color Square::color() const { return (static_cast<uint8_t>(file().file) + static_cast<uint8_t>(rank().rank)) % 2 == 0 ? Color::BLACK : Color::WHITE; }
