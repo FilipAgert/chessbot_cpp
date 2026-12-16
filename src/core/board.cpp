@@ -32,12 +32,6 @@ void Board::clear_board() {
     color_bb[1] = 0;
 }
 
-bool does_move_check(const Move candidate, const uint8_t king_color) {
-    throw NotImplemented();
-    // Can do a bitboard only implementation. Need to: Remove captured piece. Handle en passant.
-    return false;
-}
-
 bool Board::operator==(const Board &other) const {
     for (int i = 0; i < 64; i++)
         if (!(game_board[i] == other.game_board[i]))

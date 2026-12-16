@@ -655,15 +655,6 @@ struct alignas(64) Board {
     void clear_board();
 
     /**
-     * @brief Computes if a move acting on this board state would leave the king of a
-     * certain color in check.
-     *
-     * @param[in] candidate candidate move to check if it leaves the king in check
-     * @param[in] king_color color of king to check if is in check
-     * @return boolean if king is in check or not
-     */
-    bool does_move_check(const Move candidate, const uint8_t king_color);
-    /**
      * @brief Gets number of pieces for a player
      *
      * @tparam is_white white or black
