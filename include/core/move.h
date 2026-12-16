@@ -23,6 +23,9 @@ struct Move {
         MOVEFLAG_null_move = 12,
     };
     uint16_t data = 0; // bits 0..3 flag(4) bits 4..9 (source) bits 10..16 (target)
+    static constexpr uint16_t flag_mask = 0xFu;
+    static constexpr uint16_t from_mask = 0b1111110000u;
+    static constexpr uint16_t to_mask = 0b1111110000000000u;
     inline constexpr Flag flag() const { return static_cast<Flag>(data & 0xFu); }
     inline constexpr Square from() const { return Square(static_cast<Square::S>((data >> 4) & 0b111111)); }
     inline constexpr Square to() const { return Square(static_cast<Square::S>((data >> 10) & 0b111111)); }

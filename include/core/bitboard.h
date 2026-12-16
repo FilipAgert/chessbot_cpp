@@ -113,31 +113,6 @@ template <typename T> inline constexpr bool bb_onebit(T bb) { return std::has_si
  * @param bb
  */
 template <typename T> inline constexpr bool bb_atleast_twobit(T bb) { return (bb & (bb - 1)) != 0; }
-/**
- * @brief For each high bit in the input bitboard, clear it and repeatedly OR the outputs of an
- * input function. return result
- *
- * @param[inout] bb input bb to call function with idx of high bits
- * @param[in] occ occupation bitboard
- * @return orsum_i  f_i(idx_i, occ)
- */
-template <class T, class Func> uint64_t bitboard_operate_or(uint64_t &bb, T arg, Func func) {
-    uint64_t out = 0;
-    BitLoop(bb) { out |= func(lsb(bb), arg); }
-    return out;
-}
-/**
- * @brief For each high bit in the input bitboard, clear it and repeatedly OR the outputs of an
- * input function. return result
- *
- * @param[inout] bb input bb to call function with idx of high bits. Destroys it.
- * @return orsum_i  f_i(idx_i, occ)
- */
-template <class Func> constexpr uint64_t bitboard_operate_or(uint64_t &bb, Func func) {
-    uint64_t out = 0;
-    BitLoop(bb) { out |= func(lsb(bb)); }
-    return out;
-}
 
 /**
  * @brief Gets bitboard as a string of 0 and 1.

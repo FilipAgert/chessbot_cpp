@@ -13,25 +13,25 @@
 namespace MoveOrder {
 
 template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board) {
-    PieceType captured = move.flag != Move::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.target).type() : PieceType::PAWN;
-    PieceType moved = board.get_piece_at(move.source).type();
+    PieceType captured = move.flag() != Move::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.to()).type() : PieceType::PAWN;
+    PieceType moved = board.get_piece_at(move.from()).type();
     PieceType piece_on_square = !move.is_promotion() ? moved : move.get_promotion();
     int16_t promoscore = move.is_promotion() ? moveorder_piecevals[move.get_promotion().v] - moveorder_piecevals[PieceType::PAWN] : 0;
     int16_t value = moveorder_piecevals[captured.v] + promoscore;
 
     // SEE-loop: Start from pawns: compute atk bb. If any
-    BB occupancy = (board.occupancy() ^ BitBoard::one_high(move.source)) &
-                   ~(move.flag == Move::MOVEFLAG_pawn_ep_capture ? BitBoard::one_high(move.target + (is_white ? (-8) : 8)) : 0);
+    BB occupancy = (board.occupancy() ^ move.from().bitboard()) &
+                   ~(move.flag() == Move::MOVEFLAG_pawn_ep_capture ? BitBoard::one_high(move.to().square + (is_white ? (-8) : 8)) : 0);
     BB queens = board.get_piece_bb(PieceType::QUEEN);
     BB rooks = board.get_piece_bb(PieceType::ROOK) | queens;
     BB bishops = board.get_piece_bb(PieceType::BISHOP) | queens;
 
-    BB attackers = (movegen::get_atk_bb<false>(move.target, 0, PieceType::PAWN) & board.get_piece_bb<true>(PieceType::PAWN)) |
-                   (movegen::get_atk_bb<true>(move.target, 0, PieceType::PAWN) & board.get_piece_bb<false>(PieceType::PAWN)) |
-                   (movegen::get_atk_bb<true>(move.target, 0, PieceType::KNIGHT) & board.get_piece_bb(PieceType::KNIGHT)) |
-                   (movegen::get_atk_bb<true>(move.target, 0, PieceType::KING) & (board.get_piece_bb(PieceType::KING))) |
-                   (movegen::get_atk_bb<true>(move.target, occupancy, PieceType::BISHOP) & bishops) |
-                   (movegen::get_atk_bb<true>(move.target, occupancy, PieceType::ROOK) & rooks);
+    BB attackers = (movegen::get_atk_bb<false>(move.to(), 0, PieceType::PAWN) & board.get_piece_bb<true>(PieceType::PAWN)) |
+                   (movegen::get_atk_bb<true>(move.to(), 0, PieceType::PAWN) & board.get_piece_bb<false>(PieceType::PAWN)) |
+                   (movegen::get_atk_bb<true>(move.to(), 0, PieceType::KNIGHT) & board.get_piece_bb(PieceType::KNIGHT)) |
+                   (movegen::get_atk_bb<true>(move.to(), 0, PieceType::KING) & (board.get_piece_bb(PieceType::KING))) |
+                   (movegen::get_atk_bb<true>(move.to(), occupancy, PieceType::BISHOP) & bishops) |
+                   (movegen::get_atk_bb<true>(move.to(), occupancy, PieceType::ROOK) & rooks);
 
     attackers &= occupancy;
     BB stm_occ[2] = {board.occupancy<false>() & occupancy, board.occupancy<true>() & occupancy};
@@ -42,7 +42,7 @@ template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board
 
     int16_t gain[32];
 
-    int row = NotationInterface::row(move.target);
+    Rank rank = move.to().rank();
     gain[0] = value;
     int turn = 1;
     for (; turn < 32; turn++, stm = !stm) {
@@ -70,7 +70,7 @@ template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board
         if (next_piece == PieceType::NONE)
             break;
         // promotion.
-        if (next_piece == PieceType::PAWN && (row == 0 || row == 7)) {
+        if (next_piece == PieceType::PAWN && (rank == Rank::FIRST || rank == Rank::EIGHT)) {
             capture_val += moveorder_piecevals[PieceType::QUEEN] - moveorder_piecevals[PieceType::PAWN];
             next_piece = PieceType::QUEEN;
         }
@@ -88,10 +88,10 @@ template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board
         stm_occ[stm] ^= lsb;
         // only recompute attackers if the piece moved changed anything.
         if (next_piece == PieceType::PAWN || next_piece == PieceType::BISHOP || next_piece == PieceType::QUEEN) {
-            attackers |= movegen::get_atk_bb<true>(move.target, occupancy, PieceType::BISHOP) & bishops;
+            attackers |= movegen::get_atk_bb<true>(move.to(), occupancy, PieceType::BISHOP) & bishops;
         }
         if (next_piece == PieceType::ROOK || next_piece == PieceType::QUEEN) {
-            attackers |= movegen::get_atk_bb<true>(move.target, occupancy, PieceType::ROOK) & rooks;
+            attackers |= movegen::get_atk_bb<true>(move.to(), occupancy, PieceType::ROOK) & rooks;
         }
         attackers &= occupancy;
 
@@ -241,8 +241,8 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     i--; // since it will be increment again -> we go to the same index
                     continue;
                 }
-                PieceType pt = board.get_piece_at(move.source).type();
-                int16_t score = history.get<is_white>(pt, move.target) + countermove_history.WEIGHT * countermove_history.get(prevmove, pt, move.target);
+                PieceType pt = board.get_piece_at(move.from()).type();
+                int16_t score = history.get<is_white>(pt, move.to()) + countermove_history.WEIGHT * countermove_history.get(prevmove, pt, move.to());
                 scores_work[i] = make_score(score, ScoreType::QUIET_SAFE);
             }
             quiet_stop = quiet_start + num_quiets;

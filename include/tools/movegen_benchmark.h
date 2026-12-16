@@ -3,6 +3,7 @@
 #define MovegenBenchmark_H
 #include "core/board.h"
 #include "eval/eval.h"
+#include <optional>
 #include <string>
 /**
  * @brief Class to assist with testing of movement generation. Timing

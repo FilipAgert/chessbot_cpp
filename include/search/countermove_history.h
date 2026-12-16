@@ -18,11 +18,13 @@ struct CounterMoveHistory {
     CounterMoveHistory() : data(std::make_shared<MoveArray>()) {}
     void clear();
 
-    inline ValueType get(Move prevmove, PieceType curr_p, uint8_t sq) const { return (*data)[prevmove.source][prevmove.target][curr_p.v - 1][sq]; }
+    inline ValueType get(Move prevmove, PieceType curr_p, Square sq) const {
+        return (*data)[prevmove.from().square][prevmove.to().square][curr_p.v - 1][sq.square];
+    }
 
-    inline void update(Move prevmove, PieceType curr, uint8_t sq, ValueType bonus) {
-        ScoreArray &arr = (*data)[prevmove.source][prevmove.target];
+    inline void update(Move prevmove, PieceType curr, Square sq, ValueType bonus) {
+        ScoreArray &arr = (*data)[prevmove.from().square][prevmove.to().square];
         ValueType clamped_bonus = std::clamp<ValueType>(bonus, -MAX_HISTORY, MAX_HISTORY);
-        arr[curr.v - 1][sq] += clamped_bonus - arr[curr.v - 1][sq] * abs(clamped_bonus) / MAX_HISTORY;
+        arr[curr.v - 1][sq.square] += clamped_bonus - arr[curr.v - 1][sq.square] * abs(clamped_bonus) / MAX_HISTORY;
     }
 };

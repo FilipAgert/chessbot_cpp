@@ -2,12 +2,12 @@
 #ifndef MOVEGEN_H
 #define MOVEGEN_H
 #include "core/bitboard.h"
+#include "core/coordinate.h"
 #include "core/notation_interface.h"
 #include "core/piece.h"
-#include "integer_representation.h"
 #include <cstdint>
 struct pininfo {
-    uint8_t kingloc;
+    Square kingloc;
     BB rook_pinmask;
     BB bishop_pinmask;
     BB rook_pinners;
@@ -224,16 +224,16 @@ std::array<uint64_t, max_size> gen_occ_variation(uint64_t occ_mask, int m);
  * @param[in] occ occupancy bitboard for all pieces on the board
  * @return hit: All squares the rook can attack.
  */
-constexpr uint64_t rook_atk_bb_helper(int sq, const uint64_t occ) {
-    uint64_t rook_bb = BitBoard::one_high(sq);
+constexpr uint64_t rook_atk_bb_helper(Square sq, const uint64_t occ) {
+    uint64_t rook_bb = sq.bitboard();
     uint64_t hit = masks::ray(rook_bb, N, occ);
     hit |= masks::ray(rook_bb, S, occ);
     hit |= masks::ray(rook_bb, E, occ);
     hit |= masks::ray(rook_bb, W, occ);
     return hit;
 }
-constexpr uint64_t rook_xray_atk_bb_helper(int sq, const uint64_t occ) {
-    uint64_t rook_bb = BitBoard::one_high(sq);
+constexpr uint64_t rook_xray_atk_bb_helper(Square sq, const uint64_t occ) {
+    uint64_t rook_bb = sq.bitboard();
     uint64_t hit = masks::xray(rook_bb, N, occ);
     hit |= masks::xray(rook_bb, S, occ);
     hit |= masks::xray(rook_bb, E, occ);
@@ -247,15 +247,15 @@ constexpr uint64_t rook_xray_atk_bb_helper(int sq, const uint64_t occ) {
  * @param[in] occ occupancy bitboard for all pieces on the board
  * @return hit: All squares the bishop can attack.
  */
-constexpr uint64_t bishop_xray_atk_bb_helper(int sq, const uint64_t occ) {
-    uint64_t bishop_bb = BitBoard::one_high(sq);
+constexpr uint64_t bishop_xray_atk_bb_helper(Square sq, const uint64_t occ) {
+    uint64_t bishop_bb = sq.bitboard();
     uint64_t hit = masks::xray(bishop_bb, NE, occ);
     hit |= masks::xray(bishop_bb, SE, occ);
     hit |= masks::xray(bishop_bb, SW, occ);
     hit |= masks::xray(bishop_bb, NW, occ);
     return hit;
 }
-constexpr uint64_t bishop_atk_bb_helper(int sq, const uint64_t occ) {
+constexpr uint64_t bishop_atk_bb_helper(Square sq, const uint64_t occ) {
     /**
      * @brief Slow way of computing bishop attack squares by casting a ray
      *
@@ -263,7 +263,7 @@ constexpr uint64_t bishop_atk_bb_helper(int sq, const uint64_t occ) {
      * @param[in] occ occupancy bitboard for all pieces on the board
      * @return hit: All squares the bishop can attack.
      */
-    uint64_t bishop_bb = BitBoard::one_high(sq);
+    uint64_t bishop_bb = sq.bitboard();
     uint64_t hit = masks::ray(bishop_bb, NE, occ);
     hit |= masks::ray(bishop_bb, SE, occ);
     hit |= masks::ray(bishop_bb, SW, occ);
@@ -277,7 +277,7 @@ constexpr uint64_t bishop_atk_bb_helper(int sq, const uint64_t occ) {
  * @param[in] sq square of rook/bishop
  * @param[in] rook is rook or bishop?
  */
-std::array<uint64_t, max_size> compute_atk_bbs(std::array<uint64_t, max_size> occ_vars, int sq, bool rook, bool xray);
+std::array<uint64_t, max_size> compute_atk_bbs(std::array<uint64_t, max_size> occ_vars, Square sq, bool rook, bool xray);
 // MAGIC BITBOARDFUCKERY
 /**
  * @brief Gets the relevant occupancy when constructing a magic bitboard.
@@ -285,11 +285,12 @@ std::array<uint64_t, max_size> compute_atk_bbs(std::array<uint64_t, max_size> oc
  * @param[in] sq square of rook
  * @return relevant occupancy bits are set to high.
  */
-constexpr uint64_t occupancy_bits_rook(uint8_t sq) {
-    uint8_t row = NotationInterface::row(sq);
-    uint8_t col = NotationInterface::col(sq);
-    uint64_t aroundmask = masks::top * (row != 7) | masks::bottom * (row != 0) | masks::left * (col != 0) | masks::right * (col != 7);
-    uint64_t occbits = (masks::col(col) | masks::row(row)) & (~(aroundmask | BitBoard::one_high(sq)));
+constexpr uint64_t occupancy_bits_rook(Square sq) {
+    Rank rank = sq.rank();
+    File file = sq.file();
+    uint64_t aroundmask =
+        masks::top * (rank != Rank::EIGHT) | masks::bottom * (rank != Rank::FIRST) | masks::left * (file != File::A) | masks::right * (file != File::H);
+    uint64_t occbits = (file.bitboard() | rank.bitboard()) & (~(aroundmask | sq.bitboard()));
     return occbits;
 }
 
@@ -299,8 +300,8 @@ constexpr uint64_t occupancy_bits_rook(uint8_t sq) {
  */
 constexpr std::array<uint64_t, 64> rook_occupancy_table = [] {
     std::array<uint64_t, 64> arr;
-    for (int sq = 0; sq < 64; sq++) {
-        arr[sq] = occupancy_bits_rook(sq);
+    for (Square square : ALL_SQUARES) {
+        arr[square.square] = occupancy_bits_rook(square);
     }
     return arr;
 }(); // Will be used as a key.
@@ -311,16 +312,17 @@ constexpr std::array<uint64_t, 64> rook_occupancy_table = [] {
  * @param[in] sq square of bishop
  * @return bitboard containing bits where the occupancy matters for this square.
  */
-constexpr uint64_t occupancy_bits_bishop(uint8_t sq) {
-    uint8_t row = NotationInterface::row(sq);
-    uint8_t col = NotationInterface::col(sq);
-    uint64_t aroundmask = masks::top * (row != 7) | masks::bottom * (row != 0) | masks::left * (col != 0) | masks::right * (col != 7);
-    return bishop_atk_bb_helper(sq, 0) & ~(aroundmask | BitBoard::one_high(sq));
+constexpr uint64_t occupancy_bits_bishop(Square sq) {
+    Rank rank = sq.rank();
+    File file = sq.file();
+    uint64_t aroundmask =
+        masks::top * (rank != Rank::EIGHT) | masks::bottom * (rank != Rank::FIRST) | masks::left * (file != File::A) | masks::right * (file != File::H);
+    return bishop_atk_bb_helper(sq, 0) & ~(aroundmask | sq.bitboard());
 }
 constexpr std::array<uint64_t, 64> bishop_occupancy_table = [] {
     std::array<uint64_t, 64> arr;
-    for (int sq = 0; sq < 64; sq++) {
-        arr[sq] = occupancy_bits_bishop(sq);
+    for (Square square : ALL_SQUARES) {
+        arr[square.square] = occupancy_bits_bishop(square);
     }
     return arr;
 }(); // Will be used as a key for magic bitboard.
@@ -331,10 +333,10 @@ constexpr std::array<uint64_t, 64> bishop_occupancy_table = [] {
  * @param[in] occ occupancy bitboard (all pieces)
  * @return the key to lookup the magic bitboard with.
  */
-constexpr uint64_t get_rook_key(const uint8_t sq, const uint64_t occ) {
-    uint8_t shift = rook_magic_shifts[sq];
-    uint64_t magic = rook_magics[sq];
-    uint64_t occmask = rook_occupancy_table[sq];
+constexpr uint64_t get_rook_key(const Square sq, const uint64_t occ) {
+    uint8_t shift = rook_magic_shifts[sq.square];
+    uint64_t magic = rook_magics[sq.square];
+    uint64_t occmask = rook_occupancy_table[sq.square];
     return (((occmask & occ) * magic) >> shift);
 }
 /**
@@ -344,10 +346,10 @@ constexpr uint64_t get_rook_key(const uint8_t sq, const uint64_t occ) {
  * @param[in] occ occupancy bitboard (all pieces)
  * @return the key to lookup the magic bitboard with.
  */
-inline constexpr uint64_t get_bishop_key(const uint8_t sq, const uint64_t occ) {
-    uint8_t shift = bishop_magic_shifts[sq];
-    uint64_t magic = bishop_magics[sq];
-    uint64_t occmask = bishop_occupancy_table[sq];
+inline constexpr uint64_t get_bishop_key(const Square sq, const uint64_t occ) {
+    uint8_t shift = bishop_magic_shifts[sq.square];
+    uint64_t magic = bishop_magics[sq.square];
+    uint64_t occmask = bishop_occupancy_table[sq.square];
     return (((occmask & occ) * magic) >> shift);
 }
 /**
@@ -357,8 +359,8 @@ inline constexpr uint64_t get_bishop_key(const uint8_t sq, const uint64_t occ) {
  * @param[in] occ occupancy bitboard (can be unmasked.)
  * @return index to access array rook_magic_bitboards with.
  */
-inline constexpr int get_rook_magic_idx(const uint8_t sq, const uint64_t occ) { return get_rook_key(sq, occ) + rook_magic_offsets[sq]; }
-inline constexpr int get_bishop_magic_idx(const uint8_t sq, const uint64_t occ) { return get_bishop_key(sq, occ) + bishop_magic_offsets[sq]; }
+inline constexpr int get_rook_magic_idx(const Square sq, const uint64_t occ) { return get_rook_key(sq, occ) + rook_magic_offsets[sq.square]; }
+inline constexpr int get_bishop_magic_idx(const Square sq, const uint64_t occ) { return get_bishop_key(sq, occ) + bishop_magic_offsets[sq.square]; }
 /**
  * @brief Table of rook magic bitboards. Indexed by the function get_rook_magic_idx
  *
@@ -373,14 +375,14 @@ alignas(64) extern const std::array<uint64_t, bishop_magic_table_sz> bishop_magi
  * @param[in] occ Occupancy bitboard for hess board
  * @return All attackable squares for the rook at sq.
  */
-inline constexpr BB get_rook_atk_bb(const uint8_t sq, const uint64_t occ) { return rook_magic_bitboards[get_rook_magic_idx(sq, occ)]; }
-inline constexpr BB get_bishop_atk_bb(const uint8_t sq, const uint64_t occ) { return bishop_magic_bitboards[get_bishop_magic_idx(sq, occ)]; }
-inline constexpr BB get_rook_xray_atk_bb(const uint8_t sq, const uint64_t occ) {
+inline constexpr BB get_rook_atk_bb(const Square sq, const uint64_t occ) { return rook_magic_bitboards[get_rook_magic_idx(sq, occ)]; }
+inline constexpr BB get_bishop_atk_bb(const Square sq, const uint64_t occ) { return bishop_magic_bitboards[get_bishop_magic_idx(sq, occ)]; }
+inline constexpr BB get_rook_xray_atk_bb(const Square sq, const uint64_t occ) {
     BB atk1 = rook_magic_bitboards[get_rook_magic_idx(sq, occ)];
     BB occ2 = occ & ~atk1; // Remove first blockers.
     return rook_magic_bitboards[get_rook_magic_idx(sq, occ2)];
 }
-inline constexpr BB get_bishop_xray_atk_bb(const uint8_t sq, const BB occ) {
+inline constexpr BB get_bishop_xray_atk_bb(const Square sq, const BB occ) {
     BB atk1 = bishop_magic_bitboards[get_bishop_magic_idx(sq, occ)];
     BB occ2 = occ & ~atk1; // Remove first blockers.
     return bishop_magic_bitboards[get_bishop_magic_idx(sq, occ2)];
@@ -397,19 +399,11 @@ namespace internal {
  * @tparam N [TODO:description]
  * @tparam T [TODO:description]
  */
-template <class T, size_t N, T (*F)(int)> constexpr std::array<T, N> generate_simple_move_table() {
-    std::array<T, N> table{};
-    for (size_t i = 0; i < N; ++i) {
+template <class T, T (*F)(Square)> constexpr std::array<T, 64> generate_simple_move_table_sq() {
+    std::array<T, 64> table{};
+    for (Square square : ALL_SQUARES) {
         // The compile-time loop populates the array
-        table[i] = F(i);
-    }
-    return table;
-}
-template <class T, uint8_t N, T (*F)(uint8_t)> constexpr std::array<T, N> generate_simple_move_table_uint8_t() {
-    std::array<T, N> table{};
-    for (uint8_t i = 0; i < N; ++i) {
-        // The compile-time loop populates the array
-        table[i] = F(i);
+        table[square.square] = F(square);
     }
     return table;
 }
@@ -448,18 +442,18 @@ constexpr uint64_t king_atk_bb(const uint64_t king_bb) {
     hit |= masks::ray(king_bb, NW, 0, 1);
     return hit;
 }
-constexpr uint64_t king_atk_sq(const uint8_t sq) {
-    uint64_t king_bb = BitBoard::one_high(sq);
+constexpr uint64_t king_atk_sq(const Square sq) {
+    uint64_t king_bb = sq.bitboard();
     return king_atk_bb(king_bb);
 }
-constexpr uint64_t knight_atk_sq(const uint8_t sq) {
-    uint64_t knight_bb = BitBoard::one_high(sq);
+constexpr uint64_t knight_atk_sq(const Square sq) {
+    uint64_t knight_bb = sq.bitboard();
     return knight_atk_bb(knight_bb);
 }
 alignas(64) const std::array<uint64_t, 64> king_attack_table = // 512 bytes
-    generate_simple_move_table_uint8_t<uint64_t, 64, king_atk_sq>();
+    generate_simple_move_table_sq<uint64_t, king_atk_sq>();
 alignas(64) const std::array<uint64_t, 64> knight_attack_table = // 512 bytes
-    generate_simple_move_table_uint8_t<uint64_t, 64, knight_atk_sq>();
+    generate_simple_move_table_sq<uint64_t, knight_atk_sq>();
 
 } // namespace internal
 
@@ -470,11 +464,18 @@ alignas(64) const std::array<uint64_t, 64> knight_attack_table = // 512 bytes
  * @param friendly_bb location of friendly pieces.
  * @return uint64_t Bitboard of all the knight moves.
  */
-constexpr uint64_t knight_moves(const uint8_t knight_loc, const uint64_t friendly_bb) { return internal::knight_attack_table[knight_loc] & ~friendly_bb; }
-constexpr uint64_t knight_atk(const uint8_t knight_loc) { return internal::knight_attack_table[knight_loc]; }
-constexpr uint64_t knight_atk_bb(uint64_t knight_bb) { return BitBoard::bitboard_operate_or<decltype(&knight_atk)>(knight_bb, &knight_atk); }
-constexpr uint64_t king_atk(const uint8_t king_loc) { return internal::king_attack_table[king_loc]; }
-constexpr uint64_t king_atk_bb(uint64_t king_bb) { return BitBoard::bitboard_operate_or<decltype(&king_atk)>(king_bb, &king_atk); }
+constexpr uint64_t knight_moves(const Square knight_loc, const uint64_t friendly_bb) { return internal::knight_attack_table[knight_loc.square] & ~friendly_bb; }
+constexpr uint64_t knight_atk(const Square knight_loc) { return internal::knight_attack_table[knight_loc.square]; }
+constexpr uint64_t knight_atk_bb(BB knight_bb) {
+    BB out = 0;
+    BitLoop(knight_bb) {
+        Square sq(BitBoard::lsb(knight_bb));
+        out |= knight_atk(sq);
+    }
+    return out;
+}
+constexpr uint64_t king_atk(const Square king_loc) { return internal::king_attack_table[king_loc.square]; }
+constexpr uint64_t king_atk_bb(BB king_bb) { return king_atk(Square(BitBoard::lsb(king_bb))); }
 /**
  * @brief Generates bitboard for all possible king moves. The 1s in output integer represents the
  * possible to squares the king can move to.
@@ -487,7 +488,7 @@ constexpr uint64_t king_atk_bb(uint64_t king_bb) { return BitBoard::bitboard_ope
  * @param[[TODO:direction]] turn_color [TODO:description]
  * @return [TODO:description]
  */
-uint64_t king_moves(const uint8_t king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
+uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
                     const Color turn_color);
 uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color);
 
@@ -499,7 +500,7 @@ uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const 
  * block further progress
  * @return Bitboard with all available move squares set to 1.
  */
-constexpr uint64_t rook_moves_sq(const uint8_t rook_loc, const uint64_t friendly_bb, const uint64_t enemy_bb) {
+constexpr uint64_t rook_moves_sq(const Square rook_loc, const uint64_t friendly_bb, const uint64_t enemy_bb) {
     return magic::get_rook_atk_bb(rook_loc, friendly_bb | enemy_bb) & ~(friendly_bb);
 }
 /**
@@ -509,13 +510,13 @@ constexpr uint64_t rook_moves_sq(const uint8_t rook_loc, const uint64_t friendly
  * @param[in] occ Occupancy bb
  * @return [TODO:description]
  */
-constexpr uint64_t rook_atk(const uint8_t sq, const uint64_t occ) { return magic::get_rook_atk_bb(sq, occ); }
-constexpr uint64_t bishop_atk(const uint8_t sq, const uint64_t occ) { return magic::get_bishop_atk_bb(sq, occ); }
-constexpr uint64_t bishop_moves_sq(const uint8_t sq, const uint64_t friendly_bb, const uint64_t enemy_bb) {
+constexpr uint64_t rook_atk(const Square sq, const uint64_t occ) { return magic::get_rook_atk_bb(sq, occ); }
+constexpr uint64_t bishop_atk(const Square sq, const uint64_t occ) { return magic::get_bishop_atk_bb(sq, occ); }
+constexpr uint64_t bishop_moves_sq(const Square sq, const uint64_t friendly_bb, const uint64_t enemy_bb) {
     return magic::get_bishop_atk_bb(sq, friendly_bb | enemy_bb) & ~(friendly_bb);
 }
-constexpr BB queen_atk(const uint8_t sq, const uint64_t occ) { return bishop_atk(sq, occ) | rook_atk(sq, occ); }
-constexpr uint64_t queen_moves_sq(const uint8_t sq, const uint64_t friendly_bb, const uint64_t enemy_bb) {
+constexpr BB queen_atk(const Square sq, const uint64_t occ) { return bishop_atk(sq, occ) | rook_atk(sq, occ); }
+constexpr uint64_t queen_moves_sq(const Square sq, const uint64_t friendly_bb, const uint64_t enemy_bb) {
     uint64_t occ = friendly_bb | enemy_bb;
     return (rook_atk(sq, occ) | bishop_atk(sq, occ)) & ~friendly_bb;
 }
@@ -560,7 +561,7 @@ template <bool is_white> uint64_t pawn_moves(const uint64_t pawn_bb, const uint6
  */
 inline uint64_t rook_atk_bb(uint64_t rook_bb, const uint64_t occ) {
     uint64_t out = 0;
-    BitLoop(rook_bb) { out |= rook_atk(BitBoard::lsb(rook_bb), occ); }
+    BitLoop(rook_bb) { out |= rook_atk(Square(BitBoard::lsb(rook_bb)), occ); }
     return out;
     // return BitBoard::bitboard_operate_or<uint64_t, decltype(&rook_atk)>(rook_bb, occ, &rook_atk);
 }
@@ -573,7 +574,7 @@ inline uint64_t rook_atk_bb(uint64_t rook_bb, const uint64_t occ) {
  */
 inline uint64_t bishop_atk_bb(uint64_t bishop_bb, const uint64_t occ) {
     uint64_t out = 0;
-    BitLoop(bishop_bb) { out |= bishop_atk(BitBoard::lsb(bishop_bb), occ); }
+    BitLoop(bishop_bb) { out |= bishop_atk(Square(BitBoard::lsb(bishop_bb)), occ); }
     return out;
 }
 
@@ -595,12 +596,12 @@ template <PieceType ptype, bool is_white> BB get_atk_bb(BB pcs, uint64_t occ) {
     }
     return 0;
 }
-template <PieceType ptype, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ) {
+template <PieceType ptype, bool is_white> BB get_atk_bb(Square sq, uint64_t occ) {
     if constexpr (ptype == PieceType::PAWN) {
         if constexpr (is_white) {
-            return movegen::pawn_attack_lookup[1][sq];
+            return movegen::pawn_attack_lookup[1][sq.square];
         } else {
-            return movegen::pawn_attack_lookup[0][sq];
+            return movegen::pawn_attack_lookup[0][sq.square];
         }
     } else if constexpr (ptype == PieceType::BISHOP) {
         return movegen::bishop_atk(sq, occ);
@@ -618,7 +619,7 @@ template <PieceType ptype, bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ
     return 0;
 }
 
-template <bool is_white> BB get_atk_bb(uint8_t sq, uint64_t occ, PieceType p) {
+template <bool is_white> BB get_atk_bb(Square sq, uint64_t occ, PieceType p) {
     ASSUME(p.v >= 1 && p.v <= 6);
     switch (p.v) {
     case PieceType::KING:

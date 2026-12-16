@@ -13,7 +13,7 @@ struct Feature {
     uint8_t kingloc;
     PieceType p;
     bool is_white;
-    uint8_t sq;
+    Square sq;
 };
 
 std::vector<Feature> gather_features(const Board &board);

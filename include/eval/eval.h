@@ -1,6 +1,7 @@
 #pragma once
 #include "core/board.h"
 #include "core/move.h"
+#include <optional>
 namespace Eval {
 constexpr int MATE_SCORE = 30000;
 

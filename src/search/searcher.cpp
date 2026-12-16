@@ -490,18 +490,18 @@ std::pair<int, SearchNodeType> Searcher::alpha_beta(int depth, int ply, int alph
             if (move_quiet) {
                 killer_moves[ply].insert(moveres.move);
                 int bonus = depth * depth;
-                PieceType moved_piece = board.get_piece_at(moveres.move.source).type();
+                PieceType moved_piece = board.get_piece_at(moveres.move.from()).type();
                 if constexpr (!is_root)
-                    move_history.update<is_white>(moved_piece, moveres.move.target, bonus);
+                    move_history.update<is_white>(moved_piece, moveres.move.to(), bonus);
 
-                countermove_history.update(prevmove, moved_piece, moveres.move.target, bonus);
+                countermove_history.update(prevmove, moved_piece, moveres.move.to(), bonus);
                 for (int j = picker.index_of_latest_move() - 1; j >= picker.quiet_first(); j--) {
                     if (move_quiet) {
                         // penalize old moves.
-                        PieceType moved_piece = board.get_piece_at(move_arr[ply][j].source).type();
-                        move_history.update<is_white>(moved_piece, move_arr[ply][j].target, -bonus);
+                        PieceType moved_piece = board.get_piece_at(move_arr[ply][j].from()).type();
+                        move_history.update<is_white>(moved_piece, move_arr[ply][j].to(), -bonus);
                         if constexpr (!is_root) {
-                            countermove_history.update(prevmove, moved_piece, move_arr[ply][j].target, -bonus);
+                            countermove_history.update(prevmove, moved_piece, move_arr[ply][j].to(), -bonus);
                         }
                     }
                 }
@@ -574,17 +574,17 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
             break; // do not consider bad captures.
 #ifndef NDEBUG
         if (!(in_check ||
-              (board.get_piece_at(moveres.move.target) != Piece::NONE || moveres.move.flag == Move::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
+              (board.get_piece_at(moveres.move.to()) != Piece::NONE || moveres.move.flag() == Move::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
             picked = picker.template next<true>(gen_all);
         }
 #endif
         // delta pruning:
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
-            int extra = piecevals[board.get_piece_at(moveres.move.target).type().v];
+            int extra = piecevals[board.get_piece_at(moveres.move.to()).type().v];
             extra += piecevals[moveres.move.get_promotion().v]; // doesn't detract pawn
                                                                 // value if promotion...
-            extra += moveres.move.flag == Move::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
+            extra += moveres.move.flag() == Move::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
             assert(extra > 0);
 
             // worth checking branch!
@@ -613,7 +613,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> Sea
     return {alpha, SearchNodeType::ub};
 }
 template <bool is_white> void Searcher::make_nullmove() {
-    Move nullmove = Move(0, 0, Move::MOVEFLAG_null_move);
+    Move nullmove = Move(Square::A1, Square::A1, Move::MOVEFLAG_null_move);
     RestoreMoveInfo info = board.do_move<is_white, Move::MOVEFLAG_null_move>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);

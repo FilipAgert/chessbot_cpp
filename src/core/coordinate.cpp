@@ -1,5 +1,4 @@
 #include "core/coordinate.h"
-#include "core/bitboard.h"
 #include <stdexcept>
 char Rank::as_char() const {
     uint8_t digit = rank;
@@ -13,7 +12,7 @@ char File::as_char() const {
     if (file < 0 || file > 7) {
         throw std::out_of_range("File must be between 0 and 7");
     }
-    return static_cast<char>('A' + f);
+    return static_cast<char>('a' + f);
 }
 File::File(std::string_view file_str) {
     if (file_str.empty())
@@ -37,9 +36,6 @@ Rank::Rank(std::string_view rank_str) {
 
     rank = R(r - '1');
 }
-
-File Square::file() const { return File(static_cast<File::Fl>(static_cast<uint8_t>(square) & 0b111)); }
-Rank Square::rank() const { return Rank(static_cast<Rank::R>(static_cast<uint8_t>(square) / 8)); }
 
 Square Square::other_perspective() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 0b11111000)); }
 Square Square::rotation_180() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 0b11111111)); }

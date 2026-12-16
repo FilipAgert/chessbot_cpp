@@ -1,4 +1,5 @@
 #include "core/zobrist.h"
+#include "coordinate.h"
 #include "core/color.h"
 #include "core/piece.h"
 
@@ -43,9 +44,9 @@ template <PieceType p> void ZobroistHasher::hash_both_piece(uint64_t &hash, cons
     hash_piece<p, false>(hash, board);
 }
 void ZobroistHasher::hash_ep(uint64_t &hash, const Board &board) const {
-    if (board.get_en_passant()) {
-        uint8_t ep_file = NotationInterface::col(board.get_en_passant_square());
-        hash ^= ep_numbers[ep_file];
+    if (board.is_en_passant()) {
+        File ep_file = board.get_en_passant_square().file();
+        hash ^= ep_numbers[ep_file.file];
     }
 }
 uint64_t ZobroistHasher::hash_board(const Board &board) const {
@@ -72,31 +73,31 @@ static constexpr uint8_t key_of(Piece piece) {
 uint64_t ZobroistHasher::pawn_delta(const HashDelta &delta) const {
     uint64_t h = 0;
     if (delta.moved_piece.type() == PieceType::PAWN)
-        h ^= piece_numbers[key_of(delta.moved_piece)][delta.from];
+        h ^= piece_numbers[key_of(delta.moved_piece)][delta.from.square];
     if (delta.captured_piece.type() == PieceType::PAWN)
-        h ^= piece_numbers[key_of(delta.captured_piece)][delta.capture_sq];
+        h ^= piece_numbers[key_of(delta.captured_piece)][delta.capture_sq.square];
     if (delta.placed_piece.type() == PieceType::PAWN)
-        h ^= piece_numbers[key_of(delta.placed_piece)][delta.to];
+        h ^= piece_numbers[key_of(delta.placed_piece)][delta.to.square];
     return h;
 }
 uint64_t ZobroistHasher::delta(const HashDelta &d) const {
     uint64_t h = 0;
     h = black_number; // turn flips every move
     if (d.moved_piece != Piece::NONE)
-        h ^= piece_numbers[key_of(d.moved_piece)][d.from];
+        h ^= piece_numbers[key_of(d.moved_piece)][d.from.square];
     if (d.placed_piece != Piece::NONE)
-        h ^= piece_numbers[key_of(d.placed_piece)][d.to];
+        h ^= piece_numbers[key_of(d.placed_piece)][d.to.square];
     if (d.captured_piece != Piece::NONE)
-        h ^= piece_numbers[key_of(d.captured_piece)][d.capture_sq];
+        h ^= piece_numbers[key_of(d.captured_piece)][d.capture_sq.square];
     if (d.rook_piece != Piece::NONE) {
         uint8_t rk = key_of(d.rook_piece);
-        h ^= piece_numbers[rk][d.rook_from] ^ piece_numbers[rk][d.rook_to];
+        h ^= piece_numbers[rk][d.rook_from.square] ^ piece_numbers[rk][d.rook_to.square];
     }
     h ^= castle_numbers[d.old_castle] ^ castle_numbers[d.new_castle];
-    if (d.old_ep)
-        h ^= ep_numbers[NotationInterface::col(d.old_ep)];
-    if (d.new_ep)
-        h ^= ep_numbers[NotationInterface::col(d.new_ep)];
+    if (d.old_ep != Square::A1)
+        h ^= ep_numbers[d.old_ep.file().file];
+    if (d.new_ep != Square::A1)
+        h ^= ep_numbers[d.new_ep.file().file];
     return h;
 }
 void ZobroistHasher::hash_castle(uint64_t &hash, const Board &board) const { hash ^= castle_numbers[board.get_castling()]; }

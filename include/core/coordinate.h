@@ -16,6 +16,7 @@ struct File {
     File(std::string_view f);
     char as_char() const;
     auto operator<=>(const File &) const = default;
+    constexpr inline uint64_t bitboard() const { return 0x0101010101010101ULL << file; }
 };
 struct Rank {
     enum R : uint8_t { FIRST = 0, SECOND = 1, THIRD = 2, FOURTH = 3, FIFTH = 4, SIXTH = 5, SEVENTH = 6, EIGHT = 7 };
@@ -29,6 +30,7 @@ struct Rank {
     Rank(std::string_view rank);
     char as_char() const;
     auto operator<=>(const Rank &) const = default;
+    constexpr inline uint64_t bitboard() const { return 0xFFULL << rank * 8; }
 };
 struct Square {
     // clang-format off
@@ -49,6 +51,7 @@ enum S : uint8_t {
         if (square > 63)
             throw std::out_of_range("Square must be less than 64");
     }
+    constexpr Square() : square(A1){}
 
     constexpr Square(S s) : square(s) {
         if (square > 63)
@@ -61,8 +64,8 @@ enum S : uint8_t {
     }
     Square (std::string_view s);
 
-    File file() const;
-    Rank rank() const;
+    constexpr File file() const { return File(static_cast<File::Fl>(static_cast<uint8_t>(square) & 0b111)); }
+    constexpr Rank rank() const { return Rank(static_cast<Rank::R>(static_cast<uint8_t>(square) / 8)); }
 
     /**
      * @brief Returns the square of the other perspective. E.g. A1 becomes A8
@@ -91,7 +94,7 @@ enum S : uint8_t {
      * 
      * @return uint64_t 
      */
-    inline uint64_t bitboard() const{
+    constexpr inline uint64_t bitboard() const{
         return uint64_t(1) << square;
     }
 

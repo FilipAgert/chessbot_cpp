@@ -61,13 +61,13 @@ class NNUEval : public Eval {
             std::array<std::pair<Feature, int8_t>, 4> feats;
             int num_feats = 0;
             // supports nullmove.
-            if (delta.move.is_valid() && delta.move.flag != Move::MOVEFLAG_null_move) {
-                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, static_cast<uint8_t>(delta.move.source)}, -1};
+            if (delta.move.is_valid() && delta.move.flag() != Move::MOVEFLAG_null_move) {
+                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, delta.move.from()}, -1};
                 if (delta.delta.captured_piece.v != Piece::NONE) {
                     feats[num_feats++] = {Feature{otherkingloc, delta.delta.captured_piece.type(), !mover_is_white, delta.delta.capture_sq}, -1};
                     // this covers EP capture.
                 }
-                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, static_cast<uint8_t>(delta.move.target)}, 1};
+                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, delta.move.to()}, 1};
 
                 // handle castling:
                 if (delta.delta.rook_piece != Piece::NONE) { // castle activated

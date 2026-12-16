@@ -1,4 +1,5 @@
 
+#include "coordinate.h"
 #include "core/board.h"
 #include "core/integer_representation.h"
 #include "core/move.h"
@@ -60,7 +61,7 @@ TEST(ZobroistTest, nullMoveHashDelta) {
     board.read_fen(NotationInterface::starting_FEN());
 
     uint64_t before = hasher.hash_board(board);
-    Move null_move(0, 0, Move::MOVEFLAG_null_move);
+    Move null_move(Square::A1, Square::A1, Move::MOVEFLAG_null_move);
     auto info = board.do_move<true, Move::MOVEFLAG_null_move>(null_move);
 
     uint64_t after = hasher.hash_board(board);
@@ -84,11 +85,11 @@ TEST(ZobroistTest, multiMoveIncrementalHashDelta) {
     // 4. Black knight move (standard piece move)
     // 5. White king move (revokes White castling rights)
     const std::array<Move, 5> moves = {{
-        Move(NotationInterface::idx_from_string("e2"), NotationInterface::idx_from_string("e4"), Move::MOVEFLAG_pawn_double_push),
-        Move(NotationInterface::idx_from_string("c7"), NotationInterface::idx_from_string("c5"), Move::MOVEFLAG_pawn_double_push),
-        Move(NotationInterface::idx_from_string("g1"), NotationInterface::idx_from_string("f3"), Move::MOVEFLAG_silent),
-        Move(NotationInterface::idx_from_string("b8"), NotationInterface::idx_from_string("c6"), Move::MOVEFLAG_silent),
-        Move(NotationInterface::idx_from_string("e1"), NotationInterface::idx_from_string("e2"), Move::MOVEFLAG_silent),
+        Move(Square::E2, Square::E4, Move::MOVEFLAG_pawn_double_push),
+        Move(Square::C7, Square ::C5, Move::MOVEFLAG_pawn_double_push),
+        Move(Square::G1, Square::F3, Move::MOVEFLAG_silent),
+        Move(Square::B8, Square::C7, Move::MOVEFLAG_silent),
+        Move(Square::E1, Square::E2, Move::MOVEFLAG_silent),
     }};
 
     std::vector<RestoreMoveInfo> history;
@@ -136,23 +137,23 @@ TEST(TransTest, optionalReturn) {
     uint64_t hash = hasher.hash_board(state);
     std::unique_ptr<TranspositionTable> tab = std::make_unique<TranspositionTable>(TT_SIZE_MB);
     ASSERT_FALSE(tab->get(hash));
-    tab->store(hash, Move{2, 9}, 0, SearchNodeType::exact, 0);
+    tab->store(hash, Move{Square::C1, Square::C2}, 0, SearchNodeType::exact, 0);
     ASSERT_TRUE(tab->get(hash));
 }
 TEST(TransTest, preservesMoveFromAlwaysReplaceSlot) {
     TranspositionTable tab(4);
     constexpr uint64_t hash_a = 0x8000000000000000ULL;
     constexpr uint64_t hash_b = 0x4000000000000000ULL;
-    const Move saved_move{1, 2};
+    const Move saved_move{Square::B1, Square::C1};
 
     tab.store(hash_a, saved_move, 0, SearchNodeType::exact, 1);
-    tab.store(hash_b, Move{2, 3}, 0, SearchNodeType::exact, 10);
+    tab.store(hash_b, Move{Square::C1, Square::D1}, 0, SearchNodeType::exact, 10);
     tab.store(hash_a, Move{}, 0, SearchNodeType::exact, 11);
 
     const auto entry = tab.get(hash_a);
     ASSERT_TRUE(entry);
-    EXPECT_EQ(entry->bestmove.source, saved_move.source);
-    EXPECT_EQ(entry->bestmove.target, saved_move.target);
+    EXPECT_EQ(entry->bestmove.from(), saved_move.from());
+    EXPECT_EQ(entry->bestmove.to(), saved_move.to());
 }
 TEST(TransTest, pvStartsWithSelectedMoveAndRestoresPosition) {
     TranspositionTable tab(4);
@@ -166,8 +167,8 @@ TEST(TransTest, pvStartsWithSelectedMoveAndRestoresPosition) {
     const std::vector<Move> pv = tab.get_pv(board, bestmove, 1, stack);
 
     ASSERT_EQ(pv.size(), 1);
-    EXPECT_EQ(pv[0].source, bestmove.source);
-    EXPECT_EQ(pv[0].target, bestmove.target);
+    EXPECT_EQ(pv[0].from(), bestmove.from());
+    EXPECT_EQ(pv[0].to(), bestmove.to());
     EXPECT_EQ(hasher.hash_board(board), root_hash);
     EXPECT_EQ(stack.len(), 0);
 }
@@ -186,12 +187,12 @@ TEST(ZobroistTest, TranspositionIdentity) {
     // E2=12, E4=28, E7=52, E5=36, G1=6, F3=21, B8=57, C6=42, B1=1, C3=18, G8=62, F6=45
 
     std::vector<Move> moves_A = {
-        Move{12, 28}, // 1. e4
-        Move{52, 36}, // 1... e5
-        Move{6, 21},  // 2. Nf3
-        Move{57, 42}, // 2... Nc6
-        Move{1, 18},  // 3. Nc3
-        Move{62, 45}  // 3... Nf6
+        Move{Square::E2, Square::E4}, // 1. e4
+        Move{Square::E7, Square::E5}, // 1... e5
+        Move{Square::G1, Square::F3}, // 2. Nf3
+        Move{Square::B8, Square::C6}, // 2... Nc6
+        Move{Square::B1, Square::C3}, // 3. Nc3
+        Move{Square::G8, Square::F6}  // 3... Nf6
     };
 
     board_A.do_move<true>(moves_A[0]);  // 1. e4
@@ -209,12 +210,12 @@ TEST(ZobroistTest, TranspositionIdentity) {
     board_B.read_fen(NotationInterface::starting_FEN());
 
     std::vector<Move> moves_B = {
-        Move{12, 28}, // 1. e4
-        Move{52, 36}, // 1... e5
-        Move{1, 18},  // 2. Nc3  <-- Swapped
-        Move{62, 45}, // 2... Nf6 <-- Swapped
-        Move{6, 21},  // 3. Nf3
-        Move{57, 42}  // 3... Nc6
+        Move{Square::E2, Square::E4}, // 1. e4
+        Move{Square::E7, Square::E5}, // 1... e5
+        Move{Square::B1, Square::C3}, // 2. Nc3  <-- Swapped
+        Move{Square::G8, Square::F6}, // 2... Nf6 <-- Swapped
+        Move{Square::G1, Square::F3}, // 3. Nf3
+        Move{Square::B8, Square::C6}  // 3... Nc6
     };
 
     // Apply moves_B with alternating template parameter: false, true, false, true, false, true

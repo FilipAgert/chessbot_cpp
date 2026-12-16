@@ -1,4 +1,5 @@
 // Copyright 2025 Filip Agert
+#include "coordinate.h"
 #include "core/bitboard.h"
 #include "core/board.h"
 #include "core/move.h"
@@ -20,8 +21,8 @@ using namespace magic;
 #define idx_from_string NotationInterface::idx_from_string
 TEST(magic_test, rookmagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, true, false);
@@ -30,7 +31,7 @@ TEST(magic_test, rookmagic) {
             if (atk[j] != get_rook_atk_bb(i, occvar[j])) {
                 BitBoard::print_full(atk[j]);
                 BitBoard::print_full(get_rook_atk_bb(i, occvar[j]));
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -38,8 +39,8 @@ TEST(magic_test, rookmagic) {
 }
 TEST(magic_test, rookxraymagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, true, true);
@@ -52,7 +53,7 @@ TEST(magic_test, rookxraymagic) {
                 BitBoard::print_full(get_rook_xray_atk_bb(i, occvar[j]));
                 std::cout << "with occupancy:" << std::endl;
                 BitBoard::print_full(occvar[j]);
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -60,8 +61,8 @@ TEST(magic_test, rookxraymagic) {
 }
 TEST(magic_test, bishopxraymagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = bishop_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = bishop_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, false, true);
@@ -74,7 +75,7 @@ TEST(magic_test, bishopxraymagic) {
                 BitBoard::print_full(get_bishop_xray_atk_bb(i, occvar[j]));
                 std::cout << "with occupancy:" << std::endl;
                 BitBoard::print_full(occvar[j]);
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -122,18 +123,18 @@ TEST(Movegentest, promo_BUG) {
 }
 TEST(magic_test, get_rook_magic_idx) { // test that the array indices work correctly.
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         int nelems = 1ULL << m;
-        int offset = rook_magic_offsets[i];
-        int sz = rook_magic_sizes[i];
+        int offset = rook_magic_offsets[i.square];
+        int sz = rook_magic_sizes[i.square];
         for (int j = 0; j < nelems; j++) {
             int key = get_rook_magic_idx(i, occvar[j]);
 
-            ASSERT_GE(key, offset) << "sq:" << i << "\n";      // Assert key grt or equal offset
-            ASSERT_LT(key, offset + sz) << "sq:" << i << "\n"; // Assert key LT offset
+            ASSERT_GE(key, offset) << "sq:" << i.to_string() << "\n";      // Assert key grt or equal offset
+            ASSERT_LT(key, offset + sz) << "sq:" << i.to_string() << "\n"; // Assert key LT offset
         }
     }
 }
