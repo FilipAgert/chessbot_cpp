@@ -670,7 +670,6 @@ struct alignas(64) Board {
      * @return constexpr uint8_t
      */
     template <bool is_white> inline constexpr uint8_t get_num_pieces(PieceType p) const { return BitBoard::bitcount(get_piece_bb<is_white>(p)); }
-    void print_piece_loc() const;
 
     /**
      * @brief Gets the attack bitboard for a given color. These are squares that are
