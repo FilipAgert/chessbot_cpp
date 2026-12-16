@@ -80,4 +80,13 @@ enum S : uint8_t {
     Color color() const;
 
     std::string to_string() const;
+    
+    /**
+     * @brief Gets this square as a bitboard.
+     * 
+     * @return uint64_t 
+     */
+    inline uint64_t bitboard() const{
+        return 1 << square;
+    }
 };
