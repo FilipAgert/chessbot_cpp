@@ -8,18 +8,19 @@
 struct File {
     enum Fl : uint8_t { A = 0, B = 1, C = 2, D = 3, E = 4, F = 5, G = 6, H = 7 };
     static constexpr std::array<Fl, 8> ALL = {A, B, C, D, E, F, G, H};
-    Fl file;
+    Fl file = A;
     constexpr File(Fl f) : file(f) {
         if (f > 7)
             throw std::out_of_range("file must be less than 8");
     }
     File(std::string_view f);
     char as_char() const;
+    auto operator<=>(const File &) const = default;
 };
 struct Rank {
     enum R : uint8_t { FIRST = 0, SECOND = 1, THIRD = 2, FOURTH = 3, FIFTH = 4, SIXTH = 5, SEVENTH = 6, EIGHT = 7 };
     static constexpr std::array<R, 8> ALL = {FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, EIGHT};
-    R rank;
+    R rank = FIRST;
 
     constexpr Rank(R r) : rank(r) {
         if (r > 7)
@@ -27,6 +28,7 @@ struct Rank {
     }
     Rank(std::string_view rank);
     char as_char() const;
+    auto operator<=>(const Rank &) const = default;
 };
 struct Square {
     // clang-format off
@@ -42,7 +44,7 @@ enum S : uint8_t {
     };
 
     //clang-format on
-    S square;
+    S square = A1;
     explicit constexpr Square(uint8_t s) : square(S(s)){
         if (square > 63)
             throw std::out_of_range("Square must be less than 64");
@@ -92,6 +94,8 @@ enum S : uint8_t {
     inline uint64_t bitboard() const{
         return uint64_t(1) << square;
     }
+
+    auto operator<=>(const Square& )const = default;
 };
 
 inline constexpr std::array<File, 8> ALL_FILES = {

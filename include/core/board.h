@@ -13,6 +13,7 @@
 #include "utils/constants.h"
 #include <array>
 #include <cassert>
+#include <coordinate.h>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -20,7 +21,7 @@
 #include <string>
 struct HashDelta {
     Piece moved_piece = Piece::NONE, placed_piece = Piece::NONE, captured_piece = Piece::NONE, rook_piece = Piece::NONE; // full piece value (color | type)
-    uint8_t from = 0, to = 0;
+    Square from = Square::A1, to = Square::A1;
     uint8_t capture_sq = 0;             // 0 = no capture
     uint8_t rook_from = 0, rook_to = 0; // rook_piece 0 = not castling
     uint8_t old_castle = 0, new_castle = 0;

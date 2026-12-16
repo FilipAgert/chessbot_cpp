@@ -1,7 +1,7 @@
 // Copyright 2025 Filip Agert
 #ifndef MOVE_H
 #define MOVE_H
-#include "core/notation_interface.h"
+#include "core/coordinate.h"
 #include "core/piece.h"
 #include <cstdint>
 #include <stdexcept>
@@ -22,93 +22,98 @@ struct Move {
         MOVEFLAG_long_castling = 11,
         MOVEFLAG_null_move = 12,
     };
-    Flag flag : 4 = MOVEFLAG_silent;
-    uint16_t source : 6 = 0;
-    uint16_t target : 6 = 0;
+    uint16_t data = 0; // bits 0..3 flag(4) bits 4..9 (source) bits 10..16 (target)
+    inline constexpr Flag flag() const { return static_cast<Flag>(data & 0xFu); }
+    inline constexpr Square from() const { return Square(static_cast<Square::S>((data >> 4) & 0b111111)); }
+    inline constexpr Square to() const { return Square(static_cast<Square::S>((data >> 10) & 0b111111)); }
 
-    inline constexpr bool is_promotion() const { return flag >= MOVEFLAG_promote_queen && flag <= MOVEFLAG_promote_knight; }
+    inline constexpr bool is_promotion() const { return flag() >= MOVEFLAG_promote_queen && flag() <= MOVEFLAG_promote_knight; }
     inline constexpr PieceType get_promotion() const {
-        if (flag == MOVEFLAG_promote_queen)
+        Flag f = flag();
+        if (f == MOVEFLAG_promote_queen)
             return PieceType::QUEEN;
-        else if (flag == MOVEFLAG_promote_knight)
+        else if (f == MOVEFLAG_promote_knight)
             return PieceType::KNIGHT;
-        else if (flag == MOVEFLAG_promote_rook)
+        else if (f == MOVEFLAG_promote_rook)
             return PieceType::ROOK;
-        else if (flag == MOVEFLAG_promote_bishop)
+        else if (f == MOVEFLAG_promote_bishop)
             return PieceType::BISHOP;
         return PieceType::NONE;
     }
-    inline constexpr bool is_castle() const { return flag == MOVEFLAG_short_castling || flag == MOVEFLAG_long_castling; }
+    inline constexpr bool is_castle() const { return flag() == MOVEFLAG_short_castling || flag() == MOVEFLAG_long_castling; }
 
     explicit Move(std::string move_str) {
         if (move_str.length() < 4 || move_str.length() > 5)
             throw std::invalid_argument("Move string invalid: " + move_str);
-        int source = NotationInterface::idx_from_string(move_str.substr(0, 2));
-        int target = NotationInterface::idx_from_string(move_str.substr(2, 2));
-        this->source = source;
-        this->target = target;
+
+        const Square from(move_str.substr(0, 2));
+        const Square to(move_str.substr(2, 2));
+        Flag f = MOVEFLAG_silent;
+
         if (move_str.length() == 5) {
             switch (Piece::from_character(move_str[4]).type().v) {
             case PieceType::QUEEN:
-                this->flag = MOVEFLAG_promote_queen;
+                f = MOVEFLAG_promote_queen;
                 break;
             case PieceType::KNIGHT:
-                this->flag = MOVEFLAG_promote_knight;
+                f = MOVEFLAG_promote_knight;
                 break;
             case PieceType::ROOK:
-                this->flag = MOVEFLAG_promote_rook;
+                f = MOVEFLAG_promote_rook;
                 break;
             case PieceType::BISHOP:
-                this->flag = MOVEFLAG_promote_bishop;
+                f = MOVEFLAG_promote_bishop;
                 break;
-
             default:
-                throw std::runtime_error("This promotion should not be possibe");
+                throw std::runtime_error("This promotion should not be possible");
             }
         }
+
+        *this = Move(from, to, f);
     }
-    constexpr Move(uint8_t from, uint8_t to) {
-        this->source = from;
-        this->target = to;
-        this->flag = MOVEFLAG_silent;
-    }
-    constexpr Move(uint8_t from, uint8_t to, Flag flagval) : Move(from, to) { this->flag = flagval; }
-    constexpr Move(uint8_t from, uint8_t to, PieceType promo) : Move(from, to) {
+    constexpr Move(Square from, Square to, Flag f = MOVEFLAG_silent)
+        : data(static_cast<uint16_t>((static_cast<uint16_t>(f) & 0xFu) | (static_cast<uint16_t>(from.square) << 4) |
+                                     (static_cast<uint16_t>(to.square) << 10))) {}
+
+    constexpr Move(Square from, Square to, PieceType promo) : Move(from, to) {
+        Flag f;
         switch (promo.v) {
         case (PieceType::QUEEN):
-            this->flag = MOVEFLAG_promote_queen;
+            f = MOVEFLAG_promote_queen;
             break;
         case (PieceType::KNIGHT):
-            this->flag = MOVEFLAG_promote_knight;
+            f = MOVEFLAG_promote_knight;
             break;
         case (PieceType::ROOK):
-            this->flag = MOVEFLAG_promote_rook;
+            f = MOVEFLAG_promote_rook;
             break;
         case (PieceType::BISHOP):
-            this->flag = MOVEFLAG_promote_bishop;
+            f = MOVEFLAG_promote_bishop;
             break;
 
         default:
             throw std::runtime_error("This is an invalid promotion");
         }
+        data |= static_cast<uint16_t>(f) & 0b1111;
     }
     std::string toString() const {
-        if (source == target)
+        if (from() == to())
             return "0000";
 
-        std::string out = NotationInterface::string_from_idx(source) + NotationInterface::string_from_idx(target);
-        if (flag == MOVEFLAG_promote_rook)
+        std::string out = from().to_string() + to().to_string();
+        Flag f = flag();
+        if (f == MOVEFLAG_promote_rook)
             out += 'r';
-        else if (flag == MOVEFLAG_promote_bishop)
+        else if (f == MOVEFLAG_promote_bishop)
             out += 'b';
-        else if (flag == MOVEFLAG_promote_queen)
+        else if (f == MOVEFLAG_promote_queen)
             out += 'q';
-        else if (flag == MOVEFLAG_promote_knight)
+        else if (f == MOVEFLAG_promote_knight)
             out += 'n';
         return out;
     }
-    constexpr inline bool is_valid() const { return (flag != MOVEFLAG_null_move ? source != target : true); }
-    constexpr inline bool operator==(const Move &other) const { return (source == other.source) && (target == other.target) && (flag == other.flag); }
+    constexpr inline bool is_valid() const { return (flag() != MOVEFLAG_null_move ? from() != to() : true); }
+    constexpr inline bool operator==(const Move &other) const { return data == other.data; }
     constexpr Move() {}
 };
 
@@ -131,4 +136,6 @@ template <Move::Flag flag> constexpr PieceType promotion_flag() {
     else
         static_assert(flag != flag);
 }
+
+static_assert(sizeof(Move) == 2);
 #endif
