@@ -749,36 +749,7 @@ struct alignas(64) Board {
         else
             return color_bb[0];
     }
-    /**
-     * @brief Gets piece mobility for a given piece type. Excludes squares if they are targeted by the same piece.
-     *  I.e. to knights going to the same square is only counted once.
-     * @tparam Piece_t piece type
-     * @tparam omit_pawn_controlled flag if we should omit squares controlled by enemy
-     * pawns from the mobility count
-     * @tparam is_white flag if piece to check is white or not
-     * @return number of squares piece of this type and color can move to.
-     */
-    template <PieceType pval, bool omit_pawn_controlled, bool is_white>
-    constexpr int get_piece_mobility(BB enemy_pawn_atk_bb) const { // TODO: Add EP squares, add castling.
-        BB piece_bb = get_piece_bb<is_white>(pval);
-        int mobility = 0;
-        BB occ = occupancy();
-        BB friendly = occupancy<is_white>();
-        if constexpr (omit_pawn_controlled) {
-            BitLoop(piece_bb) {
-                uint8_t sq = BitBoard::lsb(piece_bb);
-                BB piece_atk_bb = movegen::get_atk_bb<pval, is_white>(sq, occ) & ~(friendly | enemy_pawn_atk_bb);
-                mobility += BitBoard::bitcount(piece_atk_bb);
-            }
-        } else {
-            BitLoop(piece_bb) {
-                uint8_t sq = BitBoard::lsb(piece_bb);
-                BB piece_atk_bb = movegen::get_atk_bb<pval, is_white>(sq, occ) & ~friendly;
-                mobility += BitBoard::bitcount(piece_atk_bb);
-            }
-        }
-        return mobility;
-    }
+
     template <bool is_white> bool has_pawn_promotion() const {
         BB possible_pawn_promos = movegen::pawn_moves<is_white>(get_piece_bb<is_white>(PieceType::PAWN) & get_pawn_pre_promote_rank<is_white>().bitboard(),
                                                                 occupancy<is_white>(), occupancy<!is_white>(), 0x0);
