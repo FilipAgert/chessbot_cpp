@@ -63,6 +63,8 @@ Color Piece::color() const {
         return Color::WHITE;
     else if (v > 0)
         return Color::BLACK;
+    else if (v == 0)
+        return Color::None;
     throw std::runtime_error("This piece has no color.");
 }
 PieceType Piece::type() const { return static_cast<PieceType::Value>(v & piece_mask); }
