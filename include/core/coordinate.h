@@ -40,7 +40,10 @@ enum S : uint8_t {
     };
     //clang-format on
     S square;
-    explicit constexpr Square(uint8_t s) : square(S(s)){}
+    explicit constexpr Square(uint8_t s) : square(S(s)){
+        if (square > 63)
+            throw std::out_of_range("Square must be less than 64");
+    }
 
     constexpr Square(S s) : square(s) {
         if (square > 63)
