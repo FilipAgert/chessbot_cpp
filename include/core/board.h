@@ -739,6 +739,7 @@ struct alignas(64) Board {
     }
 
     template <bool is_white> bool has_pawn_promotion() const {
+        return false;
         BB possible_pawn_promos = movegen::pawn_moves<is_white>(get_piece_bb<is_white>(PieceType::PAWN) & get_pawn_pre_promote_rank<is_white>().bitboard(),
                                                                 occupancy<is_white>(), occupancy<!is_white>(), 0x0);
         return possible_pawn_promos > 0;
