@@ -3,6 +3,7 @@
 #include "eval/eval.h"
 #include "eval/nnue/accumulator_stack.h"
 #include "eval/nnue/feature.h"
+#include "eval/nnue/feature_transformer.h"
 #include "eval/nnue/network_io.h"
 #include "eval/nnue/nnue.h"
 #include "move.h"
@@ -54,28 +55,19 @@ class NNUEval : public Eval {
         AccumulatorStack<StackEntry> acc_stack;
 
         void update(Accumulator &acc_old, Accumulator &acc_new, const MoveDelta delta, bool mover_is_white) {
-            // extract features from move.
-            // from-piece is always removed
-            uint8_t kingloc = 0; // TODO: add it when we need.
-            uint8_t otherkingloc = 0;
-            std::array<std::pair<Feature, int8_t>, 4> feats;
-            int num_feats = 0;
-            // supports nullmove.
-            if (delta.move.is_valid() && delta.move.flag() != Move::MOVEFLAG_null_move) {
-                feats[num_feats++] = {Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, delta.move.from()}, -1};
-                if (delta.delta.captured_piece.v != Piece::NONE) {
-                    feats[num_feats++] = {Feature{otherkingloc, delta.delta.captured_piece.type(), !mover_is_white, delta.delta.capture_sq}, -1};
-                    // this covers EP capture.
-                }
-                feats[num_feats++] = {Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, delta.move.to()}, 1};
-
-                // handle castling:
-                if (delta.delta.rook_piece != Piece::NONE) { // castle activated
-                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_from}, -1};
-                    feats[num_feats++] = {Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_to}, 1};
+            uint8_t kingloc = 0, otherkingloc = 0;
+            FeatureDelta fd;
+            if (delta.move.is_valid() && delta.move.flag() != Move::MOVEFLAG_null_move) [[likely]] {
+                fd.sub[fd.nsub++] = Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, delta.move.from()};
+                if (delta.delta.captured_piece != Piece::NONE)
+                    fd.sub[fd.nsub++] = Feature{otherkingloc, delta.delta.captured_piece.type(), !mover_is_white, delta.delta.capture_sq};
+                fd.add[fd.nadd++] = Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, delta.move.to()};
+                if (delta.delta.rook_piece != Piece::NONE) {
+                    fd.sub[fd.nsub++] = Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_from};
+                    fd.add[fd.nadd++] = Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_to};
                 }
             }
-            nnue.feature_transformer.update(acc_old, acc_new, std::span(feats).first(num_feats));
+            nnue.feature_transformer.update(acc_old, acc_new, fd);
         }
 
         int evaluate(const Board &board) override {
@@ -87,7 +79,7 @@ class NNUEval : public Eval {
                 is_white = !is_white;
                 p--;
             }
-            if (p == 0 && !acc_stack[p].computed)
+            if (p == 0 && !acc_stack[p].computed) [[unlikely]]
                 throw std::runtime_error("root must be computed");
 
             // now we know acc_stack[p] is computed and we start from here.

@@ -10,6 +10,11 @@ template <typename T>
 concept HasKey = requires(Feature feature) {
     { T::key(feature) } -> std::same_as<int>;
 };
+struct FeatureDelta {
+    std::array<Feature, 2> sub;
+    std::array<Feature, 2> add;
+    uint8_t nsub = 0, nadd = 0;
+};
 
 template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct FeatureTransformer {
     using Accumulator = Acc;
@@ -76,15 +81,6 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         }
     }
 
-    void update(const Accumulator &acc_old, Accumulator &acc_new, std::span<const std::pair<Feature, int8_t>> features) const {
-        if constexpr (Accumulator::WHITE_RELATIVE) {
-            apply_delta(acc_old.output, acc_new.output, features, [](Feature f) { return Accumulator::key(f); });
-        } else {
-            apply_delta(acc_old.white_view(), acc_new.white_view(), features, [](Feature f) { return Accumulator::template key<true>(f); });
-            apply_delta(acc_old.black_view(), acc_new.black_view(), features, [](Feature f) { return Accumulator::template key<false>(f); });
-        }
-    }
-
     void write(NetworkWriter &writer) const {
         writer.header("ACCUMULATOR");
         Accumulator::write(writer);
@@ -104,25 +100,29 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         reader.read_matrix("WEIGHTS", weights, scale);
     }
 
-  private:
-    template <typename DstVec, typename SrcVec, typename KeyFn>
-    void apply_delta(const SrcVec &src, DstVec &dst, std::span<const std::pair<Feature, int8_t>> features, KeyFn &&key_fn) const {
-        const auto row_scaled = [&](const std::pair<Feature, int8_t> &item) {
-            const auto &[f, s] = item;
-            return (static_cast<ScalarAcc>(s) * weights.row(key_fn(f)).template cast<ScalarAcc>()).transpose();
-        };
+    void update(const Accumulator &acc_old, Accumulator &acc_new, const FeatureDelta &fd) const {
+        if constexpr (Accumulator::WHITE_RELATIVE) {
+            apply_delta(acc_old.output, acc_new.output, fd, [](Feature f) { return Accumulator::key(f); });
+        } else {
+            apply_delta(acc_old.white_view(), acc_new.white_view(), fd, [](Feature f) { return Accumulator::template key<true>(f); });
+            apply_delta(acc_old.black_view(), acc_new.black_view(), fd, [](Feature f) { return Accumulator::template key<false>(f); });
+        }
+    }
 
-        if (features.size() == 2) [[likely]] {
-            dst = src + row_scaled(features[0]) + row_scaled(features[1]);
-        } else if (features.size() == 3) {
-            dst = src + row_scaled(features[0]) + row_scaled(features[1]) + row_scaled(features[2]);
-        } else if (features.size() == 1) {
-            dst = src + row_scaled(features[0]);
+  private:
+    template <typename DstVec, typename SrcVec, typename KeyFn> void apply_delta(const SrcVec &src, DstVec &dst, const FeatureDelta &fd, KeyFn &&key_fn) const {
+        const auto row = [&](const Feature &f) { return weights.row(key_fn(f)).template cast<ScalarAcc>().transpose(); };
+        const auto &s = fd.sub;
+        const auto &a = fd.add;
+
+        if (fd.nsub == 1 && fd.nadd == 1) [[likely]] {
+            dst = src - row(s[0]) + row(a[0]); // quiet move / promotion
+        } else if (fd.nsub == 2 && fd.nadd == 1) {
+            dst = src - row(s[0]) - row(s[1]) + row(a[0]); // capture
+        } else if (fd.nsub == 2 && fd.nadd == 2) {
+            dst = src - row(s[0]) - row(s[1]) + row(a[0]) + row(a[1]); // castling
         } else [[unlikely]] {
-            dst = src;
-            for (const auto &item : features) {
-                dst += row_scaled(item);
-            }
+            dst = src; // null move
         }
     }
 };
