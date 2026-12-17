@@ -58,18 +58,7 @@ PieceType::PieceType(std::string s) {
     else
         throw std::runtime_error("String not accepted " + s);
 }
-Color Piece::color() const {
-    if (v > 7)
-        return Color::WHITE;
-    else if (v > 0)
-        return Color::BLACK;
-    else if (v == 0)
-        return Color::None;
-    throw std::runtime_error("This piece has no color.");
-}
-PieceType Piece::type() const { return static_cast<PieceType::Value>(v & piece_mask); }
 
-bool Piece::is_piece() const { return v > 0; }
 char Piece::to_char() const {
     const std::string symbols = " kqrnbp  KQRNBP";
     return symbols[v];
@@ -96,4 +85,3 @@ Piece Piece::from_character(char c) {
         throw std::runtime_error("Unknown character:");
     return Piece(type, col);
 }
-Piece::Piece(PieceType type, Color color) : v(static_cast<Value>(static_cast<uint8_t>(type.v) | (static_cast<uint8_t>(color.v) << 3))) {}
