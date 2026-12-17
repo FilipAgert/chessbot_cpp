@@ -118,7 +118,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
             dst = src + row_scaled(features[0]) + row_scaled(features[1]) + row_scaled(features[2]);
         } else if (features.size() == 1) {
             dst = src + row_scaled(features[0]);
-        } else {
+        } else [[unlikely]] {
             dst = src;
             for (const auto &item : features) {
                 dst += row_scaled(item);
