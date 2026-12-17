@@ -42,11 +42,21 @@ struct Piece {
     constexpr Piece(Value v) : v(v) {}
     constexpr Piece() : v(NONE) {}
 
-    Piece(PieceType type, Color color);
+    constexpr Piece(PieceType type, Color color) : v(static_cast<Value>(static_cast<uint8_t>(type.v) | (static_cast<uint8_t>(color.v) << 3))) {}
+
     static Piece from_character(char c);
-    Color color() const;
-    PieceType type() const;
-    bool is_piece() const;
+    constexpr inline Color color() const {
+        if (v > 7)
+            return Color::WHITE;
+        else if (v > 0)
+            return Color::BLACK;
+        else if (v == 0)
+            return Color::None;
+        throw std::runtime_error("This piece has no color.");
+    }
+    constexpr inline PieceType type() const { return static_cast<PieceType::Value>(v & piece_mask); }
+
+    constexpr inline bool is_piece() const { return v > 0; }
     char to_char() const;
     std::string to_string() const;
 };
