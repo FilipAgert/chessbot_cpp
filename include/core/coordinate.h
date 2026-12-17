@@ -9,10 +9,7 @@ struct File {
     enum Fl : uint8_t { A = 0, B = 1, C = 2, D = 3, E = 4, F = 5, G = 6, H = 7 };
     static constexpr std::array<Fl, 8> ALL = {A, B, C, D, E, F, G, H};
     Fl file = A;
-    constexpr File(Fl f) : file(f) {
-        if (f > 7)
-            throw std::out_of_range("file must be less than 8");
-    }
+    constexpr File(Fl f) : file(f) { assert(f <= 7); }
     File(std::string_view f);
     char as_char() const;
     auto operator<=>(const File &) const = default;
@@ -23,10 +20,7 @@ struct Rank {
     static constexpr std::array<R, 8> ALL = {FIRST, SECOND, THIRD, FOURTH, FIFTH, SIXTH, SEVENTH, EIGHT};
     R rank = FIRST;
 
-    constexpr Rank(R r) : rank(r) {
-        if (r > 7)
-            throw std::out_of_range("Rank must be less than 8");
-    }
+    constexpr Rank(R r) : rank(r) { assert(r <= 7); }
     Rank(std::string_view rank);
     char as_char() const;
     auto operator<=>(const Rank &) const = default;
@@ -48,18 +42,15 @@ enum S : uint8_t {
     //clang-format on
     S square = A1;
     explicit constexpr Square(uint8_t s) : square(S(s)){
-        if (square > 63)
-            throw std::out_of_range("Square must be less than 64");
+        assert(square<=63);
     }
     constexpr Square() : square(A1){}
 
     constexpr Square(S s) : square(s) {
-        if (square > 63)
-            throw std::out_of_range("Square must be less than 64");
+        assert(square<=63);
     }
     constexpr Square(File f, Rank r) : square(static_cast<S>(static_cast<uint8_t>(r.rank) * static_cast<uint8_t>(8) + static_cast<uint8_t>(f.file))) {
-        if (square > 63)
-            throw std::out_of_range("Square must be less than 64");
+        assert(square<=63);
         
     }
     Square (std::string_view s);
