@@ -63,7 +63,7 @@ enum S : uint8_t {
      *
      * @return Square
      */
-    Square other_perspective() const;
+    constexpr Square other_perspective() const { return Square(static_cast<S>(static_cast<uint8_t>(square) ^ 56)); }
     /**
      * @brief Gets the square as if board was flipped 180 degrees
      *
