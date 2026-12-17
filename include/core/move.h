@@ -29,7 +29,7 @@ struct Move {
     inline constexpr Flag flag() const { return static_cast<Flag>(data & 0xFu); }
     inline constexpr Square from() const { return Square(static_cast<Square::S>((data >> 4) & 0b111111)); }
     inline constexpr Square to() const { return Square(static_cast<Square::S>((data >> 10) & 0b111111)); }
-
+    constexpr inline void set_flag(Flag f) { data = static_cast<uint16_t>((data & ~flag_mask) | (static_cast<uint16_t>(f) & flag_mask)); }
     inline constexpr bool is_promotion() const { return flag() >= MOVEFLAG_promote_queen && flag() <= MOVEFLAG_promote_knight; }
     inline constexpr PieceType get_promotion() const {
         Flag f = flag();

@@ -98,41 +98,39 @@ struct alignas(64) Board {
         assert(move.is_valid());
         PieceType moved = get_piece_at(move.from()).type();
         assert(moved != PieceType::NONE);
-        Move::Flag flag = Move::MOVEFLAG_silent;
         switch (moved.v) {
         case PieceType::PAWN:
             // Check for ep...
             if (is_en_passant() && move.to() == en_passant_square)
-                flag = Move::MOVEFLAG_pawn_ep_capture;
+                move.set_flag(Move::MOVEFLAG_pawn_ep_capture);
 
             if constexpr (white_to_move) {
                 if (move.to().rank().rank - move.from().rank().rank == 2)
-                    flag = Move::MOVEFLAG_pawn_double_push;
+                    move.set_flag(Move::MOVEFLAG_pawn_double_push);
             } else {
                 if (move.from().rank().rank - move.to().rank().rank == 2)
-                    flag = Move::MOVEFLAG_pawn_double_push;
+                    move.set_flag(Move::MOVEFLAG_pawn_double_push);
             }
             break;
         case PieceType::KING:
             if (static_cast<int>(move.from().square) - static_cast<int>(move.to().square) == 2) {
                 // Positive two means queenside / long castle
-                flag = Move::MOVEFLAG_long_castling;
+                move.set_flag(Move::MOVEFLAG_long_castling);
             } else if (static_cast<int>(move.to().square) - static_cast<int>(move.from().square) == 2) {
-                flag = Move::MOVEFLAG_short_castling;
+                move.set_flag(Move::MOVEFLAG_short_castling);
             } else if (move.from() == get_castle_from_sq<white_to_move, PieceType::KING, Move::MOVEFLAG_long_castling>()) {
-                flag = Move::MOVEFLAG_remove_all_castle;
+                move.set_flag(Move::MOVEFLAG_remove_all_castle);
             }
             break;
         case PieceType::ROOK:
             if (move.from() == get_castle_from_sq<white_to_move, PieceType::ROOK, Move::MOVEFLAG_long_castling>()) {
-                flag = Move::MOVEFLAG_remove_long_castle;
+                move.set_flag(Move::MOVEFLAG_remove_long_castle);
             } else if (move.from() == get_castle_from_sq<white_to_move, PieceType::ROOK, Move::MOVEFLAG_short_castling>()) {
-                flag = Move::MOVEFLAG_remove_short_castle;
+                move.set_flag(Move::MOVEFLAG_remove_short_castle);
             }
             break;
         default:
         }
-        move = Move(move.from(), move.to(), flag);
 
         return do_move<white_to_move>(move);
     }
