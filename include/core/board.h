@@ -762,7 +762,7 @@ struct alignas(64) Board {
         if constexpr (is_white)
             return Rank::SEVENTH;
         else
-            return Rank::FIRST;
+            return Rank::SECOND;
     }
     /**
      * @brief From a bitboard of attacked squares, generate all moves and add to array
