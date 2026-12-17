@@ -1,6 +1,7 @@
 // Copyright 2026 Filip Agert
 #pragma once
 #include <array>
+#include <cassert>
 #include <cstdint>
 #include <stdexcept>
 struct Color {
@@ -10,8 +11,7 @@ struct Color {
     constexpr Color(Value v) : v(v) {}
 
     constexpr Color other() {
-        if (v == None)
-            throw std::runtime_error("Invalid starting color");
+        assert(v != None);
         return Color(static_cast<Value>(v ^ 0b1));
     }
     auto operator<=>(const Color &) const = default;
