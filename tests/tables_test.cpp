@@ -12,7 +12,7 @@
 // TEST(ZobroistTest, rand) {
 //     int numhi = 0;
 //     int numtest = 10000;
-//     const ZobroistHasher &hasher = ZobroistHasher::instance();
+//     const Zobrist &hasher = Zobrist::instance();
 //     for (int i = 0; i < numtest; i++) {
 //         uint64_t number = hasher.rand_uint64_t();
 //         numhi += BitBoard::bitcount(number);
@@ -26,7 +26,7 @@
 //     ASSERT_LE(nstdev, expected);
 // }
 TEST(ZobroistTest, test_hash_nbr_grt0) {
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     ASSERT_GT(hasher.black_number, 0);
 
     for (std::array<uint64_t, 64> arr : hasher.piece_numbers) {
@@ -43,7 +43,7 @@ TEST(ZobroistTest, test_hash_nbr_grt0) {
 }
 
 TEST(ZobroistTest, hashState) {
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     Board state;
     state.read_fen(NotationInterface::starting_FEN());
     uint64_t hash = hasher.hash_board(state);
@@ -55,7 +55,7 @@ TEST(ZobroistTest, hashState) {
 }
 
 TEST(ZobroistTest, nullMoveHashDelta) {
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     Board board;
     board.read_fen(NotationInterface::starting_FEN());
 
@@ -70,7 +70,7 @@ TEST(ZobroistTest, nullMoveHashDelta) {
     EXPECT_EQ(before, hasher.hash_board(board));
 }
 TEST(ZobroistTest, multiMoveIncrementalHashDelta) {
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     Board board;
     board.read_fen(NotationInterface::starting_FEN());
 
@@ -130,7 +130,7 @@ TEST(ZobroistTest, multiMoveIncrementalHashDelta) {
 }
 
 TEST(TransTest, optionalReturn) {
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     Board state;
     state.read_fen(NotationInterface::starting_FEN());
     uint64_t hash = hasher.hash_board(state);
@@ -159,7 +159,7 @@ TEST(TransTest, pvStartsWithSelectedMoveAndRestoresPosition) {
     Board board;
     ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
     StateStack stack;
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     const uint64_t root_hash = hasher.hash_board(board);
     const Move bestmove{"e2e4"};
 
@@ -201,7 +201,7 @@ TEST(ZobroistTest, TranspositionIdentity) {
     board_A.do_move<false>(moves_A[4]); // 3. Nc3
     board_A.do_move<true>(moves_A[5]);  // 3... Nf6
 
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     uint64_t hash_A = hasher.hash_board(board_A);
 
     // --- SETUP: Swapped Move Order (B) ---
@@ -259,7 +259,7 @@ TEST(ZobristTest, TranspositionIdentity) {
     m = Move(moves_A[5]);
     board_A.do_move<false>(m); // 3... Nf6 (Black)
 
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     uint64_t hash_A = hasher.hash_board(board_A);
 
     // --- SETUP: Swapped Move Order (B) ---
@@ -295,7 +295,7 @@ TEST(ZobristTest, MoveUndoIntegrity) {
     Board board;
     board.read_fen(NotationInterface::starting_FEN());
 
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     uint64_t hash_A = hasher.hash_board(board);
 
     std::string move_uci_string = "d2d4";

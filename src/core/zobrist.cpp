@@ -103,4 +103,4 @@ void Zobrist::hash_turn(uint64_t &hash, const Board &board) const {
     }
 }
 
-template void ZobroistHasher::hash_both_piece<pieces::pawn>(uint64_t &hash, const Board &) const;
+template void Zobrist::hash_both_piece<pieces::pawn>(uint64_t &hash, const Board &) const;

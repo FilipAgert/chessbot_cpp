@@ -125,7 +125,7 @@ struct TranspositionTable {
     std::vector<Move> get_pv(Board &board, Move bestmove, int depth, StateStack &stack);
 
     /**
-     * @brief Fetches the hash from cache. to be done immediately after zobroisthasher hashes on do_move.
+     * @brief Fetches the hash from cache. to be done immediately after Zobrist hashes on do_move.
      * 0: read 1: low temporal locality.
      * @param hash
      */
