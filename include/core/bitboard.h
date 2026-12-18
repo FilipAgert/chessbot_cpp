@@ -297,6 +297,13 @@ alignas(64) extern const std::array<BB, 128> NS_wall_lookup;
  * @param[in] to to square. included in mask.
  */
 alignas(64) extern const std::array<std::array<BB, 64>, 64> rect_lookup;
+/**
+ * @brief Mask of squares across entire board (edge-to-edge) from defined by points a,b. if not in a line, returns 0
+ *
+ * @param[in] from from square. not included in mask
+ * @param[in] to to square. included in mask.
+ */
+alignas(64) extern const std::array<std::array<BB, 64>, 64> line_lookup;
 
 // 3x3 blob on top of square.
 alignas(64) extern const std::array<BB, 64> three_x_three;
