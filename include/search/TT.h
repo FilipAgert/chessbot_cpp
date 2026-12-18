@@ -54,7 +54,7 @@ struct TranspositionTable {
     TranspositionBucket *arr = nullptr;
     size_t arr_bytes = 0;
     size_t table_size = 0;
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
 
   public:
     static constexpr size_t entry_size = sizeof(TranspositionBucket);

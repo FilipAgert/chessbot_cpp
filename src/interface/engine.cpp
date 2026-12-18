@@ -115,7 +115,7 @@ void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, boo
 }
 void Engine::reset_state_stack() {
     state_stack.reset();
-    uint64_t board_hash = ZobroistHasher::instance().hash_board(board);
+    uint64_t board_hash = Zobrist::instance().hash_board(board);
     state_stack.push({board_hash, board.get_num_pieces()});
 }
 
@@ -157,7 +157,7 @@ void Engine::gui_make_move(Move move) {
     eval.value().get().push_move(info.delta, move, board);
     tt.increment_age();
 
-    uint64_t state_hash = ZobroistHasher::instance().hash_board(board);
+    uint64_t state_hash = Zobrist::instance().hash_board(board);
     state_stack.push({state_hash, board.get_num_pieces()});
 }
 void Engine::set_startpos() { set_fen(NotationInterface::starting_FEN()); }

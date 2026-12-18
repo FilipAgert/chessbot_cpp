@@ -116,7 +116,7 @@ class HCEval : public Eval {
   private:
     template <bool use_pawn_table, typename Acc> static void acc_features_impl(HCEval *self, const Board &board, Acc &acc);
     static constexpr std::array<int, 7> piecevals_basic = {0, 200000, 900, 500, 300, 300, 100};
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     const EvalParameters params;
     PawnTable pawn_table;
     StateStack pawn_stack;

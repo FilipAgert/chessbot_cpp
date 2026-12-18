@@ -176,7 +176,7 @@ class Searcher {
     // private members
     Eval::Eval &eval;
     TranspositionTable &tt;
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     TimeManager &time_manager;
 
     StateStack state_stack;
