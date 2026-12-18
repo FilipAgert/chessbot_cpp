@@ -929,8 +929,9 @@ struct alignas(64) Board {
     void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
                            const uint64_t ep_bb, const BB king_attacker) {
         BB checker_mask = ~0;
+        const std::array<BB, 64> &rect_lookup_k = rect_lookup[pi.kingloc];
         if constexpr (ctype.slider_check) {
-            checker_mask = rect_lookup[pi.kingloc][BitBoard::lsb(king_attacker)]; // Allowed to go in between, or to capture
+            checker_mask = rect_lookup_k[BitBoard::lsb(king_attacker)]; // Allowed to go in between, or to capture
         } else if constexpr (ctype.one_check) {
             checker_mask = king_attacker; // allowed to capture.
             //
@@ -952,7 +953,7 @@ struct alignas(64) Board {
                 BB temp_rooks = pi.rook_pinners;
                 BitLoop(temp_rooks) {
                     uint8_t pinnersq = BitBoard::lsb(temp_rooks);
-                    BB mask = rect_lookup[pi.kingloc][pinnersq];
+                    BB mask = rect_lookup_k[pinnersq];
                     if (mask & sqbb) { //
                         pin_mask = mask;
                         break;
@@ -962,7 +963,7 @@ struct alignas(64) Board {
                 BB temp_bishops = pi.bishop_pinners;
                 BitLoop(temp_bishops) {
                     uint8_t pinnersq = BitBoard::lsb(temp_bishops);
-                    BB mask = rect_lookup[pi.kingloc][pinnersq];
+                    BB mask = rect_lookup_k[pinnersq];
                     if (mask & sqbb) { //
                         pin_mask = mask;
                         break;
