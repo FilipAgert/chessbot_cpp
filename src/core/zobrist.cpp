@@ -10,7 +10,7 @@ const ZobroistHasher &ZobroistHasher::instance() {
 }
 void ZobroistHasher::initialize_engine() {
     std::random_device sd;
-    engine.seed(sd());
+    engine.seed(42ULL);
 }
 uint64_t ZobroistHasher::rand_uint64_t() { return generator(engine); }
 void ZobroistHasher::randomize_local_vars() {
