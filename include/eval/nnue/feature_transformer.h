@@ -16,7 +16,7 @@ struct FeatureDelta {
     uint8_t nsub = 0, nadd = 0;
 };
 
-template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct FeatureTransformer {
+template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct alignas(64) FeatureTransformer {
     using Accumulator = Acc;
     static_assert(HasKey<Accumulator>, "Accumulator must provide static int key(Feature)");
 
@@ -32,7 +32,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     using WeightsMatrix = Eigen::Matrix<ScalarWeight, input_size, output_size, Eigen::RowMajor>;
     using Weights = Eigen::Map<WeightsMatrix, Eigen::Aligned64>;
 
-    BiasVec biases;
+    alignas(64) BiasVec biases;
     struct alignas(64) AlignedWeights {
         ScalarWeight data[input_size * output_size];
     };

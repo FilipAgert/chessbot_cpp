@@ -5,7 +5,7 @@
 namespace Eval::NNUE {
 
 // absolute piece-square accumulator
-template <typename Scalar, size_t N> struct APSAcc {
+template <typename Scalar, size_t N> struct alignas(64) APSAcc {
     static constexpr std::string_view name = "APSACC";
     static constexpr int NUM_FEATURES = 64 * 6 * 2;
     static constexpr int input_size = NUM_FEATURES;
@@ -15,10 +15,10 @@ template <typename Scalar, size_t N> struct APSAcc {
     using ScalarType = Scalar;
     using Vec = Eigen::Matrix<Scalar, output_size, 1>;
     using Output = Vec;
-    using View = Eigen::Map<Vec>;
-    using ConstView = Eigen::Map<const Vec>;
+    using View = Eigen::Map<Vec, Eigen::Aligned64>;
+    using ConstView = Eigen::Map<const Vec, Eigen::Aligned64>;
 
-    Output output;
+    alignas(64) Output output;
 
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
@@ -52,7 +52,7 @@ template <typename Scalar, size_t N> struct APSAcc {
     }
 };
 
-template <typename Scalar, size_t N> struct RelAcc {
+template <typename Scalar, size_t N> struct alignas(64) RelAcc {
     // side to move relatice accumulator.
     static constexpr std::string_view name = "RELACC";
     static constexpr int NUM_FEATURES = 64 * 6 * 2;
@@ -64,10 +64,13 @@ template <typename Scalar, size_t N> struct RelAcc {
     using ScalarType = Scalar;
     using PerspectiveVec = Eigen::Matrix<Scalar, N, 1>;
     using CombinedVec = Eigen::Matrix<Scalar, output_size, 1>;
-    using PerspectiveMap = Eigen::Map<PerspectiveVec>;
-    using ConstPerspectiveMap = Eigen::Map<const PerspectiveVec>;
-    using Output = Eigen::Map<CombinedVec>;
-    using ConstOutput = Eigen::Map<const CombinedVec>;
+    static_assert(N > 0);
+    // this static assert in order to have Aligned64 for black_view / stm_view(false);
+    static_assert((N * sizeof(Scalar)) % 64 == 0, "Perspective size must be a multiple of 64 bytes for Aligned64");
+    using PerspectiveMap = Eigen::Map<PerspectiveVec, Eigen::Aligned64>;
+    using ConstPerspectiveMap = Eigen::Map<const PerspectiveVec, Eigen::Aligned64>;
+    using Output = Eigen::Map<CombinedVec, Eigen::Aligned64>;
+    using ConstOutput = Eigen::Map<const CombinedVec, Eigen::Aligned64>;
 
     // Layout:
     //   [0 .. N)       : White perspective
@@ -95,7 +98,7 @@ template <typename Scalar, size_t N> struct RelAcc {
     RelAcc &operator=(RelAcc &&other) noexcept {
         if (this != &other) {
             storage = std::move(other.storage);
-            new (&output) Output(storage.data());
+            output = Output(storage.data());
         }
         return *this;
     }
@@ -117,15 +120,6 @@ template <typename Scalar, size_t N> struct RelAcc {
     // Returns a 2*N view ordered [stm, nstm]:
     // - White STM: [0 .. 2N) directly (zero copy)
     // - Black STM: copies [0 .. N) to [2N .. 3N), then returns [N .. 3N)
-    ConstOutput stm_view(bool white_to_move) const noexcept {
-        if (white_to_move) {
-            return ConstOutput(storage.data());
-        }
-        auto *mutable_storage = const_cast<Scalar *>(storage.data());
-        std::copy_n(storage.data(), N, mutable_storage + 2 * N);
-        return ConstOutput(storage.data() + N);
-    }
-
     Output stm_view(bool white_to_move) noexcept {
         if (white_to_move) {
             return Output(storage.data());

@@ -5,8 +5,10 @@
 
 namespace Eval::NNUE {
 
-template <typename Accumulator, std::size_t MaxPly = 256> struct AccumulatorStack {
-    std::array<Accumulator, MaxPly> stack{};
+template <typename Accumulator, std::size_t MaxPly = 256> struct alignas(64) AccumulatorStack {
+    static_assert(sizeof(Accumulator) % 64 == 0);
+    static_assert(alignof(Accumulator) >= 64);
+    alignas(64) std::array<Accumulator, MaxPly> stack{};
     int top_idx = -1;
 
     void reset() noexcept { top_idx = -1; }
