@@ -952,7 +952,7 @@ struct alignas(64) Board {
             pinned_bb = 0; // knights cannot move if pinned.
 
         BitLoop(free_bb) {
-            uint8_t sq = BitBoard::lsb(piece_bb);
+            uint8_t sq = BitBoard::lsb(free_bb);
             uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
             if constexpr (ctype.one_check || ctype.slider_check) {
                 to_sqs &= checker_mask;
@@ -962,7 +962,7 @@ struct alignas(64) Board {
 
         BitLoop(pinned_bb) {
             // Compute pins --------------------------
-            uint8_t sq = BitBoard::lsb(piece_bb);
+            uint8_t sq = BitBoard::lsb(pinned_bb);
             BB pin_mask = line_lookup[pi.kingloc][sq];
             // technically extends all the way from behind this piece to and behind king. Since and it, its safe.
             // also, we cannot be pinned simultaneously by bishop and rooks.
