@@ -594,12 +594,28 @@ struct alignas(64) Board {
             // then need to obtain the rectangular mask on which it is allowed to move.
             // This can be done by popping bits in the pinning_rooks BB / pinning_bishops BB, checking if this BB is between this piece and the king.
             // If it is, the piece is only allowed to move between king and the pinee.
+            BB checker_mask = ~0;
+            const std::array<BB, 64> &rect_lookup_k = rect_lookup[pi.kingloc];
+            if constexpr (ctype.slider_check)
+                checker_mask = rect_lookup_k[BitBoard::lsb(king_attackers)]; // Allowed to go in between, or to capture
+            else if constexpr (ctype.one_check)
+                checker_mask = king_attackers; // allowed to capture.
 
-            gen_add_all_moves<pieces::queen, stype, ctype, is_white>(moves, num_moves, queen_bb, friendly_bb, enemy_bb, pi, ep_bb, king_attackers);
-            gen_add_all_moves<pieces::bishop, stype, ctype, is_white>(moves, num_moves, bishop_bb, friendly_bb, enemy_bb, pi, ep_bb, king_attackers);
-            gen_add_all_moves<pieces::rook, stype, ctype, is_white>(moves, num_moves, rook_bb, friendly_bb, enemy_bb, pi, ep_bb, king_attackers);
-            gen_add_all_moves<pieces::knight, stype, ctype, is_white>(moves, num_moves, knight_bb, friendly_bb, enemy_bb, pi, ep_bb, king_attackers);
-            gen_add_all_moves<pieces::pawn, stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, pi, ep_bb, king_attackers);
+            gen_add_all_moves<pieces::queen, stype, ctype, is_white>(moves, num_moves, queen_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+                                                                     king_attackers);
+            gen_add_all_moves<pieces::bishop, stype, ctype, is_white>(moves, num_moves, bishop_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+                                                                      king_attackers);
+            gen_add_all_moves<pieces::rook, stype, ctype, is_white>(moves, num_moves, rook_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb, king_attackers);
+            gen_add_all_moves<pieces::knight, stype, ctype, is_white>(moves, num_moves, knight_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+                                                                      king_attackers);
+
+            // Special case: the king attacker might be a pawn which can be captured en_passant.
+            if constexpr (ctype.one_check)
+                checker_mask |= ep_bb;
+            // Sometimes will evaluate an en passant capture does not capture a checking pawn. Most of the time. However, I think that the cost of this
+            // extra check is lower than the if-else statements of checking if it is a pawn that is checking the king.
+            // The only case where an en-passant leads to a check is either the pawn checks, or its a discovered check.
+            gen_add_all_moves<pieces::pawn, stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb, king_attackers);
             return num_moves;
         }
     }
@@ -926,24 +942,8 @@ struct alignas(64) Board {
      * @param[in] turn_color color of player
      */
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
-    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
-                           const uint64_t ep_bb, const BB king_attacker) {
-        BB checker_mask = ~0;
-        const std::array<BB, 64> &rect_lookup_k = rect_lookup[pi.kingloc];
-        if constexpr (ctype.slider_check) {
-            checker_mask = rect_lookup_k[BitBoard::lsb(king_attacker)]; // Allowed to go in between, or to capture
-        } else if constexpr (ctype.one_check) {
-            checker_mask = king_attacker; // allowed to capture.
-            //
-            // Special case: the king attacker might be a pawn which can be captured en_passant.
-            if constexpr (ptype == pieces::pawn) {
-                checker_mask |= ep_bb;
-                // Sometimes will evaluate an en passant capture does not capture a checking pawn. Most of the time. However, I think that the cost of this
-                // extra check is lower than the if-else statements of checking if it is a pawn that is checking the king.
-                // The only case where an en-passant leads to a check is either the pawn checks, or its a discovered check.
-                //
-            }
-        }
+    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
+                           const BB checker_mask, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
         const BB pinned = pi.rook_pinmask | pi.bishop_pinmask;
 
         BB free_bb = piece_bb & ~pinned;
