@@ -251,7 +251,20 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
             }
         }
 
-        state = MovePickerState::GEN_QUIETS;
+        state = MovePickerState::BAD_CAPTURES;
+        [[fallthrough]];
+    }
+    case (MovePicker::MovePickerState::BAD_CAPTURES): {
+    bad_captures:
+        if (current_index_ < num_captures) {
+            PickedMove picked = select_best<destructive>(current_index_++, num_captures);
+            return std::make_optional<next_val>(moves_done_++, picked);
+        } else if (gen_all) {
+            state = MovePickerState::GEN_QUIETS;
+        } else {
+            state = MovePickerState::DONE;
+            return std::nullopt;
+        }
         [[fallthrough]];
     }
     case (MovePicker::MovePickerState::GEN_QUIETS): {
@@ -283,21 +296,8 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
             PickedMove picked = select_best<destructive>(current_index_++, quiet_stop);
             return std::make_optional<next_val>(moves_done_++, picked);
         } else {
-            state = MovePickerState::BAD_CAPTURES;
-            current_index_ = see_bad_start;
-        }
-        [[fallthrough]];
-    }
-    case (MovePicker::MovePickerState::BAD_CAPTURES): {
-    bad_captures:
-        if (current_index_ < num_captures) {
-            PickedMove picked = select_best<destructive>(current_index_++, num_captures);
-            return std::make_optional<next_val>(moves_done_++, picked);
-        } else if (gen_all) {
             state = MovePickerState::BAD_QUIETS;
-        } else {
-            state = MovePickerState::DONE;
-            return std::nullopt;
+            current_index_ = see_bad_start;
         }
         [[fallthrough]];
     }
