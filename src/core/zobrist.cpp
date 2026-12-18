@@ -10,7 +10,7 @@ const Zobrist &Zobrist::instance() {
 }
 void Zobrist::initialize_engine() {
     std::random_device sd;
-    engine.seed(sd());
+    engine.seed(42ULL);
 }
 uint64_t Zobrist::rand_uint64_t() { return generator(engine); }
 void Zobrist::randomize_local_vars() {
