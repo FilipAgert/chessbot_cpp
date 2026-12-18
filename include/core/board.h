@@ -944,34 +944,33 @@ struct alignas(64) Board {
                 //
             }
         }
-        BitLoop(piece_bb) {
-            // Compute pins --------------------------
-            BB pin_mask = ~0;               // mask of allowed squares due to pins
-            BB sqbb = piece_bb & -piece_bb; // BB with only lsb.
-            if (pi.rook_pinmask & sqbb) {
-                // Need to find which piece is pinning us by looping through offending pieces
-                BB temp_rooks = pi.rook_pinners;
-                BitLoop(temp_rooks) {
-                    uint8_t pinnersq = BitBoard::lsb(temp_rooks);
-                    BB mask = rect_lookup_k[pinnersq];
-                    if (mask & sqbb) { //
-                        pin_mask = mask;
-                        break;
-                    }
-                }
-            } else if (pi.bishop_pinmask & sqbb) { // Cannot be both bishop & rook pinned.
-                BB temp_bishops = pi.bishop_pinners;
-                BitLoop(temp_bishops) {
-                    uint8_t pinnersq = BitBoard::lsb(temp_bishops);
-                    BB mask = rect_lookup_k[pinnersq];
-                    if (mask & sqbb) { //
-                        pin_mask = mask;
-                        break;
-                    }
-                }
-            } // End compute pins -----------------------
+        const BB pinned = pi.rook_pinmask | pi.bishop_pinmask;
 
+        BB free_bb = piece_bb & ~pinned;
+        BB pinned_bb = piece_bb & pinned;
+        if constexpr (ptype == pieces::knight)
+            pinned_bb = 0; // knights cannot move if pinned.
+
+        BitLoop(free_bb) {
             uint8_t sq = BitBoard::lsb(piece_bb);
+            uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
+            if constexpr (ctype.one_check || ctype.slider_check) {
+                to_sqs &= checker_mask;
+            }
+            add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
+        }
+
+        BitLoop(pinned_bb) {
+            // Compute pins --------------------------
+            uint8_t sq = BitBoard::lsb(piece_bb);
+            BB pin_mask = line_lookup[pi.kingloc][sq];
+            // technically extends all the way from behind this piece to and behind king. Since and it, its safe.
+            // also, we cannot be pinned simultaneously by bishop and rooks.
+
+            // if this is a knight, it cannot move. continue.
+
+            // End compute pins -----------------------
+
             uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
             to_sqs &= pin_mask;
 
