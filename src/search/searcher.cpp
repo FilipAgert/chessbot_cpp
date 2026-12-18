@@ -681,7 +681,7 @@ int Searcher::calculate_extension(const Move move, uint8_t movenum, int num_exte
 }
 
 void Searcher::reset_killers() {
-    static constexpr KillerMoves empty = {std::pair<Move, Move>(Move(), Move())};
+    static constexpr KillerMoves empty = {Move(), Move(), Move()};
     killer_moves.fill(empty);
 }
 
