@@ -91,7 +91,7 @@ class Searcher {
 
   private:
     // Search methods
-    template <bool is_white> SearchResult think_loop(const Limits &limits);
+    template <bool is_white> SearchResult iterative_deepening(const Limits &limits);
 
     template <bool is_white> std::pair<int, SearchNodeType> aspiration_search(int preveval, int depth);
     /**
@@ -110,7 +110,7 @@ class Searcher {
      * @return Pair of the eval and bound type.
      */
     template <bool is_root, bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
-    std::pair<int, SearchNodeType> alpha_beta(int depth, int ply, int alpha, int beta, int num_extensions);
+    std::pair<int, SearchNodeType> search(int depth, int ply, int alpha, int beta, int num_extensions);
     /**
      * @brief Quiesence search. Only evaluates captures
      * @param [in] ply - Number of ply moves deep. 0 is root node and counting up.
@@ -118,7 +118,7 @@ class Searcher {
      * @param[in] beta Minimum guaranteeds core of minimising player
      * @return Score of current state.
      */
-    template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> quiesence(int ply, int alpha, int beta);
+    template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> qsearch(int ply, int alpha, int beta);
 
     template <bool is_white> void make_nullmove();
     template <bool is_white> void make_move(Move move);
