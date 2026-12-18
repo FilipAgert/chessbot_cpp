@@ -61,3 +61,5 @@ tools/nnue_training/*.dat
 nets/*.dat
 enginetune
 tune_log.jsonl
+
+fen_benchmark.txt
