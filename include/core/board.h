@@ -926,7 +926,7 @@ struct alignas(64) Board {
      * @param[in] turn_color color of player
      */
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
-    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t &piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
+    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
                            const uint64_t ep_bb, const BB king_attacker) {
         BB checker_mask = ~0;
         if constexpr (ctype.slider_check) {
