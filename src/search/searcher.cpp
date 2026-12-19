@@ -76,9 +76,10 @@ void RootMove::update(int s, int e) {
     score = s;
     effort = e;
 }
-void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv) {
+void RootMove::update_pv(int value, int alpha, int beta, Move first, const PVMoves &child_pv) {
     score = value;
-    pv.resize(1);
+    pv.clear();
+    pv.push_back(std::move(first));
     pv.insert(pv.end(), child_pv.begin(), child_pv.end());
 
     inexact_lower = value >= beta;
@@ -86,11 +87,14 @@ void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv
 }
 
 void RootMove::shift_to_previous() {
-    previous_pv = pv;
-    prev_score = score;
+    if (score != -INF) {
+        previous_pv = pv;
+        prev_score = score;
+        prev_inexact_lower = inexact_lower;
+        prev_inexact_upper = inexact_upper;
+    }
     prev_effort = effort;
-    prev_inexact_lower = inexact_lower;
-    prev_inexact_upper = inexact_upper;
+    pv.clear();
 }
 
 void StackEntry::clear() { pv.length = 0; }
@@ -506,8 +510,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
 
             if (i == 0 || eval > alpha) {
                 bestmove_changes++; //
-                rm.pv[0] = moveres.move;
-                rm.update_pv(eval, alpha, beta, stack[ply + 1].pv);
+                rm.update_pv(eval, alpha, beta, moveres.move, stack[ply + 1].pv);
             } else {
                 rm.score = -INF;
                 // this is okay since we stable sort.
