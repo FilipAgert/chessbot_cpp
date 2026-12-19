@@ -82,6 +82,12 @@ void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv
     pv.insert(pv.end(), child_pv.begin(), child_pv.end());
 }
 
+void RootMove::shift_to_previous() {
+    previous_pv = pv;
+    prev_score = score;
+    prev_effort = effort;
+}
+
 void StackEntry::clear() { pv.length = 0; }
 // Searcher start
 void Searcher::new_game() {

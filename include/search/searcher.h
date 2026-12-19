@@ -93,6 +93,12 @@ struct RootMove {
     void update(int score, int effort);
 
     void update_pv(int score, int alpha, int beta, const PVMoves &moves);
+
+    /**
+     * @brief Takes thes scores effort pv etc and move it to previous.
+     *
+     */
+    void shift_to_previous();
 };
 
 using RootMoves = std::vector<RootMove>;
