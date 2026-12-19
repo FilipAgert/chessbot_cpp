@@ -182,6 +182,8 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
     for (int depth = 1; ((depth < max_depth) && time_manager.get_should_start_new_iteration(depth)); depth++) {
         stats = SearchStatistics{};
         bestmove_changes = 0;
+        for (RootMove &move : root_moves)
+            move.shift_to_previous(); // incase a timeout.
 
         auto [eval, nt] = aspiration_search<is_white>(preveval, depth);
         must_finish_search = false;
