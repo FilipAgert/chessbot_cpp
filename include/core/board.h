@@ -566,29 +566,30 @@ struct alignas(64) Board {
             BB ep_bb = en_passant_square ? BitBoard::one_high(en_passant_square) : 0;
 
             // Compute pins
-            BB rook_xraymask = magic::get_rook_xray_atk_bb(kingsq, occ);
-            BB bishop_xraymask = magic::get_bishop_xray_atk_bb(kingsq, occ);
             BB enemy_rooks = get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen);
             BB enemy_bishops = get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::queen);
-            // If any enemy queens, bishops or rooks are present in these masks, pieces are pinned.
-            BB pinning_rooks = enemy_rooks & rook_xraymask;
-            BB pinrooktemp = pinning_rooks;
-            BB pinning_bishops = enemy_bishops & bishop_xraymask;
-            BB pinbishoptemp = pinning_bishops;
-            // Generate a new mask only between king and enemy pinners, if any,
-            BB rook_pinmask = 0;
-            BB bishop_pinmask = 0;
-            BitLoop(pinrooktemp) {
-                uint8_t pinnerloc = BitBoard::lsb(pinrooktemp);
-                rook_pinmask |= rect_lookup[kingsq][pinnerloc];
+            BB pinning_rooks = 0, rook_pinmask = 0, bishop_pinmask = 0, pinning_bishops = 0;
+            if (enemy_rooks) {
+                BB rook_xraymask = magic::get_rook_xray_atk_bb(kingsq, occ);
+                pinning_rooks = enemy_rooks & rook_xraymask;
+                BB pinrooktemp = pinning_rooks;
+                BitLoop(pinrooktemp) {
+                    uint8_t pinnerloc = BitBoard::lsb(pinrooktemp);
+                    rook_pinmask |= rect_lookup[kingsq][pinnerloc];
+                }
             }
-            BitLoop(pinbishoptemp) {
-                uint8_t pinnerloc = BitBoard::lsb(pinbishoptemp);
-                bishop_pinmask |= rect_lookup[kingsq][pinnerloc];
+            if (enemy_bishops) {
+                BB bishop_xraymask = magic::get_bishop_xray_atk_bb(kingsq, occ);
+                // If any enemy queens, bishops or rooks are present in these masks, pieces are pinned.
+                BB pinning_bishops = enemy_bishops & bishop_xraymask;
+                BB pinbishoptemp = pinning_bishops;
+                // Generate a new mask only between king and enemy pinners, if any,
+                BitLoop(pinbishoptemp) {
+                    uint8_t pinnerloc = BitBoard::lsb(pinbishoptemp);
+                    bishop_pinmask |= rect_lookup[kingsq][pinnerloc];
+                }
             }
             pininfo pi = {kingsq, rook_pinmask, bishop_pinmask, pinning_rooks, pinning_bishops};
-
-            // Compute checks
 
             // In the movegenerator, if the piece to be moved is on the rook or bishop pin mask,
             // then need to obtain the rectangular mask on which it is allowed to move.
