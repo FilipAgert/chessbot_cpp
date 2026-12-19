@@ -45,6 +45,7 @@ inline int score_from_tt(int score, int ply) {
     return score;
 }
 long int SearchStatistics::nodes() const { return nodes_evaluated + nodes_quiesence_evaluated; }
+
 RootPvMoves::RootPvMoves() { reserve(MAX_PLY); }
 
 void PVMoves::push_back(Move move) {
@@ -80,12 +81,17 @@ void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv
     score = value;
     pv.resize(1);
     pv.insert(pv.end(), child_pv.begin(), child_pv.end());
+
+    inexact_lower = value >= beta;
+    inexact_upper = value <= alpha;
 }
 
 void RootMove::shift_to_previous() {
     previous_pv = pv;
     prev_score = score;
     prev_effort = effort;
+    prev_inexact_lower = inexact_lower;
+    prev_inexact_upper = inexact_upper;
 }
 
 void StackEntry::clear() { pv.length = 0; }
@@ -107,7 +113,6 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     move_history.reset_history(); // maybe dont need to clear unless newgame.
     countermove_history.clear();  // maybe dont need to clear.
 
-    stats = SearchStatistics{};
     in_null = false;
     must_finish_search = false;
 
@@ -175,7 +180,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
 
     must_finish_search = true;
     for (int depth = 1; ((depth < max_depth) && time_manager.get_should_start_new_iteration(depth)); depth++) {
-        stats.seldepth = 0;
+        stats = SearchStatistics{};
         bestmove_changes = 0;
 
         auto [eval, nt] = aspiration_search<is_white>(preveval, depth);

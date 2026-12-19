@@ -33,6 +33,8 @@ struct SearchStatistics {
     long int nodes_quiesence_evaluated = 0;
 
     long int nodes() const;
+
+    void next_iter();
 };
 
 enum class NodeType : uint8_t { Root, PV, CUT, ALL };
@@ -88,6 +90,8 @@ struct RootMove {
 
     int score = -INF, prev_score = -INF;
     long int effort = 0, prev_effort = 0;
+    bool inexact_lower = false, inexact_upper = false;
+    bool prev_inexact_lower = false, prev_inexact_upper = false;
     RootPvMoves pv, previous_pv;
 
     void update(int score, int effort);
@@ -96,6 +100,7 @@ struct RootMove {
 
     /**
      * @brief Takes thes scores effort pv etc and move it to previous.
+     * Called at the start of each iteration.
      *
      */
     void shift_to_previous();
