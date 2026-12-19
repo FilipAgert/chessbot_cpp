@@ -615,8 +615,8 @@ template <bool is_white> void Searcher::make_nullmove() {
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, nullmove, board);
-    move_stack.push(nullmove);
-    restore_info_stack.push(info);
+    move_stack.push(std::move(nullmove));
+    restore_info_stack.push(std::move(info));
     state_stack.push({hash, board.get_num_pieces()}); // same number of pieces due to nullmove
     assert(state_stack.top() == hasher.hash_board(board));
 }
@@ -625,19 +625,18 @@ template <bool is_white> void Searcher::make_move(Move move) {
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, move, board);
-    move_stack.push(move);
-    restore_info_stack.push(info);
+    move_stack.push(std::move(move));
+    restore_info_stack.push(std::move(info));
     state_stack.push({hash, board.get_num_pieces()});
     assert(state_stack.top().hash == hasher.hash_board(board));
 }
 
 template <bool is_white> void Searcher::undo_move() {
     Move move = move_stack.top();
-    RestoreMoveInfo info = restore_info_stack.top();
     eval.pop_move(move, board);
     move_stack.pop();
+    board.undo_move<is_white>(restore_info_stack.peek(), std::move(move));
     restore_info_stack.pop();
-    board.undo_move<is_white>(info, move);
     state_stack.pop();
 }
 long Searcher::total_nodes() const { return stats.nodes_evaluated + stats.nodes_quiesence_evaluated; }

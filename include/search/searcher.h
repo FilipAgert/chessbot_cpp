@@ -13,12 +13,12 @@
 
 #include "search/parameters.h"
 #include "search/time_manager.h"
+#include "utils/stack.h"
 #include <array>
 #include <atomic>
 #include <functional>
 #include <limits>
 #include <optional>
-#include <stack>
 
 struct SearchStatistics {
     int seldepth = 0;
@@ -188,8 +188,9 @@ class Searcher {
     std::array<std::array<MoveOrder::MoveScore, max_legal_moves>, MAX_PLY> move_heuristic_score;
     std::array<KillerMoves, MAX_PLY> killer_moves;
     std::array<std::array<int, max_legal_moves>, REDUCTION_DEPTH_CAP> reductions; // move reductions.
-    std::stack<Move> move_stack;
-    std::stack<RestoreMoveInfo> restore_info_stack;
+
+    Stack<Move, MAX_PLY> move_stack;
+    Stack<RestoreMoveInfo, MAX_PLY> restore_info_stack;
 
     SearchStatistics stats = {};
     SearchSettings settings;
