@@ -3,7 +3,7 @@
 int StateStack::count_elem(HashEntry hash) const {
     int ctr = 0;
     int num_pieces = hash.num_pieces;
-    for (int i = std::min(top_idx, max_size - 1); i >= 0; i--) {
+    for (int i = std::min(top_idx, size - 1); i >= 0; i--) {
         if (stack[i].num_pieces < num_pieces)
             break;
         ctr += stack[i] == hash;
@@ -37,7 +37,7 @@ bool StateStack::is_repetition(int root_idx) const {
 int StateStack::atleast_num(HashEntry hash, int num) {
     int ctr = 0;
     int num_pieces = hash.num_pieces;
-    for (int i = std::min(top_idx, max_size - 1); i >= 0; i--) {
+    for (int i = std::min(top_idx, size - 1); i >= 0; i--) {
         if (stack[i].num_pieces < num_pieces)
             break;
         ctr += stack[i] == hash;
