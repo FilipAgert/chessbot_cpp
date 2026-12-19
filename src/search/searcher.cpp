@@ -44,6 +44,21 @@ inline int score_from_tt(int score, int ply) {
         return score + ply;
     return score;
 }
+long int SearchStatistics::nodes() const { return nodes_evaluated + nodes_quiesence_evaluated; }
+RootPvMoves::RootPvMoves() { reserve(MAX_PLY); }
+
+RootMove::RootMove(Move m) {
+    pv.push_back(m);
+    previous_pv.push_back(m);
+}
+
+// > to sort in descending order.
+bool RootMove::operator<(const RootMove &other) const { return score != other.score ? score > other.score : prev_score > other.prev_score; }
+bool RootMove::operator==(const Move &other) const { return pv[0] == other; }
+void RootMove::update(int s, int e) {
+    score = s;
+    effort = e;
+}
 // Searcher start
 void Searcher::new_game() {
     reset_killers();
@@ -66,7 +81,6 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
 
     stats = SearchStatistics{};
     in_null = false;
-    root_best = Move();
     must_finish_search = false;
 
     // search
@@ -108,6 +122,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
     SearchResult res;
     bool king_checked = board.king_checked<is_white>();
     int num_moves = board.get_moves<full_search, is_white>(move_arr[0], king_checked);
+    root_moves = RootMoves(move_arr[0].begin(), move_arr[0].begin() + num_moves);
     if (num_moves > 0)
         res.bestmove = std::make_optional(move_arr[0][0]);
     else {
@@ -129,57 +144,21 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
     nodes_cap = limits.nodes.has_value() ? limits.nodes.value() : std::numeric_limits<long>::max();
     int preveval = 0;
 
+    must_finish_search = true;
     for (int depth = 1; ((depth < max_depth) && time_manager.get_should_start_new_iteration(depth)); depth++) {
         stats.seldepth = 0;
-        root_best = Move();
+        bestmove_changes = 0;
 
-        must_finish_search = (depth == 1);
         auto [eval, nt] = aspiration_search<is_white>(preveval, depth);
         must_finish_search = false;
-        if (std::abs(eval) > MATE_BOUND) {
-            // start matesearch at dmate = depth - 2
-            int mate_ply = Eval::MATE_SCORE - std::abs(eval);
-            int alpha = eval;
-            int beta = Eval::MATE_SCORE;
-            Move prev_best = root_best;
-            if (eval > 0) { // Only do a mate search at shallow depths... need to
-                            // benchmark but without prunings its slower
-                int max_dmate = mate_ply - 2;
-                if (max_dmate > 0) {
-                    time_manager.set_matesearch_on(false);
-                    for (int d = 1; d <= max_dmate; d += 2) {
-                        if (!time_manager.get_should_start_new_iteration(d)) {
-                            time_manager.set_matesearch_off();
-                            break;
-                        }
-                        auto [eval_ms, nt_ms] = search<is_white, false, true, NodeType::Root>(d, 0, alpha, beta, 0);
-                        if (eval_ms > eval && root_best.is_valid() && nt_ms != Bound::Timeout) {
-                            eval = eval_ms;
-                            alpha = eval;
-                            time_manager.set_matesearch_off();
-                            break;
-                        } else
-                            root_best = prev_best;
-                    }
-                }
-            } else {
-                // losing mate: search at depth without pruning to try to find an escape
-                // or delay.
-                int dmate = std::max(mate_ply, depth);
-                time_manager.set_matesearch_on(true);
-                auto [eval_ms, nt_ms] = search<is_white, false, true, NodeType::Root>(dmate, 0, alpha, beta, 0);
-                if (eval_ms > eval && nt_ms != Bound::Timeout)
-                    eval = eval_ms;
-                else
-                    root_best = prev_best;
-                time_manager.set_matesearch_off();
-            }
-        }
+
+        std::stable_sort(root_moves.begin(), root_moves.end());
+        Move root_best = root_moves[0].pv[0];
         if (nt == Bound::Timeout) {
             if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
                 if (!res.bestmove || *res.bestmove != root_best) {
                     InfoMsg new_msg;
-                    new_msg.nodes = stats.nodes_evaluated + stats.nodes_quiesence_evaluated;
+                    new_msg.nodes = stats.nodes();
                     new_msg.time = time_manager.get_time_elapsed();
                     new_msg.depth = depth;
                     new_msg.pv = tt.get_pv(board, root_best, depth, state_stack);
@@ -206,7 +185,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
-        new_msg.nodes = total_nodes();
+        new_msg.nodes = stats.nodes();
         new_msg.time = time_manager.get_time_elapsed();
         new_msg.depth = depth;
         new_msg.pv = res.bestmove ? tt.get_pv(board, *res.bestmove, depth, state_stack) : std::vector<Move>{};
@@ -248,6 +227,8 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
     int fails = 0;
     while (true) {
         auto res = search<is_white, false, false, NodeType::Root>(depth, 0, alpha, beta, 0);
+
+        std::stable_sort(root_moves.begin(), root_moves.end());
         if (res.second == Bound::Timeout)
             return res;
         int score = res.first;
@@ -268,6 +249,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         return {0, Bound::Timeout};
     }
     stats.nodes_evaluated++;
+    long node_count = stats.nodes();
     stats.seldepth = std::max(ply, stats.seldepth);
     if (is_draw(ply, false)) {
         return {0, Bound::Exact}; // Checks if position is a repeat.
@@ -298,16 +280,21 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         return {eval.evaluate(board), Bound::Exact};
     };
     constexpr bool is_root = node_type == NodeType::Root;
+    constexpr bool is_pv = is_root || node_type == NodeType::PV;
 
     Move best_curr_move;
     int bestscore = -INF;
     Bound bound = Bound::UB;
 
     uint64_t zob_hash = state_stack.top().hash;
-    TTProbeResult tt_probe = probe_tt < !is_root && !is_mate_search && node_type != NodeType::PV > (zob_hash, depth, ply, alpha, beta);
+    std::optional<Move> first_move;
+    TTProbeResult tt_probe = probe_tt < !is_pv && !is_mate_search > (zob_hash, depth, ply, alpha, beta);
     if (tt_probe.cutoff)
         return {tt_probe.score, tt_probe.bound};
-    std::optional<Move> first_move = tt_probe.tt_move;
+    if (!is_root)
+        first_move = tt_probe.tt_move;
+    else
+        first_move = root_moves[0].pv[0];
 
     bool king_checked = board.king_checked<is_white>();
     bool may_zugzwang = Eval::can_zugzwang<is_white>(board);
@@ -316,7 +303,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     // conditions: not PV
     //             not in check
     //             tt move is not capture and exists.
-    if constexpr (node_type != NodeType::PV && !is_root) {
+    if constexpr (!is_pv) {
         if (first_move && !king_checked && !board.is_move_capture(first_move.value())) {
             int rfp;
             const int rfp_lim = beta + settings.rfp_depth_scale * depth;
@@ -414,8 +401,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         int eval;
         std::pair<int, Bound> res;
         if (i == 0) {
-            constexpr NodeType child_node =
-                (node_type == NodeType::PV || is_root) ? NodeType::PV : (node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT);
+            constexpr NodeType child_node = is_pv ? NodeType::PV : (node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT);
             res = search<!is_white, is_zw, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
         } else {
             // futility pruning:
@@ -480,8 +466,16 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             best_curr_move = moveres.move;
         }
         if constexpr (is_root) {
-            if (eval > alpha)
-                root_best = moveres.move;
+            RootMove &rm = *std::find(root_moves.begin(), root_moves.end(), moveres.move);
+            rm.update(eval, stats.nodes() - node_count);
+
+            if (i == 0 || eval > alpha) {
+                bestmove_changes++; //
+                // rm.update_pv(eval, alpha, beta)
+            } else {
+                rm.score = -INF;
+                // this is okay since we stable sort.
+            }
         }
         if (eval >= beta) { // FAIL HIGH.
             tt.store(zob_hash, best_curr_move, score_to_tt(beta, ply), Bound::LB,
@@ -642,7 +636,6 @@ template <bool is_white> void Searcher::undo_move() {
     restore_info_stack.pop();
     state_stack.pop();
 }
-long Searcher::total_nodes() const { return stats.nodes_evaluated + stats.nodes_quiesence_evaluated; }
 bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
 
 int Searcher::reduction(int depth, int i) const {

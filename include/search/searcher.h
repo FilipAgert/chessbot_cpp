@@ -31,6 +31,8 @@ struct SearchStatistics {
     long int moves_generated = 0;
     long int nodes_evaluated = 0;
     long int nodes_quiesence_evaluated = 0;
+
+    long int nodes() const;
 };
 
 enum class NodeType : uint8_t { Root, PV, CUT, ALL };
@@ -48,6 +50,31 @@ struct SearchResult {
     int score = 0;
     int depth = 0;
 };
+
+struct RootPvMoves : std::vector<Move> {
+    RootPvMoves();
+};
+
+/**
+ * @brief struct containing moves at the root. The scores are -INF for non-pv nodes.
+ *
+ */
+struct RootMove {
+    explicit RootMove(Move m);
+
+    bool operator<(const RootMove &other) const;
+    bool operator==(const Move &m) const;
+
+    int score = -INF, prev_score = -INF;
+    long int effort = 0, prev_effort = 0;
+    RootPvMoves pv, previous_pv;
+
+    void update(int score, int effort);
+
+    void update_pv(int alpha, int beta, RootPvMoves);
+};
+
+using RootMoves = std::vector<RootMove>;
 
 struct SearchSettings {
     // aspiration
@@ -195,8 +222,9 @@ class Searcher {
     SearchSettings settings;
 
     // private flags and similar
+    RootMoves root_moves;
     bool in_null = false;
     bool must_finish_search = false;
-    Move root_best;
     long nodes_cap = std::numeric_limits<long>::max();
+    int bestmove_changes;
 };
