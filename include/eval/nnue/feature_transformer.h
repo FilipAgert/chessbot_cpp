@@ -97,10 +97,10 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
                 __builtin_prefetch(row + i * 64, /*rw=*/0, /*locality=*/3);
         };
 
-        for (uint8_t i = 0; i < kd.nsub; ++i)
-            prefetch_row(kd.sub[i]);
         for (uint8_t i = 0; i < kd.nadd; ++i)
             prefetch_row(kd.add[i]);
+        for (uint8_t i = 0; i < kd.nsub; ++i)
+            prefetch_row(kd.sub[i]);
     }
 
   private:
