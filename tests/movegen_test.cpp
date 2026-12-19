@@ -90,7 +90,7 @@ TEST(Movegentest, checktest) {
 
     size_t expected = 2;
     if (expected != num_moves) {
-        for (int i = 0; i < num_moves; i++) {
+        for (size_t i = 0; i < num_moves; i++) {
             std::cout << moves[i].toString() << std::endl;
         }
     }
@@ -830,7 +830,7 @@ TEST(castle_test, kingside_white) {
     std::sort(generated_moves.begin(), generated_moves.end());
 
     // 4. Assert that the sorted lists are identical
-    ASSERT_EQ(board.get_castling(), 0b1);
+    ASSERT_EQ(board.get_castling().data, Castling::cast_white_kingside);
     ASSERT_EQ(expected_moves, generated_moves) << "The generated moves do not match the expected moves for FEN: " << fen;
 }
 TEST(Movegentest, three_deep) {

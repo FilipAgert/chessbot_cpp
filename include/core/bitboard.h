@@ -1,7 +1,6 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
-#include "core/notation_interface.h"
 #include "utils/attribute.h"
 #include <array>
 #include <bit>
@@ -169,7 +168,7 @@ static constexpr uint64_t black_squares = []() {
         bool c0black = row % 2 == 0;
         for (int col = 0; col < 8; col++) {
             if (c0black)
-                out |= BitBoard::one_high(NotationInterface::idx(row, col));
+                out |= BitBoard::one_high(row * 8 + col);
             c0black = !c0black;
         }
     }

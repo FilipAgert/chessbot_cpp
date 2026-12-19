@@ -1,6 +1,7 @@
 #ifndef NOTATION_INTERFACE_H
 #define NOTATION_INTERFACE_H
 
+#include "core/types.h"
 #include "utils/constants.h"
 #include <stdexcept>
 #include <string>
@@ -26,7 +27,7 @@ class NotationInterface {
      * @param castle int containing the castling information
      * @return std::string
      */
-    static std::string castling_rights(const uint8_t castle);
+    static std::string castling_rights(const Castling castle);
     /**
      * @brief Gets linear idx from row and col
      * @brief row (0-7)

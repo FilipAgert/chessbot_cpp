@@ -1,4 +1,5 @@
 #include "interface/uci_interface.h"
+#include "core/notation_interface.h"
 #include "eval.h"
 #include "interface/engine.h"
 #include "nnue/implemented.h"

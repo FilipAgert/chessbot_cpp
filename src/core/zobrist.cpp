@@ -93,14 +93,14 @@ uint64_t Zobrist::delta(const HashDelta &d) const {
         uint8_t rk = key_of(d.rook_piece);
         h ^= piece_numbers[rk][d.rook_from.square] ^ piece_numbers[rk][d.rook_to.square];
     }
-    h ^= castle_numbers[d.old_castle] ^ castle_numbers[d.new_castle];
+    h ^= castle_numbers[d.old_castle.data] ^ castle_numbers[d.new_castle.data];
     if (d.old_ep != Square::A1)
         h ^= ep_numbers[d.old_ep.file().file];
     if (d.new_ep != Square::A1)
         h ^= ep_numbers[d.new_ep.file().file];
     return h;
 }
-void Zobrist::hash_castle(uint64_t &hash, const Board &board) const { hash ^= castle_numbers[board.get_castling()]; }
+void Zobrist::hash_castle(uint64_t &hash, const Board &board) const { hash ^= castle_numbers[board.get_castling().data]; }
 void Zobrist::hash_turn(uint64_t &hash, const Board &board) const {
     if (board.get_turn_color() == Color::BLACK) {
         hash ^= black_number;

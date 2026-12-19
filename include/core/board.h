@@ -22,13 +22,13 @@ struct HashDelta {
     Square from = Square::A1, to = Square::A1;
     Square capture_sq = Square::A1;                      // 0 = no capture
     Square rook_from = Square::A1, rook_to = Square::A1; // rook_piece 0 = not castling
-    uint8_t old_castle = 0, new_castle = 0;
+    Castling old_castle = {}, new_castle = {};
     Square old_ep = Square::A1, new_ep = Square::A1; // squares, 0 = none
 };
 struct RestoreMoveInfo {
     uint8_t ply_moves = 0;
     Square ep_square = Square::A1;
-    uint8_t castleinfo = 0;
+    Castling castleinfo = {};
     PieceType captured = PieceType::NONE;
     HashDelta delta;
 };
@@ -38,7 +38,7 @@ struct alignas(64) Board {
     std::array<BB, 2> color_bb{}; // black:0
     std::array<Piece, 64> game_board;
     int full_moves;
-    uint8_t castleinfo = err_val8;
+    Castling castleinfo = {};
     Color turn_color = Color::None;
     Square en_passant_square = Square::A1;
     uint8_t ply_moves;
@@ -54,7 +54,7 @@ struct alignas(64) Board {
     uint8_t get_ply_moves() const { return ply_moves; }
     bool is_en_passant() const { return en_passant_square != Square::A1; }
     Square get_en_passant_square() const { return en_passant_square; }
-    uint8_t get_castling() const { return castleinfo; }
+    Castling get_castling() const { return castleinfo; }
     int get_full_moves() const { return full_moves; }
     bool is_move_quiet(const Move move) const;
     bool is_move_capture(const Move move) const;
@@ -183,15 +183,15 @@ struct alignas(64) Board {
     template <bool white_to_move> void remove_castle_flag_if_capture_rook(Square target) {
         if constexpr (white_to_move) {
             if (target == get_castle_from_sq<false, PieceType::ROOK, Move::MOVEFLAG_long_castling>()) {
-                castleinfo &= ~castling::cast_black_queenside;
+                castleinfo.remove<Color::BLACK, Move::MOVEFLAG_remove_long_castle>();
             } else if (target == get_castle_from_sq<false, PieceType::ROOK, Move::MOVEFLAG_short_castling>()) {
-                castleinfo &= ~castling::cast_black_kingside;
+                castleinfo.remove<Color::BLACK, Move::MOVEFLAG_remove_short_castle>();
             }
         } else {
             if (target == get_castle_from_sq<true, PieceType::ROOK, Move::MOVEFLAG_long_castling>()) {
-                castleinfo &= ~castling::cast_white_queenside;
+                castleinfo.remove<Color::WHITE, Move::MOVEFLAG_remove_long_castle>();
             } else if (target == get_castle_from_sq<true, PieceType::ROOK, Move::MOVEFLAG_short_castling>()) {
-                castleinfo &= ~castling::cast_white_kingside;
+                castleinfo.remove<Color::WHITE, Move::MOVEFLAG_remove_short_castle>();
             }
         }
     }
@@ -227,7 +227,7 @@ struct alignas(64) Board {
 
         Square old_ep = en_passant_square;
         uint8_t old_ply = ply_moves;
-        uint8_t old_castleinfo = castleinfo;
+        Castling old_castleinfo = castleinfo;
         en_passant_square = Square::A1;
         assert(turn_color == (white_to_move ? Color::WHITE : Color::BLACK));
         change_turn(); // Changes turn color from white <-> black.
@@ -253,23 +253,7 @@ struct alignas(64) Board {
 
             move_piece<white_to_move>(moved, move.from(), move.to());
 
-            if constexpr (flag == Move::MOVEFLAG_remove_all_castle || flag == Move::MOVEFLAG_short_castling || flag == Move::MOVEFLAG_long_castling) {
-                if constexpr (white_to_move)
-                    castleinfo &= ~castling::cast_white_mask;
-                else
-                    castleinfo &= ~castling::cast_black_mask;
-            }
-            if constexpr (flag == Move::MOVEFLAG_remove_long_castle) {
-                if constexpr (white_to_move)
-                    castleinfo &= ~castling::cast_white_queenside;
-                else
-                    castleinfo &= ~castling::cast_black_queenside;
-            } else if constexpr (flag == Move::MOVEFLAG_remove_short_castle) {
-                if constexpr (white_to_move)
-                    castleinfo &= ~castling::cast_white_kingside;
-                else
-                    castleinfo &= ~castling::cast_black_kingside;
-            }
+            castleinfo.remove<white_to_move ? Color::WHITE : Color::BLACK, flag>();
 
             if constexpr (flag == Move::MOVEFLAG_long_castling || flag == Move::MOVEFLAG_short_castling) {
                 assert(abs(static_cast<int>(move.from().square) - static_cast<int>(move.to().square)) == 2);
@@ -364,7 +348,7 @@ struct alignas(64) Board {
     }
 
     template <bool white_to_move, Move::Flag flag>
-    HashDelta make_hash_delta(Move move, Square old_ep, uint8_t old_castle, PieceType moved, PieceType captured) {
+    HashDelta make_hash_delta(Move move, Square old_ep, Castling old_castle, PieceType moved, PieceType captured) {
         constexpr Color us = white_to_move ? Color::WHITE : Color::BLACK;
         constexpr Color them = white_to_move ? Color::BLACK : Color::WHITE;
 
@@ -615,7 +599,7 @@ struct alignas(64) Board {
       // color.
 
     void reset() {
-        castleinfo = err_val8;
+        castleinfo = {};
         turn_color = Color::None;
         en_passant_square = Square::A1;
         ply_moves = err_val8;
@@ -917,7 +901,7 @@ struct alignas(64) Board {
      * @return bitboard containing ones in the squares where this piece (or
      * pieces) can move to.
      */
-    template <PieceType ptype, SearchType s_type, bool is_white> BB to_squares(Square sq, BB friendly_bb, BB enemy_bb, BB ep_bb, uint8_t castleinfo) const {
+    template <PieceType ptype, SearchType s_type, bool is_white> BB to_squares(Square sq, BB friendly_bb, BB enemy_bb, BB ep_bb, Castling castleinfo) const {
         BB piece_bb = sq.bitboard();
         constexpr Color color = is_white ? Color::WHITE : Color::BLACK;
         BB to_squares;
