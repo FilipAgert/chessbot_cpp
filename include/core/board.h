@@ -629,7 +629,7 @@ struct alignas(64) Board {
             if constexpr (ptype != pieces::pawn)
                 allowed |= ~enemy_bb;
             else
-                allowed |= ~(enemy_bb | topbot | ep_bb)
+                allowed |= ~(enemy_bb | topbot | ep_bb);
         }
         if constexpr (s_type.gen_captures()) {
             if constexpr (ptype == pieces::pawn) {
@@ -643,6 +643,7 @@ struct alignas(64) Board {
             allowed |= topbot;
             // pushes and captures to last rank.
         }
+        return allowed;
     }
 
     /**
