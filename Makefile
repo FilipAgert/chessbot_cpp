@@ -69,17 +69,17 @@ else ifeq ($(pgo),none)
 else
   $(error Invalid pgo '$(pgo)'. Must be none, generate, or use)
 endif
-
+COMMON_FLASGS:=-Wall -Werror -Wextra -march=native -std=c++23
 ifeq ($(BUILD_TYPE),Release)
-  FLAGS := -Wall -Werror -std=c++23 -O3 -DNDEBUG -march=native -fopenmp $(PGO_FLAGS)
+  FLAGS := $(COMMON_FLAGS) -O3 -DNDEBUG -fopenmp $(PGO_FLAGS)
 else ifeq ($(BUILD_TYPE),PGO)
-  FLAGS := -Wall -Werror -std=c++23 -O3 -DNDEBUG -march=native -fopenmp -fprofile-generate=$(PROFRAW)
+  FLAGS := $(COMMON_FLAGS) -O3 -DNDEBUG -fopenmp -fprofile-generate=$(PROFRAW)
 else ifeq ($(BUILD_TYPE),Dev)
-  FLAGS := -DDEBUG -Werror -g -Wall -std=c++23 -O2 -march=native -fsanitize=address
+  FLAGS := $(COMMON_FLAGS) -DDEBUG -g -O2 -fsanitize=address
 else ifeq ($(BUILD_TYPE),Debug)
-  FLAGS := -DDEBUG -Werror -g -Wall -std=c++23 -O0 -march=native -fsanitize=address,undefined,bounds -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS -fno-omit-frame-pointer
+  FLAGS := $(COMMON_FLAGS) -DDEBUG -g -O0 -fsanitize=address,undefined,bounds -fsanitize-trap=undefined -D_GLIBCXX_ASSERTIONS -fno-omit-frame-pointer
 else ifeq ($(BUILD_TYPE),Profile)
-   FLAGS := -Wall -std=c++23 -O3 -DNDEBUG -march=native -g -fno-omit-frame-pointer -fno-optimize-sibling-calls
+   FLAGS := $(COMMON_FLAGS) -O3 -DNDEBUG -g -fno-omit-frame-pointer -fno-optimize-sibling-calls
 else
   $(error Invalid build type '$(BUILD_TYPE)'. Must be Release, pgo, Dev, Debug or Profile)
 endif
