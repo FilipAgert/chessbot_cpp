@@ -153,7 +153,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
             generated_captures = true;
             num_captures = board.get_moves<non_quiet_search, is_white>(moves_work, in_check);
             see_bad_start = num_captures;
-            for (size_t i = 0; i < num_captures; i++) {
+            for (int i = 0; i < num_captures; i++) {
                 Move move = moves_work[i];
 #ifndef NDEBUG
                 if (board.is_move_quiet(move)) {
