@@ -81,12 +81,12 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         reader.read_matrix("WEIGHTS", weights, scale);
     }
 
-    void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta &kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
+    void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
 
     void prefetch(const FeatureDelta &fd) const {}
 
   private:
-    template <typename DstVec, typename SrcVec, typename KeyFn> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
+    template <typename DstVec, typename SrcVec> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
         const auto row = [&](const int16_t key) { return weights.row(key).template cast<ScalarAcc>().transpose(); };
         const auto &s = kd.sub;
         const auto &a = kd.add;
