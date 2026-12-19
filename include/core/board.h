@@ -973,39 +973,17 @@ struct alignas(64) Board {
     void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
                            const BB checker_mask, const BB allowed, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
         const BB pinned = pi.pinned;
-
-        BB free_bb = piece_bb & ~pinned;
-        BB pinned_bb = piece_bb & pinned;
         if constexpr (ptype == pieces::knight)
-            pinned_bb = 0; // knights cannot move if pinned.
+            piece_bb &= ~pinned;
 
-        BitLoop(free_bb) {
-            uint8_t sq = BitBoard::lsb(free_bb);
-            uint64_t to_sqs = to_squares<ptype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
-            if constexpr (ctype.one_check || ctype.slider_check) {
-                to_sqs &= checker_mask;
-            }
+        BitLoop(piece_bb) {
+            uint8_t sq = BitBoard::lsb(piece_bb);
+            BB to_sqs = to_squares<ptype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
             to_sqs &= allowed;
-            add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
-        }
-
-        BitLoop(pinned_bb) {
-            // Compute pins --------------------------
-            uint8_t sq = BitBoard::lsb(pinned_bb);
-            BB pin_mask = line_lookup[pi.kingloc][sq];
-            // technically extends all the way from behind this piece to and behind king. Since and it, its safe.
-            // also, we cannot be pinned simultaneously by bishop and rooks.
-
-            // if this is a knight, it cannot move. continue.
-
-            // End compute pins -----------------------
-
-            uint64_t to_sqs = to_squares<ptype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
-            to_sqs &= pin_mask & allowed;
-
-            if constexpr (ctype.one_check || ctype.slider_check) {
+            if constexpr (ctype.one_check || ctype.slider_check)
                 to_sqs &= checker_mask;
-            }
+            if (pinned & (1ULL << sq)) // if pc pinned
+                to_sqs &= line_lookup[pi.kingloc][sq];
             add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
         }
     }
