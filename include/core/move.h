@@ -1,132 +1,144 @@
 // Copyright 2025 Filip Agert
 #ifndef MOVE_H
 #define MOVE_H
-#include "core/notation_interface.h"
+#include "core/coordinate.h"
 #include "core/piece.h"
-#include "integer_representation.h"
-
 #include <cstdint>
+#include <stdexcept>
 #include <string>
-using Flag_t = uint16_t;
-namespace moveflag {
-const Flag_t MOVEFLAG_silent = 0;
-const Flag_t MOVEFLAG_remove_short_castle = 1;
-const Flag_t MOVEFLAG_remove_long_castle = 2;
-const Flag_t MOVEFLAG_remove_all_castle = 3;
-const Flag_t MOVEFLAG_pawn_double_push = 4;
-const Flag_t MOVEFLAG_pawn_ep_capture = 5;
-const Flag_t MOVEFLAG_promote_queen = 6;
-const Flag_t MOVEFLAG_promote_bishop = 7;
-const Flag_t MOVEFLAG_promote_rook = 8;
-const Flag_t MOVEFLAG_promote_knight = 9;
-const Flag_t MOVEFLAG_short_castling = 10;
-const Flag_t MOVEFLAG_long_castling = 11;
-const Flag_t MOVEFLAG_null_move = 12;
-template <Flag_t flag> static constexpr bool is_promotion() {
-    if constexpr ((flag == MOVEFLAG_promote_queen) || (flag == MOVEFLAG_promote_bishop) || (flag == MOVEFLAG_promote_knight) || (flag == MOVEFLAG_promote_rook))
-        return true;
-    else
-        return false;
-}
-inline constexpr bool is_promotion(Flag_t flag) {
-    return ((flag == MOVEFLAG_promote_queen) || (flag == MOVEFLAG_promote_bishop) || (flag == MOVEFLAG_promote_knight) || (flag == MOVEFLAG_promote_rook));
-}
-inline constexpr bool is_castle(Flag_t flag) { return (flag & (MOVEFLAG_short_castling | MOVEFLAG_long_castling)); }
-template <Flag_t flag> inline constexpr Piece_t promotion_flag() {
-    static_assert(is_promotion<flag>());
-    if constexpr (flag == MOVEFLAG_promote_queen) {
-        return pieces::queen;
-    } else if constexpr (flag == MOVEFLAG_promote_bishop) {
-        return pieces::bishop;
-    } else if constexpr (flag == MOVEFLAG_promote_knight) {
-        return pieces::knight;
-    } else if constexpr (flag == MOVEFLAG_promote_rook)
-        return pieces::rook;
-}
-} // namespace moveflag
 struct Move {
-    Flag_t flag : 4 = 0;
-    uint16_t source : 6 = 0;
-    uint16_t target : 6 = 0;
-
-    inline constexpr bool is_promotion() const { return moveflag::is_promotion(flag); }
-    inline constexpr Piece_t get_promotion() const {
-        if (flag == moveflag::MOVEFLAG_promote_queen)
-            return pieces::queen;
-        else if (flag == moveflag::MOVEFLAG_promote_knight)
-            return pieces::knight;
-        else if (flag == moveflag::MOVEFLAG_promote_rook)
-            return pieces::rook;
-        else if (flag == moveflag::MOVEFLAG_promote_bishop)
-            return pieces::bishop;
-        return pieces::none;
+    enum Flag : uint16_t {
+        MOVEFLAG_silent = 0,
+        MOVEFLAG_remove_short_castle = 1,
+        MOVEFLAG_remove_long_castle = 2,
+        MOVEFLAG_remove_all_castle = 3,
+        MOVEFLAG_pawn_double_push = 4,
+        MOVEFLAG_pawn_ep_capture = 5,
+        MOVEFLAG_promote_queen = 6,
+        MOVEFLAG_promote_bishop = 7,
+        MOVEFLAG_promote_rook = 8,
+        MOVEFLAG_promote_knight = 9,
+        MOVEFLAG_short_castling = 10,
+        MOVEFLAG_long_castling = 11,
+        MOVEFLAG_null_move = 12,
+    };
+    uint16_t data = 0; // bits 0..3 flag(4) bits 4..9 (source) bits 10..16 (target)
+    static constexpr uint16_t flag_mask = 0xFu;
+    static constexpr uint16_t from_mask = 0b1111110000u;
+    static constexpr uint16_t to_mask = 0b1111110000000000u;
+    inline constexpr Flag flag() const { return static_cast<Flag>(data & 0xFu); }
+    inline constexpr Square from() const { return Square(static_cast<Square::S>((data >> 4) & 0b111111)); }
+    inline constexpr Square to() const { return Square(static_cast<Square::S>((data >> 10) & 0b111111)); }
+    constexpr inline void set_flag(Flag f) { data = static_cast<uint16_t>((data & ~flag_mask) | (static_cast<uint16_t>(f) & flag_mask)); }
+    inline constexpr bool is_promotion() const { return flag() >= MOVEFLAG_promote_queen && flag() <= MOVEFLAG_promote_knight; }
+    inline constexpr PieceType get_promotion() const {
+        Flag f = flag();
+        if (f == MOVEFLAG_promote_queen)
+            return PieceType::QUEEN;
+        else if (f == MOVEFLAG_promote_knight)
+            return PieceType::KNIGHT;
+        else if (f == MOVEFLAG_promote_rook)
+            return PieceType::ROOK;
+        else if (f == MOVEFLAG_promote_bishop)
+            return PieceType::BISHOP;
+        return PieceType::NONE;
     }
-    inline constexpr bool is_castle() const { return moveflag::is_castle(flag); }
+    inline constexpr bool is_castle() const { return flag() == MOVEFLAG_short_castling || flag() == MOVEFLAG_long_castling; }
 
     explicit Move(std::string move_str) {
         if (move_str.length() < 4 || move_str.length() > 5)
             throw std::invalid_argument("Move string invalid: " + move_str);
-        int source = NotationInterface::idx_from_string(move_str.substr(0, 2));
-        int target = NotationInterface::idx_from_string(move_str.substr(2, 2));
-        this->source = source;
-        this->target = target;
+
+        const Square from(move_str.substr(0, 2));
+        const Square to(move_str.substr(2, 2));
+        Flag f = MOVEFLAG_silent;
+
         if (move_str.length() == 5) {
-            switch (Piece::piece_type_from_char(move_str[4])) {
-            case pieces::queen:
-                this->flag = moveflag::MOVEFLAG_promote_queen;
+            switch (Piece::from_character(move_str[4]).type().v) {
+            case PieceType::QUEEN:
+                f = MOVEFLAG_promote_queen;
                 break;
-            case pieces::knight:
-                this->flag = moveflag::MOVEFLAG_promote_knight;
+            case PieceType::KNIGHT:
+                f = MOVEFLAG_promote_knight;
                 break;
-            case pieces::rook:
-                this->flag = moveflag::MOVEFLAG_promote_rook;
+            case PieceType::ROOK:
+                f = MOVEFLAG_promote_rook;
                 break;
-            case pieces::bishop:
-                this->flag = moveflag::MOVEFLAG_promote_bishop;
+            case PieceType::BISHOP:
+                f = MOVEFLAG_promote_bishop;
                 break;
+            default:
+                throw std::runtime_error("This promotion should not be possible");
             }
         }
+
+        *this = Move(from, to, f);
     }
-    constexpr Move(uint8_t from, uint8_t to) {
-        this->source = from;
-        this->target = to;
-        this->flag = 0;
-    }
-    constexpr Move(uint8_t from, uint8_t to, Flag_t flagval) : Move(from, to) { this->flag = flagval; }
-    constexpr Move(uint8_t from, uint8_t to, Piece promo) : Move(from, to) {
-        switch (promo.get_type()) {
-        case (pieces::queen):
-            this->flag = moveflag::MOVEFLAG_promote_queen;
+    constexpr Move(Square from, Square to, Flag f = MOVEFLAG_silent)
+        : data(static_cast<uint16_t>((static_cast<uint16_t>(f) & 0xFu) | (static_cast<uint16_t>(from.square) << 4) |
+                                     (static_cast<uint16_t>(to.square) << 10))) {}
+
+    constexpr Move(Square from, Square to, PieceType promo) : Move(from, to) {
+        Flag f;
+        switch (promo.v) {
+        case (PieceType::QUEEN):
+            f = MOVEFLAG_promote_queen;
             break;
-        case (pieces::knight):
-            this->flag = moveflag::MOVEFLAG_promote_knight;
+        case (PieceType::KNIGHT):
+            f = MOVEFLAG_promote_knight;
             break;
-        case (pieces::rook):
-            this->flag = moveflag::MOVEFLAG_promote_rook;
+        case (PieceType::ROOK):
+            f = MOVEFLAG_promote_rook;
             break;
-        case (pieces::bishop):
-            this->flag = moveflag::MOVEFLAG_promote_bishop;
+        case (PieceType::BISHOP):
+            f = MOVEFLAG_promote_bishop;
             break;
+
+        default:
+            throw std::runtime_error("This is an invalid promotion");
         }
+        data |= static_cast<uint16_t>(f) & 0b1111;
     }
     std::string toString() const {
-        if (source == target)
+        if (from() == to())
             return "0000";
 
-        std::string out = NotationInterface::string_from_idx(source) + NotationInterface::string_from_idx(target);
-        if (flag == moveflag::MOVEFLAG_promote_rook)
+        std::string out = from().to_string() + to().to_string();
+        Flag f = flag();
+        if (f == MOVEFLAG_promote_rook)
             out += 'r';
-        else if (flag == moveflag::MOVEFLAG_promote_bishop)
+        else if (f == MOVEFLAG_promote_bishop)
             out += 'b';
-        else if (flag == moveflag::MOVEFLAG_promote_queen)
+        else if (f == MOVEFLAG_promote_queen)
             out += 'q';
-        else if (flag == moveflag::MOVEFLAG_promote_knight)
+        else if (f == MOVEFLAG_promote_knight)
             out += 'n';
         return out;
     }
-    constexpr inline bool is_valid() const { return (flag != moveflag::MOVEFLAG_null_move ? source != target : true); }
-    constexpr inline bool operator==(const Move &other) const { return (source == other.source) && (target == other.target) && (flag == other.flag); }
+    constexpr inline bool is_valid() const { return (flag() != MOVEFLAG_null_move ? from() != to() : true); }
+    constexpr inline bool operator==(const Move &other) const { return data == other.data; }
     constexpr Move() {}
 };
 
+template <Move::Flag flag> constexpr bool is_promotion() {
+    if constexpr ((flag == Move::MOVEFLAG_promote_queen) || (flag == Move::MOVEFLAG_promote_bishop) || (flag == Move::MOVEFLAG_promote_knight) ||
+                  (flag == Move::MOVEFLAG_promote_rook))
+        return true;
+    else
+        return false;
+}
+template <Move::Flag flag> constexpr PieceType promotion_flag() {
+    if constexpr (flag == Move::MOVEFLAG_promote_queen)
+        return PieceType::QUEEN;
+    else if constexpr (flag == Move::MOVEFLAG_promote_rook)
+        return PieceType::ROOK;
+    else if constexpr (flag == Move::MOVEFLAG_promote_bishop)
+        return PieceType::BISHOP;
+    else if constexpr (flag == Move::MOVEFLAG_promote_knight)
+        return PieceType::KNIGHT;
+    else
+        static_assert(flag != flag);
+}
+
+static_assert(sizeof(Move) == 2);
 #endif

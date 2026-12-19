@@ -112,13 +112,13 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
             return (static_cast<ScalarAcc>(s) * weights.row(key_fn(f)).template cast<ScalarAcc>()).transpose();
         };
 
-        if (features.size() == 2) {
+        if (features.size() == 2) [[likely]] {
             dst = src + row_scaled(features[0]) + row_scaled(features[1]);
         } else if (features.size() == 3) {
             dst = src + row_scaled(features[0]) + row_scaled(features[1]) + row_scaled(features[2]);
         } else if (features.size() == 1) {
             dst = src + row_scaled(features[0]);
-        } else {
+        } else [[unlikely]] {
             dst = src;
             for (const auto &item : features) {
                 dst += row_scaled(item);

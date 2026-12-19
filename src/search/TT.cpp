@@ -65,7 +65,7 @@ std::vector<Move> TranspositionTable::get_pv(Board &board, Move bestmove, int de
     if (!bestmove.is_valid())
         return {};
     std::vector<Move> pv_line{bestmove};
-    RestoreMoveInfo info = board.get_turn_color() == pieces::white ? board.do_move<true>(bestmove) : board.do_move<false>(bestmove);
+    RestoreMoveInfo info = board.get_turn_color() == Color::WHITE ? board.do_move<true>(bestmove) : board.do_move<false>(bestmove);
     restore_stack.push(info);
     [[maybe_unused]] int pre_len = stack.len();
     stack.push({hasher.hash_board(board), board.get_num_pieces()});
@@ -78,7 +78,7 @@ std::vector<Move> TranspositionTable::get_pv(Board &board, Move bestmove, int de
         if (!entry || !entry->is_valid_move())
             break;
 
-        const bool white = board.get_turn_color() == pieces::white;
+        const bool white = board.get_turn_color() == Color::WHITE;
         const Move m = entry->bestmove;
         bool is_legal = board.is_move_legal_expensive(m);
         if (!is_legal)

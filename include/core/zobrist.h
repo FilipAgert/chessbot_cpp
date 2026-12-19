@@ -40,11 +40,11 @@ class Zobrist {
      * @param[inout] hash Hash as input. new hash as output
      * @param[in] board to hash.
      */
-    template <Piece_t p, bool is_white> void hash_piece(uint64_t &hash, const Board &board) const;
-    template <Piece_t p> void hash_both_piece(uint64_t &hash, const Board &board) const;
-    template <Piece_t p, bool is_white> constexpr static uint8_t piece_key() {
+    template <PieceType p, bool is_white> void hash_piece(uint64_t &hash, const Board &board) const;
+    template <PieceType p> void hash_both_piece(uint64_t &hash, const Board &board) const;
+    template <PieceType p, bool is_white> constexpr static uint8_t piece_key() {
         uint8_t col_offset = is_white ? 0 : 6;
-        return col_offset + (p - 1);
+        return col_offset + (p.v - 1);
     }
     void hash_ep(uint64_t &hash, const Board &board) const;
     void hash_castle(uint64_t &hash, const Board &board) const;

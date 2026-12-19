@@ -1,4 +1,5 @@
 // Copyright 2025 Filip Agert
+#include "coordinate.h"
 #include "core/bitboard.h"
 #include "core/board.h"
 #include "core/move.h"
@@ -16,13 +17,12 @@ using namespace BitBoard;
 using namespace movegen;
 using namespace dirs;
 using namespace masks;
-using namespace pieces;
 using namespace magic;
 #define idx_from_string NotationInterface::idx_from_string
 TEST(magic_test, rookmagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, true, false);
@@ -31,7 +31,7 @@ TEST(magic_test, rookmagic) {
             if (atk[j] != get_rook_atk_bb(i, occvar[j])) {
                 BitBoard::print_full(atk[j]);
                 BitBoard::print_full(get_rook_atk_bb(i, occvar[j]));
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -39,8 +39,8 @@ TEST(magic_test, rookmagic) {
 }
 TEST(magic_test, rookxraymagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, true, true);
@@ -53,7 +53,7 @@ TEST(magic_test, rookxraymagic) {
                 BitBoard::print_full(get_rook_xray_atk_bb(i, occvar[j]));
                 std::cout << "with occupancy:" << std::endl;
                 BitBoard::print_full(occvar[j]);
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -61,8 +61,8 @@ TEST(magic_test, rookxraymagic) {
 }
 TEST(magic_test, bishopxraymagic) {
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = bishop_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = bishop_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         std::array<uint64_t, max_size> atk = compute_atk_bbs(occvar, i, false, true);
@@ -75,7 +75,7 @@ TEST(magic_test, bishopxraymagic) {
                 BitBoard::print_full(get_bishop_xray_atk_bb(i, occvar[j]));
                 std::cout << "with occupancy:" << std::endl;
                 BitBoard::print_full(occvar[j]);
-                std::cout << "i: " << i << "\n";
+                std::cout << "i: " << i.square << "\n";
                 ASSERT_FALSE(true);
             }
         }
@@ -123,18 +123,18 @@ TEST(Movegentest, promo_BUG) {
 }
 TEST(magic_test, get_rook_magic_idx) { // test that the array indices work correctly.
 
-    for (int i = 0; i < 64; i++) {
-        uint64_t occmask = rook_occupancy_table[i];
+    for (Square i : ALL_SQUARES) {
+        uint64_t occmask = rook_occupancy_table[i.square];
         int m = BitBoard::bitcount(occmask);
         std::array<uint64_t, max_size> occvar = gen_occ_variation(occmask, m);
         int nelems = 1ULL << m;
-        int offset = rook_magic_offsets[i];
-        int sz = rook_magic_sizes[i];
+        int offset = rook_magic_offsets[i.square];
+        int sz = rook_magic_sizes[i.square];
         for (int j = 0; j < nelems; j++) {
             int key = get_rook_magic_idx(i, occvar[j]);
 
-            ASSERT_GE(key, offset) << "sq:" << i << "\n";      // Assert key grt or equal offset
-            ASSERT_LT(key, offset + sz) << "sq:" << i << "\n"; // Assert key LT offset
+            ASSERT_GE(key, offset) << "sq:" << i.to_string() << "\n";      // Assert key grt or equal offset
+            ASSERT_LT(key, offset + sz) << "sq:" << i.to_string() << "\n"; // Assert key LT offset
         }
     }
 }
@@ -237,7 +237,7 @@ TEST(Movegentest, double_check) {
 TEST(Movegentest, capture_check) {
     // Fen: King move out of check or capture checker valid moves.
     Board board;
-    std::string fen = "8/8/8/8/4r2R/8/8/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/4r2R/8/8/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -337,7 +337,7 @@ TEST(castle_test, Disallowed_White_NoFlag) {
 TEST(castle_test, Allowed_White_Kingside_Queenside) {
     // FEN: Full castling rights for White, empty board for simplicity
     Board board;
-    std::string fen = "8/8/8/8/8/8/8/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/8/8/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -369,7 +369,7 @@ TEST(castle_test, Allowed_White_Kingside_Queenside) {
 TEST(castle_test, Disallowed_White_Kingside_Blocked) {
     // FEN: Kingside path blocked by Knight on g1.
     Board board;
-    std::string fen = "8/8/8/8/8/8/8/R3K1NR w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/8/8/R3K1NR w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -397,7 +397,7 @@ TEST(castle_test, Disallowed_White_Kingside_Blocked) {
 TEST(castle_test, Disallowed_White_Queenside_Blocked1) {
     // FEN: Queenside path blocked by a Knight on c1. White has both flags.
     Board board;
-    std::string fen = "8/8/8/8/8/8/8/R1N1K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/8/8/R1N1K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -437,7 +437,7 @@ TEST(castle_test, Disallowed_White_Queenside_Blocked1) {
 TEST(castle_test, Disallowed_White_Queenside_Blocked) {
     // FEN: Queenside path blocked by a Knight on c1. White has both flags.
     Board board;
-    std::string fen = "8/8/8/8/8/8/8/RN2K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/8/8/RN2K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -476,7 +476,7 @@ TEST(castle_test, Disallowed_White_Queenside_Blocked) {
 TEST(castle_test, Disallowed_Black_Kingside_Blocked) {
     // FEN: Black Kingside blocked by Knight on g8.
     Board board;
-    std::string fen = "r3k1nr/8/8/8/8/8/8/8 b kq - 0 1";
+    std::string fen = "r3k1nr/8/8/8/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -504,7 +504,7 @@ TEST(castle_test, Disallowed_Black_Kingside_Blocked) {
 TEST(castle_test, Disallowed_Black_Queenside_Blocked) {
     // FEN: Black Queenside blocked by Knight on c8.
     Board board;
-    std::string fen = "r1n1k2r/8/8/8/8/8/8/8 b kq - 0 1";
+    std::string fen = "r1n1k2r/8/8/8/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -532,7 +532,7 @@ TEST(castle_test, Disallowed_Black_Queenside_Blocked) {
 TEST(castle_test, Disallowed_Black_Both_Blocked) {
     // FEN: Black Queenside blocked by knights next to king.
     Board board;
-    std::string fen = "r2nkn1r/8/8/8/8/8/8/8 b kq - 0 1";
+    std::string fen = "r2nkn1r/8/8/8/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -560,7 +560,7 @@ TEST(castle_test, Disallowed_Black_Both_Blocked) {
 TEST(castle_test, Disallowed_White_bothsides_ThruCheck1) {
     // FEN: Black Bishop on g4 attacks d1 (path for Queenside).
     Board board;
-    std::string fen = "8/8/8/8/8/8/4b3/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/8/4b3/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -584,7 +584,7 @@ TEST(castle_test, Disallowed_White_bothsides_ThruCheck1) {
 TEST(castle_test, Disallowed_White_bothsides_ThruCheck2) {
     // FEN: Black Bishop on g4 attacks d1 (path for Queenside).
     Board board;
-    std::string fen = "8/8/8/8/8/4b3/8/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/8/4b3/8/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -608,7 +608,7 @@ TEST(castle_test, Disallowed_White_bothsides_ThruCheck2) {
 TEST(castle_test, allowed_White_bothsides_next2check) {
     // Should be allowed. check is after.
     Board board;
-    std::string fen = "8/8/8/8/4b3/8/8/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/4b3/8/8/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -636,7 +636,7 @@ TEST(castle_test, Disallowed_Black_StartInCheck) {
     // FEN: Black King is in check from the White Rook on e5. Black has Kingside and queenside
     // rights.
     Board board;
-    std::string fen = "r3k2r/8/8/4R3/8/8/8/8 b kq - 0 1";
+    std::string fen = "r3k2r/8/8/4R3/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -661,7 +661,7 @@ TEST(castle_test, Disallowed_Black_StartInCheck) {
 TEST(castle_test, Disallowed_White_ToCheck) {
     // FEN: White King has Kingside rights. Black Bishop on d4 attacks g1. King destination.
     Board board;
-    std::string fen = "8/8/8/8/3b4/8/8/4K2R w K - 0 1";
+    std::string fen = "7k/8/8/8/3b4/8/8/4K2R w K - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -688,7 +688,7 @@ TEST(castle_test, Disallowed_White_ToCheck) {
 TEST(castle_test, Disallowed_White_ThruCheck) {
     // FEN: White King has Kingside rights. Black Bishop on d4 attacks g1. King destination.
     Board board;
-    std::string fen = "8/8/8/8/2b5/8/8/4K2R w K - 0 1";
+    std::string fen = "7k/8/8/8/2b5/8/8/4K2R w K - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -716,7 +716,7 @@ TEST(castle_test, Disallowed_White_ThruCheck) {
 TEST(castle_test, Disallowed_Black_both_ThruCheck1) {
     // FEN: White Bishop on c5 attacks f8.
     Board board;
-    std::string fen = "r3k2r/4B3/8/8/8/8/8/8 b kq - 0 1";
+    std::string fen = "r3k2r/4B3/8/8/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -741,7 +741,7 @@ TEST(castle_test, Disallowed_Black_both_ThruCheck1) {
 TEST(castle_test, Disallowed_Black_both_ThruCheck2) {
     // FEN: White Bishop on c5 attacks f8.
     Board board;
-    std::string fen = "r3k2r/8/4B3/8/8/8/8/8 b kq - 0 1";
+    std::string fen = "r3k2r/8/4B3/8/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -766,7 +766,7 @@ TEST(castle_test, Disallowed_Black_both_ThruCheck2) {
 TEST(castle_test, allowed_Black_both_enemyclose) {
     // FEN: White Bishop on c5 attacks f8.
     Board board;
-    std::string fen = "r3k2r/8/8/4B3/8/8/8/8 b kq - 0 1";
+    std::string fen = "r3k2r/8/8/4B3/8/8/8/7K b kq - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -790,7 +790,7 @@ TEST(castle_test, allowed_Black_both_enemyclose) {
 TEST(castle_test, Disallowed_White_StartInCheck) {
     // FEN: White King is in check from Black Rook on e4.
     Board board;
-    std::string fen = "8/8/8/8/4r3/8/8/R3K2R w KQ - 0 1";
+    std::string fen = "7k/8/8/8/4r3/8/8/R3K2R w KQ - 0 1";
     board.read_fen(fen);
 
     std::array<Move, max_legal_moves> moves_array;
@@ -815,7 +815,7 @@ TEST(castle_test, Disallowed_White_StartInCheck) {
 }
 TEST(castle_test, kingside_white) {
     Board board;
-    std::string fen = "8/8/8/8/8/8/7P/4K2R w K - 0 1";
+    std::string fen = "7k/8/8/8/8/8/7P/4K2R w K - 0 1";
     board.read_fen(fen);
     std::array<Move, max_legal_moves> moves;
     bool king_checked = board.king_checked<true>();

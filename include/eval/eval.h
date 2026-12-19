@@ -1,7 +1,7 @@
 #pragma once
 #include "core/board.h"
 #include "core/move.h"
-#include "eval/hce/parameters.h"
+#include <optional>
 namespace Eval {
 constexpr int MATE_SCORE = 30000;
 
@@ -46,6 +46,6 @@ bool insufficient_mating_material(const Board &board);
 
 template <bool is_white> bool side_cannot_win(const Board &board);
 template <bool is_white> bool can_zugzwang(const Board &board) {
-    return board.occupancy<is_white>() == (board.get_piece_bb<is_white>(pieces::king) | board.get_piece_bb<is_white>(pieces::pawn));
+    return board.occupancy<is_white>() == (board.get_piece_bb<is_white>(PieceType::KING) | board.get_piece_bb<is_white>(PieceType::PAWN));
 }
 } // namespace Eval

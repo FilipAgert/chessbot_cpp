@@ -97,7 +97,7 @@ void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, boo
     Limits limits = {tc, depth, nodes, ponder};
 
     time_manager.stop_and_join();
-    time_manager.init_search(tc, board.get_turn_color() == pieces::white);
+    time_manager.init_search(tc, board.get_turn_color() == Color::WHITE);
     auto run_search = [this, limits = limits]() {
         SearchResult result = searcher->search(board, state_stack, limits);
         time_manager.stop_and_join();
@@ -150,7 +150,7 @@ void Engine::gui_make_move(Move move) {
         throw std::runtime_error("Eval not set!");
     assert(move.is_valid());
     RestoreMoveInfo info;
-    if (board.get_turn_color() == pieces::white)
+    if (board.get_turn_color() == Color::WHITE)
         info = board.do_move_no_flag<true>(move);
     else
         info = board.do_move_no_flag<false>(move);

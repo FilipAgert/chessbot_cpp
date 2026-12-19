@@ -1,31 +1,30 @@
 // board_test.cpp
+#include "color.h"
+#include "coordinate.h"
 #include "core/board.h"
-#include "core/integer_representation.h"
 #include "core/move.h"
 #include "core/notation_interface.h"
+#include "piece.h"
 #include <gtest/gtest.h>
 #include <string>
 
-using namespace pieces;
 TEST(BoardTest, doUndoMove) {
     Board board;
     std::string starting_fen = NotationInterface::starting_FEN();
     board.read_fen(starting_fen);
 
-    Move move;
-    move.source = NotationInterface::idx_from_string("a2");
-    move.target = NotationInterface::idx_from_string("a4");
-    ASSERT_EQ(board.get_turn_color(), white);
+    Move move("a2a4");
+    ASSERT_EQ(board.get_turn_color(), Color::WHITE);
     RestoreMoveInfo info = board.do_move_no_flag<true>(move);
-    ASSERT_TRUE(board.is_square_empty(move.source));
-    ASSERT_FALSE(board.is_square_empty(move.target));
-    Piece p = Piece('P');
-    ASSERT_EQ(board.get_piece_at(move.target), p);
-    ASSERT_EQ(board.get_turn_color(), black);
+    ASSERT_TRUE(board.is_square_empty(move.from()));
+    ASSERT_FALSE(board.is_square_empty(move.to()));
+    Piece p = Piece::WHITE_PAWN;
+    ASSERT_EQ(board.get_piece_at(move.to()), p);
+    ASSERT_EQ(board.get_turn_color(), Color::BLACK);
     board.undo_move<true>(info, move);
-    ASSERT_FALSE(board.is_square_empty(move.source));
-    ASSERT_TRUE(board.is_square_empty(move.target));
-    ASSERT_EQ(board.get_turn_color(), white);
+    ASSERT_FALSE(board.is_square_empty(move.from()));
+    ASSERT_TRUE(board.is_square_empty(move.to()));
+    ASSERT_EQ(board.get_turn_color(), Color::WHITE);
 }
 
 TEST(BoardTest, doUndoMovePromotion) {
@@ -34,22 +33,22 @@ TEST(BoardTest, doUndoMovePromotion) {
     std::string fen = "8/P7/8/8/8/8/8/8 w - - 0 1";
     board.read_fen(fen);
 
-    Move move = Move(NotationInterface::idx_from_string("a7"), NotationInterface::idx_from_string("a8"), Piece('Q'));
+    Move move = Move(Square("a7"), Square("a8"), PieceType::QUEEN);
 
-    ASSERT_EQ(move.flag, moveflag::MOVEFLAG_promote_queen);
+    ASSERT_EQ(move.flag(), Move::MOVEFLAG_promote_queen);
 
-    RestoreMoveInfo info = board.do_move_no_flag<true>(move);
+    RestoreMoveInfo info = board.do_move<true>(move);
 
-    ASSERT_TRUE(board.is_square_empty(move.source));
-    ASSERT_EQ(board.get_piece_at(move.target), Piece('Q'));
-    ASSERT_EQ(board.get_turn_color(), black);
+    ASSERT_TRUE(board.is_square_empty(move.from()));
+    ASSERT_EQ(board.get_piece_at(move.to()), Piece::WHITE_QUEEN);
+    ASSERT_EQ(board.get_turn_color(), Color::BLACK);
 
     board.undo_move<true>(info, move);
 
-    ASSERT_FALSE(board.is_square_empty(move.source));
-    ASSERT_TRUE(board.is_square_empty(move.target));
-    ASSERT_EQ(board.get_piece_at(move.source), Piece('P'));
-    ASSERT_EQ(board.get_turn_color(), white);
+    ASSERT_FALSE(board.is_square_empty(move.from()));
+    ASSERT_TRUE(board.is_square_empty(move.to()));
+    ASSERT_EQ(board.get_piece_at(move.from()), Piece::WHITE_PAWN);
+    ASSERT_EQ(board.get_turn_color(), Color::WHITE);
 }
 TEST(BoardTest, doUndoMoveCapture) {
     Board original;
@@ -59,26 +58,24 @@ TEST(BoardTest, doUndoMoveCapture) {
     modified.read_fen(fen);
     original.read_fen(fen);
 
-    Move move;
-    move.source = NotationInterface::idx_from_string("e4");
-    move.target = NotationInterface::idx_from_string("d5");
+    Move move("e4d5");
 
-    Piece captured = modified.get_piece_at(move.target);
+    Piece captured = modified.get_piece_at(move.to());
     RestoreMoveInfo info = modified.do_move_no_flag<true>(move);
 
-    ASSERT_EQ(modified.get_piece_at(move.target), Piece('P'));
-    ASSERT_TRUE(modified.is_square_empty(move.source));
-    ASSERT_EQ(modified.get_turn_color(), black);
-    ASSERT_FALSE(modified.get_en_passant());
+    ASSERT_EQ(modified.get_piece_at(move.to()), Piece::WHITE_PAWN);
+    ASSERT_TRUE(modified.is_square_empty(move.from()));
+    ASSERT_EQ(modified.get_turn_color(), Color::BLACK);
+    ASSERT_FALSE(modified.is_en_passant());
 
     modified.undo_move<true>(info, move);
-    ASSERT_FALSE(modified.get_en_passant());
+    ASSERT_FALSE(modified.is_en_passant());
 
-    ASSERT_EQ(modified.get_piece_at(move.source), Piece('P'));
-    ASSERT_EQ(modified.get_piece_at(move.target), captured);
-    ASSERT_EQ(modified.get_turn_color(), white);
+    ASSERT_EQ(modified.get_piece_at(move.from()), Piece::WHITE_PAWN);
+    ASSERT_EQ(modified.get_piece_at(move.to()), captured);
+    ASSERT_EQ(modified.get_turn_color(), Color::WHITE);
     ASSERT_EQ((int)modified.get_num_pieces(), (int)original.get_num_pieces());
-    ASSERT_EQ(modified.get_en_passant(), original.get_en_passant());
+    ASSERT_EQ(modified.is_en_passant(), original.is_en_passant());
     ASSERT_EQ(modified.get_en_passant_square(), original.get_en_passant_square());
     ASSERT_EQ(modified, original);
 }
@@ -107,12 +104,8 @@ TEST(BoardTest, doUndoMoveEnPassant) {
     original.read_fen(fen);
     modified.read_fen(fen);
 
-    Move m1, m2;
-
-    m1 = Move("e7e5");
-    m2 = Move("d5e6");
-    m1.flag = moveflag::MOVEFLAG_pawn_double_push;
-    m2.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    Move m1(Square::E7, Square::E5, Move::MOVEFLAG_pawn_double_push);
+    Move m2(Square::D5, Square::E6, Move::MOVEFLAG_pawn_ep_capture);
     RestoreMoveInfo info1 = modified.do_move<false>(m1);
     RestoreMoveInfo info2 = modified.do_move<true>(m2);
     ASSERT_EQ(modified.get_num_pieces(), 3);
@@ -121,7 +114,7 @@ TEST(BoardTest, doUndoMoveEnPassant) {
     ASSERT_EQ(modified.get_turn_color(), original.get_turn_color());
     ASSERT_EQ(modified.get_castling(), original.get_castling());
     ASSERT_EQ(modified.get_num_pieces(), 4);
-    ASSERT_EQ(modified.get_en_passant(), original.get_en_passant());
+    ASSERT_EQ(modified.is_en_passant(), original.is_en_passant());
     ASSERT_EQ(modified.get_castling(), original.get_castling());
     ASSERT_EQ(modified, original);
 }
@@ -130,24 +123,21 @@ TEST(BoardTest, doUndoMoveEnPassantFEN) {
     // White pawn on e5, black pawn on d7 ready for d5 enabling e.p.
     std::string fen = "8/8/8/3pP3/8/8/8/8 w - d6 0 1";
     board.read_fen(fen);
-    Move ep_move;
-    ep_move.source = NotationInterface::idx_from_string("e5");
-    ep_move.target = NotationInterface::idx_from_string("d6");
-    ep_move.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    Move ep_move(Square::E5, Square::D6, Move::MOVEFLAG_pawn_ep_capture);
 
     RestoreMoveInfo info = board.do_move<true>(ep_move);
 
-    ASSERT_TRUE(board.is_square_empty(NotationInterface::idx_from_string("e5")));
-    ASSERT_EQ(board.get_piece_at(NotationInterface::idx_from_string("d6")), Piece('P'));
-    ASSERT_TRUE(board.is_square_empty(NotationInterface::idx_from_string("d5")));
-    ASSERT_EQ(board.get_turn_color(), black);
+    ASSERT_TRUE(board.is_square_empty(Square::E5));
+    ASSERT_EQ(board.get_piece_at(Square::D6), Piece::WHITE_PAWN);
+    ASSERT_TRUE(board.is_square_empty(Square::D5));
+    ASSERT_EQ(board.get_turn_color(), Color::BLACK);
 
     board.undo_move<true>(info, ep_move);
 
-    ASSERT_FALSE(board.is_square_empty(NotationInterface::idx_from_string("e5")));
-    ASSERT_EQ(board.get_piece_at(NotationInterface::idx_from_string("d5")), Piece('p'));
-    ASSERT_TRUE(board.is_square_empty(NotationInterface::idx_from_string("d6")));
-    ASSERT_EQ(board.get_turn_color(), white);
+    ASSERT_FALSE(board.is_square_empty(Square("e5")));
+    ASSERT_EQ(board.get_piece_at(Square("d5")), Piece::BLACK_PAWN);
+    ASSERT_TRUE(board.is_square_empty(Square("d6")));
+    ASSERT_EQ(board.get_turn_color(), Color::WHITE);
 }
 TEST(BoardTest, chainedMovesUndoEquality) {
     Board original;
@@ -158,16 +148,9 @@ TEST(BoardTest, chainedMovesUndoEquality) {
     modified.read_fen(fen);
 
     // Moves: 1. e2e4, 1... e7e5, 2. g1f3
-    Move m1, m2, m3;
-
-    m1.source = NotationInterface::idx_from_string("e2");
-    m1.target = NotationInterface::idx_from_string("e4");
-
-    m2.source = NotationInterface::idx_from_string("e7");
-    m2.target = NotationInterface::idx_from_string("e5");
-
-    m3.source = NotationInterface::idx_from_string("g1");
-    m3.target = NotationInterface::idx_from_string("f3");
+    Move m1(Square::E2, Square::E4);
+    Move m2(Square::E7, Square::E5);
+    Move m3(Square::G1, Square::F3);
 
     auto info1 = modified.do_move_no_flag<true>(m1);
     auto info2 = modified.do_move_no_flag<false>(m2);
@@ -215,16 +198,12 @@ TEST(BoardTest, chainedMovesCapturePromotionUndoEquality) {
     modified.read_fen(fen);
 
     Move m1, m2, m3, m4, m5, m6;
-
-    m1 = Move("e7e5");
-    m1.flag = moveflag::MOVEFLAG_pawn_double_push;
-    m2 = Move("d5e6");
-    m2.flag = moveflag::MOVEFLAG_pawn_ep_capture;
+    m1 = Move(Square::E7, Square::E5, Move::MOVEFLAG_pawn_double_push);
+    m2 = Move(Square::D5, Square::E6, Move::MOVEFLAG_pawn_ep_capture);
     m3 = Move("g7f6");
     m4 = Move("e6e7");
     m5 = Move("f6f7");
-    m6 = Move("e7e8Q");
-    m6.flag = moveflag::MOVEFLAG_promote_queen;
+    m6 = Move(Square::E7, Square::E8, Move::MOVEFLAG_promote_queen);
 
     auto info1 = modified.do_move<false>(m1);
     auto info2 = modified.do_move<true>(m2);
@@ -253,20 +232,17 @@ TEST(BoardTest, enPassantSquare) {
     std::string starting_fen = NotationInterface::starting_FEN();
     board.read_fen(starting_fen);
 
-    Move move;
-    move.source = NotationInterface::idx_from_string("a2");
-    move.target = NotationInterface::idx_from_string("a4");
+    Move move("a2a4");
     (void)board.do_move_no_flag<true>(move);
-    ASSERT_EQ(board.get_en_passant_square(), NotationInterface::idx_from_string("a3"));
-    ASSERT_TRUE(board.get_en_passant());
+    ASSERT_EQ(board.get_en_passant_square(), Square("a3"));
+    ASSERT_TRUE(board.is_en_passant());
 
-    move.source = NotationInterface::idx_from_string("a7");
-    move.target = NotationInterface::idx_from_string("a5");
+    move = Move("a7a5");
     (void)board.do_move_no_flag<false>(move);
-    ASSERT_TRUE(board.get_en_passant());
-    ASSERT_EQ(board.get_en_passant_square(), NotationInterface::idx_from_string("a6"));
+    ASSERT_TRUE(board.is_en_passant());
+    ASSERT_EQ(board.get_en_passant_square(), Square("a6"));
 
-    move = Move("b7b6");
+    move = Move("b2b3");
     (void)board.do_move_no_flag<true>(move);
-    ASSERT_FALSE(board.get_en_passant());
+    ASSERT_FALSE(board.is_en_passant());
 }

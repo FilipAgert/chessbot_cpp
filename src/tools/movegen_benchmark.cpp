@@ -20,7 +20,7 @@ int MovegenBenchmark::gen_num_moves(std::string FEN, int depth, int print_depth,
     return gen_num_moves(board, depth, print_depth, eval);
 }
 int MovegenBenchmark::gen_num_moves(Board state, int depth, int print_depth, std::optional<std::reference_wrapper<Eval::Eval>> eval) {
-    bool is_white = state.get_turn_color() == pieces::white;
+    bool is_white = state.get_turn_color() == Color::WHITE;
     if (is_white)
         return recurse_moves<true>(state, print_depth, 1, depth, eval);
     else

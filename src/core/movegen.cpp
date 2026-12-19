@@ -1,10 +1,12 @@
 // Copyright 2025 Filip Agert
 #include "core/movegen.h"
+#include "color.h"
+#include "coordinate.h"
 using namespace dirs;
 using namespace masks;
 namespace magic {
-std::array<uint64_t, max_size> compute_atk_bbs(std::array<uint64_t, max_size> occ_vars, int sq, bool rook, bool xray) {
-    int m = rook ? rook_num_occ_bits[sq] : bishop_num_occ_bits[sq];
+std::array<uint64_t, max_size> compute_atk_bbs(std::array<uint64_t, max_size> occ_vars, Square sq, bool rook, bool xray) {
+    int m = rook ? rook_num_occ_bits[sq.square] : bishop_num_occ_bits[sq.square];
     int num = 1 << m; // number of occ boards to generate.
     std::array<uint64_t, max_size> atk_bbs;
     for (int n = 0; n < num; n++) {
@@ -43,12 +45,12 @@ std::array<uint64_t, max_size> gen_occ_variation(uint64_t occ_mask, int m) {
 
 alignas(64) const std::array<uint64_t, rook_magic_table_sz> rook_magic_bitboards = [] { // precompute the magic bitboards;
     std::array<uint64_t, rook_magic_table_sz> rook_magic_bbs;
-    for (int sq = 0; sq < 64; sq++) {
+    for (Square sq : ALL_SQUARES) {
         std::array<uint64_t, max_size> occ, atk;
         uint64_t occmask = occupancy_bits_rook(sq);
-        occ = gen_occ_variation(occmask, rook_num_occ_bits[sq]);
+        occ = gen_occ_variation(occmask, rook_num_occ_bits[sq.square]);
         atk = compute_atk_bbs(occ, sq, true, false);
-        int nvars = 1 << rook_num_occ_bits[sq];
+        int nvars = 1 << rook_num_occ_bits[sq.square];
 
         for (int i = 0; i < nvars; i++) {
             int idx = get_rook_magic_idx(sq, occ[i]);
@@ -59,12 +61,12 @@ alignas(64) const std::array<uint64_t, rook_magic_table_sz> rook_magic_bitboards
 }();
 alignas(64) const std::array<uint64_t, bishop_magic_table_sz> bishop_magic_bitboards = [] { // precompute the magic bitboards;
     std::array<uint64_t, bishop_magic_table_sz> bishop_magic_bbs;
-    for (int sq = 0; sq < 64; sq++) {
+    for (Square sq : ALL_SQUARES) {
         std::array<uint64_t, max_size> occ, atk;
         uint64_t occmask = occupancy_bits_bishop(sq);
-        occ = gen_occ_variation(occmask, bishop_num_occ_bits[sq]);
+        occ = gen_occ_variation(occmask, bishop_num_occ_bits[sq.square]);
         atk = compute_atk_bbs(occ, sq, false, false);
-        int nvars = 1 << bishop_num_occ_bits[sq];
+        int nvars = 1 << bishop_num_occ_bits[sq.square];
 
         for (int i = 0; i < nvars; i++) {
             int idx = get_bishop_magic_idx(sq, occ[i]);
@@ -85,38 +87,38 @@ extern const std::array<std::array<BB, 64>, 2> pawn_attack_lookup = []() {
     }
     return arr;
 }();
-uint64_t king_moves(const uint8_t king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
-                    const uint8_t turn_color) {
-    uint64_t king_bb = BitBoard::one_high(king_loc);
+uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
+                    const Color turn_color) {
+    uint64_t king_bb = king_loc.bitboard();
     return (king_castle_moves(king_bb, all_bb, enemy_atk_bb, castle, turn_color) | (king_atk(king_loc))) & (~(friendly_bb | enemy_atk_bb));
 }
 
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const uint8_t turn_color) {
+uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color) {
     // Castle flag is 0bxxxx
     //                  qkQK. First, check if our side can castle.
-    const uint8_t castle_flag = 0b0011 * (turn_color == pieces::white) + 0b1100 * (turn_color == pieces::black);
+    const uint8_t castle_flag = 0b0011 * (turn_color == Color::WHITE) + 0b1100 * (turn_color == Color::BLACK);
     if ((castle_flag & castle) == 0)
         return 0;
     const uint8_t kingside = 0b0101;
     const uint8_t queenside = 0b1010;
     const uint64_t kingside_atk_board = // No pieces may attack these positions
-        0b0111000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001110000 * (turn_color == pieces::white);
+        0b0111000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001110000 * (turn_color == Color::WHITE);
     const uint64_t kingside_move_board = // No pieces may block these positions
-        0b0110000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001100000 * (turn_color == pieces::white);
+        0b0110000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001100000 * (turn_color == Color::WHITE);
     const uint64_t queenside_move_board = // No pieces may block these positions
-        0b0000111000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000001110 * (turn_color == pieces::white);
+        0b0000111000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000001110 * (turn_color == Color::WHITE);
     const uint64_t queenside_atk_board = // No pieces may atk these positions
-        0b0001110000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000011100 * (turn_color == pieces::white);
+        0b0001110000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000011100 * (turn_color == Color::WHITE);
     const uint64_t kingside_to = // Where king moves kingside
-        0b0100000000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000001000000 * (turn_color == pieces::white);
+        0b0100000000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000001000000 * (turn_color == Color::WHITE);
     const uint64_t queenside_to = // Where king moves queenside
-        0b0000010000000000000000000000000000000000000000000000000000000000 * (turn_color == pieces::black) +
-        0b0000000000000000000000000000000000000000000000000000000000000100 * (turn_color == pieces::white);
+        0b0000010000000000000000000000000000000000000000000000000000000000 * (turn_color == Color::BLACK) +
+        0b0000000000000000000000000000000000000000000000000000000000000100 * (turn_color == Color::WHITE);
     // Now we know we can castle. Get castle moves as branchless execution
 
     uint64_t castle_moves =

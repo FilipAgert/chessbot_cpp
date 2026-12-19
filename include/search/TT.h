@@ -3,12 +3,14 @@
 #define TABLES_H
 
 #include "core/board.h"
+#include "core/coordinate.h"
 #include "core/integer_representation.h"
 #include "core/zobrist.h"
 #include "search/state_history.h"
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 struct TranspositionEntry {
@@ -25,13 +27,13 @@ struct TranspositionEntry {
     uint16_t age = 0; // what age
     // 1 = an upper bound.
     // same or shallower.
-    inline bool is_valid_move() const { return (bestmove.source != bestmove.target); }
+    inline bool is_valid_move() const { return (bestmove.from() != bestmove.to()); }
 
     bool is_exact() const { return nodetype == SearchNodeType::exact; }
     bool is_lb() const { return nodetype == SearchNodeType::lb; }
     bool is_ub() const { return nodetype == SearchNodeType::ub; }
 };
-constexpr TranspositionEntry nullentry = {0, SearchNodeType::invalid, 0, 0, Move(0, 0), 0}; // transposition_entry{0, Move(0, 0), 0, 4, 0};
+constexpr TranspositionEntry nullentry = {0, SearchNodeType::invalid, 0, 0, Move(Square::A1, Square::A1), 0}; // transposition_entry{0, Move(0, 0), 0, 4, 0};
 
 struct alignas(32) TranspositionBucket {
     TranspositionEntry depth_pref;

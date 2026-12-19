@@ -139,7 +139,7 @@ class BinpackLoader {
                 continue;
 
             Board board(fen_str);
-            const bool white_stm = (board.get_turn_color() == pieces::white);
+            const bool white_stm = (board.get_turn_color() == Color::WHITE);
             const int score = entry.score * (white_stm ? 1 : -1);
             const int outcome = entry.result;
 

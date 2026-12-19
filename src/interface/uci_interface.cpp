@@ -442,7 +442,7 @@ void UCIInterface::process_d_command() {
 
     if (eval) {
         int evaluation = eval.value().get().evaluate(board);
-        evaluation *= board.get_turn_color() == pieces::white ? 1 : -1;
+        evaluation *= board.get_turn_color() == Color::WHITE ? 1 : -1;
         UCIInterface::uci_response("Board evaluation (0 depth): " + std::to_string(evaluation));
     }
 }
