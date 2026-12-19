@@ -224,8 +224,9 @@ struct alignas(64) Board {
         }();
         const PieceType moved = (known_moved != PieceType::NONE) ? known_moved : get_piece_at(move.from()).type();
 
-        RestoreMoveInfo info = {ply_moves, en_passant_square, castleinfo, captured};
         Square old_ep = en_passant_square;
+        uint8_t old_ply = ply_moves;
+        uint8_t old_castleinfo = castleinfo;
         en_passant_square = Square::A1;
         assert(turn_color == (white_to_move ? Color::WHITE : Color::BLACK));
         change_turn(); // Changes turn color from white <-> black.
@@ -293,8 +294,7 @@ struct alignas(64) Board {
                 add_piece<white_to_move>(ptype, move.to());
             }
         }
-        info.delta = make_hash_delta<white_to_move, flag>(move, old_ep, info.castleinfo, moved, captured);
-        return info;
+        return {old_ply, en_passant_square, old_castleinfo, captured, make_hash_delta<white_to_move, flag>(move, old_ep, old_castleinfo, moved, captured)};
     }
 
     template <bool white_to_move, PieceType moved, Move::Flag flag> constexpr inline Square get_castle_from_sq() const {
