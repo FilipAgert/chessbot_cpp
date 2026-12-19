@@ -294,7 +294,7 @@ struct alignas(64) Board {
                 add_piece<white_to_move>(ptype, move.to());
             }
         }
-        return {old_ply, en_passant_square, old_castleinfo, captured, make_hash_delta<white_to_move, flag>(move, old_ep, old_castleinfo, moved, captured)};
+        return {old_ply, old_ep, old_castleinfo, captured, make_hash_delta<white_to_move, flag>(move, old_ep, old_castleinfo, moved, captured)};
     }
 
     template <bool white_to_move, PieceType moved, Move::Flag flag> constexpr inline Square get_castle_from_sq() const {
