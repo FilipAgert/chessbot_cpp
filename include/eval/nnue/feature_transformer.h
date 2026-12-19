@@ -81,7 +81,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         reader.read_matrix("WEIGHTS", weights, scale);
     }
 
-    void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
+    void update(Accumulator &acc_new, const KeyDelta kd) const { apply_delta(acc_new.output, kd); }
 
     /**
      * @brief Prefetches the weight rows touched by this move so the later update() hits cache.
@@ -104,19 +104,18 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
     }
 
   private:
-    template <typename DstVec, typename SrcVec> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
+    template <typename DstVec> void apply_delta(DstVec &dst, const KeyDelta kd) const {
         const auto row = [&](const int16_t key) { return weights.row(key).template cast<ScalarAcc>().transpose(); };
         const auto &s = kd.sub;
         const auto &a = kd.add;
 
         if (kd.nsub == 1 && kd.nadd == 1) [[likely]] {
-            dst = src - row(s[0]) + row(a[0]); // quiet move / promotion
+            dst = -row(s[0]) + row(a[0]); // quiet move / promotion
         } else if (kd.nsub == 2 && kd.nadd == 1) {
-            dst = src - row(s[0]) - row(s[1]) + row(a[0]); // capture
+            dst = -row(s[0]) - row(s[1]) + row(a[0]); // capture
         } else if (kd.nsub == 2 && kd.nadd == 2) {
-            dst = src - row(s[0]) - row(s[1]) + row(a[0]) + row(a[1]); // castling
+            dst = -row(s[0]) - row(s[1]) + row(a[0]) + row(a[1]); // castling
         } else [[unlikely]] {
-            dst = src; // null move
         }
     }
 };
