@@ -218,12 +218,6 @@ class Searcher {
     bool is_draw(int ply, bool in_quiesence);
     template <bool can_cutoff> TTProbeResult probe_tt(uint64_t hash, int depth, int ply, int &alpha, int &beta);
 
-    /**
-     * @brief Gets total nodes (ab + qsearch)
-     *
-     * @return long
-     */
-    long total_nodes() const;
     // definitions
     static constexpr int REDUCTION_DEPTH_CAP = 64;
 
