@@ -307,10 +307,6 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             // losing mate search enteres quiesence!
         }
     }
-    if (!is_pv) {
-        stats.nodes_search++;
-        stats.nodes_evaluated++;
-    }
     long node_count = stats.nodes_evaluated;
 
     if (is_draw(ply, false)) {
@@ -402,7 +398,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
                     break;
                 i++;
                 MoveOrder::PickedMove moveres = picked->second;
-
+                stats.nodes_search++;
                 make_move<is_white>(moveres.move, ply);
                 std::pair<int, Bound> res =
                     search<!is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - settings.mc_r, ply + 1, -beta, -(beta - 1), num_extensions);
@@ -425,6 +421,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     while (auto picked = picker.template next<true>()) {
         const auto [i, moveres] = *picked;
         bool move_quiet = board.is_move_quiet(moveres.move);
+        stats.nodes_search++;
         make_move<is_white>(moveres.move, ply);
         bool enemy_king_checked = board.king_checked<!is_white>();
 
@@ -568,8 +565,6 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     if (should_abort()) {
         return {0, Bound::Timeout};
     }
-    stats.nodes_qsearch++;
-    stats.nodes_evaluated++;
     if (is_draw(ply, true))
         return {0, Bound::Exact};
     if (ply >= MAX_PLY - 1) {
@@ -628,7 +623,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
                 continue;
         }
         // end delta pruning
-
+        stats.nodes_qsearch++;
         make_move<is_white>(moveres.move, ply);
         std::pair<int, Bound> res = qsearch<!is_white, is_mate_search>(ply + 1, -beta, -alpha);
         int eval = -res.first;
@@ -669,6 +664,9 @@ template <bool is_white> void Searcher::make_move(Move move, int ply) {
     entry.move = std::move(move);
     entry.move_info = std::move(info);
     state_stack.push({hash, board.get_num_pieces()});
+
+    // statistics:
+    stats.nodes_evaluated++;
     assert(state_stack.top().hash == hasher.hash_board(board));
 }
 
