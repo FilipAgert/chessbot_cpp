@@ -18,7 +18,6 @@ using namespace movegen;
 using namespace dirs;
 using namespace masks;
 using namespace magic;
-#define idx_from_string NotationInterface::idx_from_string
 TEST(magic_test, rookmagic) {
 
     for (Square i : ALL_SQUARES) {
