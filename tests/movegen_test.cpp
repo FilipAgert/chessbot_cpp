@@ -271,15 +271,15 @@ TEST(Movegentest, two_deep) {
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 40. Actual found moves is" << num_moves;
 }
 TEST(bbgentest, white_pawns) {
-    uint64_t w_pawn_bb = BitBoard::one_high(idx_from_string("a2"));
-    uint64_t expected = BitBoard::one_high(idx_from_string("a3")) | BitBoard::one_high(idx_from_string("a4"));
+    uint64_t w_pawn_bb = Square("a2").bitboard();
+    uint64_t expected = Square("a3").bitboard() | Square("a4").bitboard();
     uint64_t actual = movegen::pawn_moves<true>(w_pawn_bb, w_pawn_bb, 0, 0);
 
     ASSERT_EQ(expected, actual) << BitBoard::to_string_bb(actual) << " " << BitBoard::to_string_bb(expected) << "\n";
 }
 TEST(bbgentest, black_pawns) {
-    uint64_t b_pawn_bb = BitBoard::one_high(idx_from_string("a7"));
-    uint64_t expected = BitBoard::one_high(idx_from_string("a6")) | BitBoard::one_high(idx_from_string("a5"));
+    uint64_t b_pawn_bb = Square("a7").bitboard();
+    uint64_t expected = Square("a6").bitboard() | Square("a5").bitboard();
 
     uint64_t actual = movegen::pawn_moves<false>(b_pawn_bb, b_pawn_bb, 0, 0);
     ASSERT_EQ(expected, actual) << BitBoard::to_string_bb(actual) << " " << BitBoard::to_string_bb(expected) << "\n";
