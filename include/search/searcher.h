@@ -10,6 +10,7 @@
 #include "search/info.h"
 #include "search/moveorder.h"
 #include "search/state_history.h"
+#include "search/types.h"
 
 #include "search/parameters.h"
 #include "search/time_manager.h"
@@ -93,7 +94,7 @@ class Searcher {
     // Search methods
     template <bool is_white> SearchResult iterative_deepening(const Limits &limits);
 
-    template <bool is_white> std::pair<int, SearchNodeType> aspiration_search(int preveval, int depth);
+    template <bool is_white> std::pair<int, Bound> aspiration_search(int preveval, int depth);
     /**
      * @brief Alpha beta pruning. This is quite complicated. alpha is the maximal guaranteed score
      * that the maximising player (white) can achive. Beta is the minimum guaranteed score that the
@@ -110,7 +111,7 @@ class Searcher {
      * @return Pair of the eval and bound type.
      */
     template <bool is_root, bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
-    std::pair<int, SearchNodeType> search(int depth, int ply, int alpha, int beta, int num_extensions);
+    std::pair<int, Bound> search(int depth, int ply, int alpha, int beta, int num_extensions);
     /**
      * @brief Quiesence search. Only evaluates captures
      * @param [in] ply - Number of ply moves deep. 0 is root node and counting up.
@@ -118,7 +119,7 @@ class Searcher {
      * @param[in] beta Minimum guaranteeds core of minimising player
      * @return Score of current state.
      */
-    template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> qsearch(int ply, int alpha, int beta);
+    template <bool is_white, bool is_mate_search> std::pair<int, Bound> qsearch(int ply, int alpha, int beta);
 
     template <bool is_white> void make_nullmove();
     template <bool is_white> void make_move(Move move);

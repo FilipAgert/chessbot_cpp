@@ -137,7 +137,7 @@ TEST(TransTest, optionalReturn) {
     uint64_t hash = hasher.hash_board(state);
     std::unique_ptr<TranspositionTable> tab = std::make_unique<TranspositionTable>(TT_SIZE_MB);
     ASSERT_FALSE(tab->get(hash));
-    tab->store(hash, Move{Square::C1, Square::C2}, 0, SearchNodeType::exact, 0);
+    tab->store(hash, Move{Square::C1, Square::C2}, 0, Bound::Exact, 0);
     ASSERT_TRUE(tab->get(hash));
 }
 TEST(TransTest, preservesMoveFromAlwaysReplaceSlot) {
@@ -146,9 +146,9 @@ TEST(TransTest, preservesMoveFromAlwaysReplaceSlot) {
     constexpr uint64_t hash_b = 0x4000000000000000ULL;
     const Move saved_move{Square::B1, Square::C1};
 
-    tab.store(hash_a, saved_move, 0, SearchNodeType::exact, 1);
-    tab.store(hash_b, Move{Square::C1, Square::D1}, 0, SearchNodeType::exact, 10);
-    tab.store(hash_a, Move{}, 0, SearchNodeType::exact, 11);
+    tab.store(hash_a, saved_move, 0, Bound::Exact, 1);
+    tab.store(hash_b, Move{Square::C1, Square::D1}, 0, Bound::Exact, 10);
+    tab.store(hash_a, Move{}, 0, Bound::Exact, 11);
 
     const auto entry = tab.get(hash_a);
     ASSERT_TRUE(entry);

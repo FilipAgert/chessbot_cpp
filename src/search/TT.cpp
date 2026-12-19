@@ -45,10 +45,10 @@ std::optional<TranspositionEntry> TranspositionTable::get(uint64_t hash) {
     TranspositionBucket &curr = arr[key];
     std::optional<TranspositionEntry> maybe;
     uint64_t shifted = hash >> TranspositionEntry::shift_hash;
-    if (curr.depth_pref.nodetype != SearchNodeType::invalid && curr.depth_pref.hash == shifted) {
+    if (curr.depth_pref.nodetype != Bound::Invalid && curr.depth_pref.hash == shifted) {
         hits++;
         maybe = std::make_optional(curr.depth_pref);
-    } else if (curr.always_replace.hash == shifted && curr.always_replace.nodetype != SearchNodeType::invalid) {
+    } else if (curr.always_replace.hash == shifted && curr.always_replace.nodetype != Bound::Invalid) {
         hits++;
         maybe = std::make_optional(curr.always_replace);
     } else {
@@ -104,7 +104,7 @@ int TranspositionTable::load_factor() const { return writes > 0 ? (overwrites * 
 void TranspositionTable::clear() {
     std::memset(arr, 0, arr_bytes);
     // std::fill(arr.begin(), arr.end(),
-    //           TranspositionBucket{TranspositionEntry{0, SearchNodeType::invalid, 0, 0, Move()}, TranspositionEntry{0, SearchNodeType::invalid, 0, 0,
+    //           TranspositionBucket{TranspositionEntry{0, Bound::Invalid, 0, 0, Move()}, TranspositionEntry{0, Bound::Invalid, 0, 0,
     //           Move()}});
     writes = 0;
     overwrites = 0;
@@ -114,15 +114,15 @@ void TranspositionTable::clear() {
     age = 0;
 }
 
-void TranspositionTable::store(uint64_t hash, Move bestmove, int eval, SearchNodeType nodetype, uint8_t depth) {
+void TranspositionTable::store(uint64_t hash, Move bestmove, int eval, Bound nodetype, uint8_t depth) {
     uint64_t h = (hash >> TranspositionEntry::shift_hash);
     size_t key = get_key(hash);
     writes++;
     TranspositionBucket &bucket = arr[key];
     TranspositionEntry &dp = bucket.depth_pref;
     TranspositionEntry &ar = bucket.always_replace;
-    bool dp_valid = dp.nodetype != SearchNodeType::invalid;
-    bool ar_valid = ar.nodetype != SearchNodeType::invalid;
+    bool dp_valid = dp.nodetype != Bound::Invalid;
+    bool ar_valid = ar.nodetype != Bound::Invalid;
     // 1. Fill up buckets (Do not if same hash on both)
     // cases:
     // depth empty,  2 empty
@@ -152,7 +152,7 @@ void TranspositionTable::store(uint64_t hash, Move bestmove, int eval, SearchNod
             ar = dp;
             // move into always replace slot.
         } else if (ar_valid && ar.hash == h) {
-            ar.nodetype = SearchNodeType::invalid;
+            ar.nodetype = Bound::Invalid;
             // invalidate.
         }
 
