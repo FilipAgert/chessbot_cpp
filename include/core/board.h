@@ -568,10 +568,10 @@ struct alignas(64) Board {
             // Compute pins
             BB enemy_rooks = get_piece_bb<!is_white>(pieces::rook) | get_piece_bb<!is_white>(pieces::queen);
             BB enemy_bishops = get_piece_bb<!is_white>(pieces::bishop) | get_piece_bb<!is_white>(pieces::queen);
-            BB pinning_rooks = 0, rook_pinmask = 0, bishop_pinmask = 0, pinning_bishops = 0;
+            BB rook_pinmask = 0, bishop_pinmask = 0;
             if (enemy_rooks) {
                 BB rook_xraymask = magic::get_rook_xray_atk_bb(kingsq, occ);
-                pinning_rooks = enemy_rooks & rook_xraymask;
+                BB pinning_rooks = enemy_rooks & rook_xraymask;
                 BB pinrooktemp = pinning_rooks;
                 BitLoop(pinrooktemp) {
                     uint8_t pinnerloc = BitBoard::lsb(pinrooktemp);
