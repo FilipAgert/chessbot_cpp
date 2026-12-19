@@ -70,7 +70,6 @@ class NNUEval : public Eval {
             // start at p + 1 since ply p is comptued.
             for (p++; p <= acc_stack.top_idx; p++, is_white = !is_white) {
                 // copy weights from last acc
-                acc_stack[p].accumulator = acc_stack[p - 1].accumulator;
                 nnue.feature_transformer.update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].key_delta);
                 acc_stack[p].computed = true;
             }
