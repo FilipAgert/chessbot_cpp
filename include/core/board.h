@@ -9,6 +9,7 @@
 #include "core/move.h"
 #include "core/movegen.h"
 #include "core/piece.h"
+#include "core/types.h"
 #include "utils/attribute.h"
 #include "utils/constants.h"
 #include <array>
@@ -520,23 +521,23 @@ struct alignas(64) Board {
      */
     template <SearchType stype, bool is_white> size_t get_moves(std::span<Move> moves, bool in_check) {
         if (!in_check) {
-            return get_moves<stype, no_check, is_white>(moves, 0);
+            return get_moves<stype, CheckType::Nocheck, is_white>(moves, 0);
         } else {
             BB king_attackers = king_checkers<is_white>();
             if (BitBoard::bb_onebit(king_attackers)) {
                 if (king_attackers &
                     (get_piece_bb<!is_white>(PieceType::BISHOP) | get_piece_bb<!is_white>(PieceType::ROOK) | get_piece_bb<!is_white>(PieceType::QUEEN))) {
-                    return get_moves<stype, slider_check, is_white>(moves, king_attackers);
+                    return get_moves<stype, CheckType::SliderCheck, is_white>(moves, king_attackers);
                 } else {
-                    return get_moves<stype, single_check, is_white>(moves, king_attackers);
+                    return get_moves<stype, CheckType::SingleCheck, is_white>(moves, king_attackers);
                 }
             } else {
-                return get_moves<stype, double_check, is_white>(moves, king_attackers);
+                return get_moves<stype, CheckType::DoubleCheck, is_white>(moves, king_attackers);
             }
         }
     }
 
-    template <SearchType stype, check_type ctype, bool is_white> size_t get_moves(std::span<Move> moves, BB king_attackers) {
+    template <SearchType stype, CheckType ctype, bool is_white> size_t get_moves(std::span<Move> moves, BB king_attackers) {
 
         Square kingsq = Square(BitBoard::lsb(get_piece_bb<is_white>(PieceType::KING)));
         Color color = is_white ? Color::WHITE : Color::BLACK;
@@ -553,7 +554,7 @@ struct alignas(64) Board {
         }
         add_moves<is_white, PieceType::KING, stype>(moves, num_moves, to_squares, kingsq);
         // No need to test for move legality.
-        if constexpr (ctype.two_checks) {
+        if constexpr (ctype == CheckType::DoubleCheck) {
             return num_moves;
         } else { // In case of check, valid moves are: Move king, block the checker if a ray piece, or capture the piece.
             BB occ = friendly_bb | enemy_bb;
@@ -585,7 +586,7 @@ struct alignas(64) Board {
                 uint8_t pinnerloc = BitBoard::lsb(pinbishoptemp);
                 bishop_pinmask |= rect_lookup[kingsq.square][pinnerloc];
             }
-            pininfo pi = {kingsq, rook_pinmask, bishop_pinmask, pinning_rooks, pinning_bishops};
+            PinInfo pi = {kingsq, rook_pinmask, bishop_pinmask, pinning_rooks, pinning_bishops};
 
             // Compute checks
 
@@ -845,14 +846,14 @@ struct alignas(64) Board {
      * @param[in] castleinfo int containing info about a castle
      * @param[in] turn_color color of player
      */
-    template <PieceType ptype, SearchType stype, check_type ctype, bool is_white>
-    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const pininfo pi,
+    template <PieceType ptype, SearchType stype, CheckType ctype, bool is_white>
+    void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const PinInfo pi,
                            const uint64_t ep_bb, const BB king_attacker) {
         BB checker_mask = ~0;
         const std::array<BB, 64> &rect_lookup_k = rect_lookup[pi.kingloc.square];
-        if constexpr (ctype.slider_check) {
+        if constexpr (ctype == CheckType::SliderCheck) {
             checker_mask = rect_lookup_k[BitBoard::lsb(king_attacker)]; // Allowed to go in between, or to capture
-        } else if constexpr (ctype.one_check) {
+        } else if constexpr (ctype == CheckType::SingleCheck) {
             checker_mask = king_attacker; // allowed to capture.
             //
             // Special case: the king attacker might be a pawn which can be captured en_passant.
@@ -895,7 +896,7 @@ struct alignas(64) Board {
             uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
             to_sqs &= pin_mask;
 
-            if constexpr (ctype.one_check || ctype.slider_check) {
+            if constexpr (ctype == CheckType::SingleCheck || ctype == CheckType::SliderCheck) {
                 to_sqs &= checker_mask;
             }
             add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
