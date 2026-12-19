@@ -600,23 +600,48 @@ struct alignas(64) Board {
                 checker_mask = rect_lookup_k[BitBoard::lsb(king_attackers)]; // Allowed to go in between, or to capture
             else if constexpr (ctype.one_check)
                 checker_mask = king_attackers; // allowed to capture.
-
-            gen_add_all_moves<pieces::queen, stype, ctype, is_white>(moves, num_moves, queen_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+            BB allowed = get_allowed_bb<pieces::none, stype>(enemy_bb, ep_bb);
+            gen_add_all_moves<pieces::queen, stype, ctype, is_white>(moves, num_moves, queen_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
                                                                      king_attackers);
-            gen_add_all_moves<pieces::bishop, stype, ctype, is_white>(moves, num_moves, bishop_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+            gen_add_all_moves<pieces::bishop, stype, ctype, is_white>(moves, num_moves, bishop_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
                                                                       king_attackers);
-            gen_add_all_moves<pieces::rook, stype, ctype, is_white>(moves, num_moves, rook_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb, king_attackers);
-            gen_add_all_moves<pieces::knight, stype, ctype, is_white>(moves, num_moves, knight_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb,
+            gen_add_all_moves<pieces::rook, stype, ctype, is_white>(moves, num_moves, rook_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
+                                                                    king_attackers);
+            gen_add_all_moves<pieces::knight, stype, ctype, is_white>(moves, num_moves, knight_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
                                                                       king_attackers);
 
             // Special case: the king attacker might be a pawn which can be captured en_passant.
             if constexpr (ctype.one_check)
                 checker_mask |= ep_bb;
+            allowed = get_allowed_bb<pieces::pawn, stype>(enemy_bb, ep_bb);
             // Sometimes will evaluate an en passant capture does not capture a checking pawn. Most of the time. However, I think that the cost of this
             // extra check is lower than the if-else statements of checking if it is a pawn that is checking the king.
             // The only case where an en-passant leads to a check is either the pawn checks, or its a discovered check.
-            gen_add_all_moves<pieces::pawn, stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb, king_attackers);
+            gen_add_all_moves<pieces::pawn, stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
+                                                                    king_attackers);
             return num_moves;
+        }
+    }
+    template <Piece_t ptype, SearchType s_type> BB get_allowed_bb(BB enemy_bb, BB ep_bb) {
+        BB allowed = 0;
+        if constexpr (s_type.gen_quiet()) {
+            // contains all moves which are not captures or promotions.
+            if constexpr (ptype != pieces::pawn)
+                allowed |= ~enemy_bb;
+            else
+                allowed |= ~(enemy_bb | topbot | ep_bb)
+        }
+        if constexpr (s_type.gen_captures()) {
+            if constexpr (ptype == pieces::pawn) {
+                allowed |= (enemy_bb | ep_bb) & (~topbot);
+                // do not allow promotion to last rank even if its a capture.
+            } else {
+                allowed |= enemy_bb;
+            }
+        }
+        if constexpr ((ptype == pieces::pawn) && (s_type.gen_all_promotions() || s_type.gen_queen_promotions())) {
+            allowed |= topbot;
+            // pushes and captures to last rank.
         }
     }
 
@@ -943,7 +968,7 @@ struct alignas(64) Board {
      */
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
     void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
-                           const BB checker_mask, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
+                           const BB checker_mask, const BB allowed, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
         const BB pinned = pi.rook_pinmask | pi.bishop_pinmask;
 
         BB free_bb = piece_bb & ~pinned;
@@ -953,10 +978,11 @@ struct alignas(64) Board {
 
         BitLoop(free_bb) {
             uint8_t sq = BitBoard::lsb(free_bb);
-            uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
+            uint64_t to_sqs = to_squares<ptype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
             if constexpr (ctype.one_check || ctype.slider_check) {
                 to_sqs &= checker_mask;
             }
+            to_sqs &= allowed;
             add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
         }
 
@@ -971,8 +997,8 @@ struct alignas(64) Board {
 
             // End compute pins -----------------------
 
-            uint64_t to_sqs = to_squares<ptype, stype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
-            to_sqs &= pin_mask;
+            uint64_t to_sqs = to_squares<ptype, is_white>(sq, friendly_bb, enemy_bb, ep_bb, castleinfo);
+            to_sqs &= pin_mask & allowed;
 
             if constexpr (ctype.one_check || ctype.slider_check) {
                 to_sqs &= checker_mask;
@@ -995,7 +1021,7 @@ struct alignas(64) Board {
      * @return bitboard containing ones in the squares where this piece (or
      * pieces) can move to.
      */
-    template <Piece_t ptype, SearchType s_type, bool is_white> BB to_squares(uint8_t sq, BB friendly_bb, BB enemy_bb, BB ep_bb, uint8_t castleinfo) const {
+    template <Piece_t ptype, bool is_white> BB to_squares(uint8_t sq, BB friendly_bb, BB enemy_bb, BB ep_bb, uint8_t castleinfo) const {
         BB piece_bb = BitBoard::one_high(sq);
         constexpr uint8_t color = is_white ? pieces::white : pieces::black;
         BB to_squares;
@@ -1012,27 +1038,7 @@ struct alignas(64) Board {
         } else if constexpr (ptype == pieces::king) {
             to_squares = movegen::king_moves(sq, friendly_bb, friendly_bb | enemy_bb, get_atk_bb<!is_white, true>(), castleinfo, color);
         }
-        BB filtered = 0x0;
-        if constexpr (s_type.gen_quiet()) {
-            // contains all moves which are not captures or promotions.
-            if constexpr (ptype != pieces::pawn)
-                filtered |= (~enemy_bb) & to_squares;
-            else
-                filtered |= ((~(enemy_bb | topbot | ep_bb)) & to_squares);
-        }
-        if constexpr (s_type.gen_captures()) {
-            if constexpr (ptype == pieces::pawn) {
-                filtered |= ((enemy_bb | ep_bb) & (~topbot)) & to_squares;
-                // do not allow promotion to last rank even if its a capture.
-            } else {
-                filtered |= enemy_bb & to_squares;
-            }
-        }
-        if constexpr ((ptype == pieces::pawn) && (s_type.gen_all_promotions() || s_type.gen_queen_promotions())) {
-            filtered |= topbot & to_squares;
-            // pushes and captures to last rank.
-        }
-        return filtered;
+        return to_squares;
     }
     /**
      * @brief Handles moving piece on bitboard.
