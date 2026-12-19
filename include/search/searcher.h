@@ -50,6 +50,20 @@ struct SearchResult {
     int score = 0;
     int depth = 0;
 };
+struct PVMoves {
+    std::array<Move, MAX_PLY> moves;
+    size_t length = 0;
+
+    void push_back(Move move);
+    void update(Move move, const PVMoves *childpv);
+    bool empty() const;
+};
+struct StackEntry {
+
+    PVMoves pv;
+    Move move;
+    RestoreMoveInfo move_info;
+};
 
 struct RootPvMoves : std::vector<Move> {
     RootPvMoves();

@@ -47,6 +47,19 @@ inline int score_from_tt(int score, int ply) {
 long int SearchStatistics::nodes() const { return nodes_evaluated + nodes_quiesence_evaluated; }
 RootPvMoves::RootPvMoves() { reserve(MAX_PLY); }
 
+void PVMoves::push_back(Move move) {
+    assert(length < MAX_PLY);
+    moves[length++] = move;
+}
+void PVMoves::update(Move move, const PVMoves *childpv) {
+    assert(childpv == nullptr || childpv->length < MAX_PLY);
+    size_t child_len = childpv ? childpv->length : 0;
+    moves[0] = move;
+    if (childpv)
+        std::copy_n(childpv->moves.begin(), child_len, moves.begin() + 1);
+    length = child_len + 1;
+}
+bool PVMoves::empty() const { return length == 0; }
 RootMove::RootMove(Move m) {
     pv.push_back(m);
     previous_pv.push_back(m);
