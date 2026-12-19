@@ -54,22 +54,6 @@ class NNUEval : public Eval {
         NNUEType nnue;
         AccumulatorStack<StackEntry> acc_stack;
 
-        FeatureDelta extract_features(const Move move, const HashDelta &delta, bool mover_is_white) {
-            uint8_t kingloc = 0, otherkingloc = 0; // FIXME: When its used.
-            FeatureDelta fd;
-            if (move.is_valid() && move.flag() != Move::MOVEFLAG_null_move) [[likely]] {
-                fd.sub[fd.nsub++] = Feature{kingloc, delta.moved_piece.type(), mover_is_white, move.from()};
-                if (delta.captured_piece != Piece::NONE)
-                    fd.sub[fd.nsub++] = Feature{otherkingloc, delta.captured_piece.type(), !mover_is_white, delta.capture_sq};
-                fd.add[fd.nadd++] = Feature{kingloc, delta.placed_piece.type(), mover_is_white, move.to()};
-                if (delta.rook_piece != Piece::NONE) {
-                    fd.sub[fd.nsub++] = Feature{kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_from};
-                    fd.add[fd.nadd++] = Feature{kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_to};
-                }
-            }
-            return fd;
-        }
-
         int evaluate(const Board &board) override {
             // part 1: Update accumulator.
             int p = acc_stack.top_idx;
@@ -103,30 +87,32 @@ class NNUEval : public Eval {
                 return static_cast<int>(out);
             }
         }
+        KeyDelta extract_keys(const Move move, const HashDelta &delta, bool mover_is_white) {
+            constexpr uint8_t kingloc = 0, otherkingloc = 0; // FIXME: when king buckets are used
+            KeyDelta kd{};                                   // zero-init nsub/nadd
+            if (!move.is_valid() || move.flag() == Move::MOVEFLAG_null_move) [[unlikely]]
+                return kd;
+
+            auto sub = [&](uint8_t king, auto type, bool white, auto sq) { kd.sub[kd.nsub++] = Accumulator::key(Feature{king, type, white, sq}); };
+            auto add = [&](uint8_t king, auto type, bool white, auto sq) { kd.add[kd.nadd++] = Accumulator::key(Feature{king, type, white, sq}); };
+
+            sub(kingloc, delta.moved_piece.type(), mover_is_white, move.from());
+            if (delta.captured_piece != Piece::NONE)
+                sub(otherkingloc, delta.captured_piece.type(), !mover_is_white, delta.capture_sq);
+            add(kingloc, delta.placed_piece.type(), mover_is_white, move.to());
+            if (delta.rook_piece != Piece::NONE) {
+                sub(kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_from);
+                add(kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_to);
+            }
+            return kd;
+        }
 
         void push_move(const HashDelta &delta, Move move, const Board &board) override {
-            auto &entry = acc_stack.push(); // uninitiialized.
+            auto &entry = acc_stack.push();
             entry.computed = false;
-            FeatureDelta fd = extract_features(std::move(move), delta, board.get_turn_color() == Color::BLACK);
-            KeyDelta &kd = entry.key_delta;
-            kd.nadd = fd.nadd;
-            kd.nsub = fd.nsub;
-            if (fd.nsub == 1 && fd.nadd == 1) [[likely]] {
-                kd.add[0] = Accumulator::key(fd.add[0]);
-                kd.sub[0] = Accumulator::key(fd.sub[0]);
-            } else if (fd.nsub == 2 && fd.nadd == 1) {
-                kd.add[0] = Accumulator::key(fd.add[0]);
-                kd.sub[0] = Accumulator::key(fd.sub[0]);
-                kd.sub[1] = Accumulator::key(fd.sub[1]);
-            } else if (fd.nsub == 2 && fd.nadd == 2) {
-                // castling
-                kd.add[0] = Accumulator::key(fd.add[0]);
-                kd.add[1] = Accumulator::key(fd.add[1]);
-                kd.sub[0] = Accumulator::key(fd.sub[0]);
-                kd.sub[1] = Accumulator::key(fd.sub[1]);
-            }
-
-            // prefetch features!
+            // push_move runs after do_move, so the turn color is already flipped
+            entry.key_delta = extract_keys(move, delta, board.get_turn_color() == Color::BLACK);
+            nnue.feature_transformer.prefetch(entry.key_delta);
         }
 
         void pop_move(Move move, const Board &board) override { acc_stack.pop(); }
