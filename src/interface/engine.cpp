@@ -154,7 +154,7 @@ void Engine::gui_make_move(Move move) {
         info = board.do_move_no_flag<true>(move);
     else
         info = board.do_move_no_flag<false>(move);
-    eval.value().get().push_move(info.delta, move, board);
+    eval.value().get().push_move(info.delta, move);
     tt.increment_age();
 
     uint64_t state_hash = Zobrist::instance().hash_board(board);

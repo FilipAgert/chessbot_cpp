@@ -10,7 +10,7 @@ class Eval {
     virtual ~Eval() = default;
 
     virtual int evaluate(const Board &board) = 0;
-    virtual void push_move(const HashDelta &delta, Move move, const Board &board) = 0;
+    virtual void push_move(const HashDelta &delta, Move move) = 0;
     virtual void pop_move(Move move, const Board &board) = 0;
     /**
      * @brief ready evaler for new search. reset state stack and push state of board onto stack.

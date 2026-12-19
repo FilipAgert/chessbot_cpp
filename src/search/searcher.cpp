@@ -616,7 +616,7 @@ template <bool is_white> void Searcher::make_nullmove() {
     RestoreMoveInfo info = board.do_move<is_white, Move::MOVEFLAG_null_move>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
-    eval.push_move(info.delta, nullmove, board);
+    eval.push_move(info.delta, nullmove);
     move_stack.push(std::move(nullmove));
     restore_info_stack.push(std::move(info));
     state_stack.push({hash, board.get_num_pieces()}); // same number of pieces due to nullmove
@@ -626,7 +626,7 @@ template <bool is_white> void Searcher::make_move(Move move) {
     RestoreMoveInfo info = board.do_move<is_white>(move);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
-    eval.push_move(info.delta, move, board);
+    eval.push_move(info.delta, move);
     move_stack.push(std::move(move));
     restore_info_stack.push(std::move(info));
     state_stack.push({hash, board.get_num_pieces()});
