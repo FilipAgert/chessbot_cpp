@@ -20,7 +20,7 @@ template <typename Scalar, size_t N> struct alignas(64) APSAcc {
     using ConstView = Eigen::Map<const Vec, Eigen::Aligned64>;
 
     alignas(64) Output output;
-    template <size_t Lines = 2> void prefetch_write() const noexcept {
+    template <size_t Lines = 2> inline void prefetch_write() const noexcept {
         const char *p = reinterpret_cast<const char *>(output.data());
         constexpr size_t total_lines = (byte_size + 63) / 64;
         constexpr size_t n = Lines < total_lines ? Lines : total_lines;
