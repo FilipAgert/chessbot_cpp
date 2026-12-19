@@ -69,7 +69,7 @@ else ifeq ($(pgo),none)
 else
   $(error Invalid pgo '$(pgo)'. Must be none, generate, or use)
 endif
-COMMON_FLASGS:=-Wall -Werror -Wextra -march=native -std=c++23
+COMMON_FLAGS:=-Wall -Werror -Wextra -march=native -std=c++23
 ifeq ($(BUILD_TYPE),Release)
   FLAGS := $(COMMON_FLAGS) -O3 -DNDEBUG -fopenmp $(PGO_FLAGS)
 else ifeq ($(BUILD_TYPE),PGO)
