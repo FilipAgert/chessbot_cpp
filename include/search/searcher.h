@@ -30,9 +30,8 @@ struct SearchStatistics {
 
     long int moves_generated = 0;
     long int nodes_evaluated = 0;
-    long int nodes_quiesence_evaluated = 0;
-
-    long int nodes() const;
+    long int nodes_search = 0;
+    long int nodes_qsearch = 0;
 };
 
 enum class NodeType : uint8_t { Root, PV, CUT, ALL };

@@ -44,7 +44,6 @@ inline int score_from_tt(int score, int ply) {
         return score + ply;
     return score;
 }
-long int SearchStatistics::nodes() const { return nodes_evaluated; }
 
 RootPvMoves::RootPvMoves() { reserve(MAX_PLY); }
 
@@ -194,7 +193,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
             if (root_best.is_valid() && board.is_move_legal_expensive(root_best)) {
                 if (!res.bestmove || *res.bestmove != root_best) {
                     InfoMsg new_msg;
-                    new_msg.nodes = stats.nodes();
+                    new_msg.nodes = stats.nodes_evaluated;
                     new_msg.time = time_manager.get_time_elapsed();
                     new_msg.depth = depth;
                     new_msg.pv = tt.get_pv(board, root_best, depth, state_stack);
@@ -221,7 +220,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
         // std::pair<int, uint8_t> result = alpha_beta<true, is_white>(depth, 0,
         // alpha, beta, 0);
         InfoMsg new_msg;
-        new_msg.nodes = stats.nodes();
+        new_msg.nodes = stats.nodes_evaluated;
         new_msg.time = time_manager.get_time_elapsed();
         new_msg.depth = depth;
         new_msg.pv = res.bestmove ? tt.get_pv(board, *res.bestmove, depth, state_stack) : std::vector<Move>{};
@@ -281,20 +280,16 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
 
 template <bool is_white, bool is_zw, bool is_mate_search, NodeType node_type>
 std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, int num_extensions) {
+    constexpr bool is_root = node_type == NodeType::Root;
+    constexpr bool is_pv = is_root || node_type == NodeType::PV;
     if (should_abort()) {
         return {0, Bound::Timeout};
     }
     stack[ply].pv.length = 0;
-
-    stats.nodes_evaluated++;
-    long node_count = stats.nodes();
     stats.seldepth = std::max(ply, stats.seldepth);
-    if (is_draw(ply, false)) {
-        return {0, Bound::Exact}; // Checks if position is a repeat.
-    }
+
     if (depth <= 0) {
         if constexpr (!is_mate_search) {
-            stats.nodes_evaluated--;
             return qsearch<is_white, false>(ply, alpha, beta);
         } else {
             if (alpha >= MATE_BOUND || beta < -MATE_BOUND) {
@@ -308,17 +303,22 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
                 }
                 return {eval.evaluate(board), Bound::Exact};
             }
-            stats.nodes_evaluated--;
             return qsearch<is_white, true>(ply, alpha, beta);
             // losing mate search enteres quiesence!
         }
     }
+    if (!is_pv) {
+        stats.nodes_search++;
+        stats.nodes_evaluated++;
+    }
+    long node_count = stats.nodes_evaluated;
 
+    if (is_draw(ply, false)) {
+        return {0, Bound::Exact}; // Checks if position is a repeat.
+    }
     if (ply >= MAX_PLY - 1) {
         return {eval.evaluate(board), Bound::Exact};
     };
-    constexpr bool is_root = node_type == NodeType::Root;
-    constexpr bool is_pv = is_root || node_type == NodeType::PV;
 
     Move best_curr_move;
     int bestscore = -INF;
@@ -505,7 +505,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         }
         if constexpr (is_root) {
             RootMove &rm = *std::find(root_moves.begin(), root_moves.end(), moveres.move);
-            rm.update(eval, stats.nodes() - node_count);
+            rm.update(eval, stats.nodes_evaluated - node_count);
 
             if (i == 0 || eval > alpha) {
                 bestmove_changes++; //
@@ -568,7 +568,8 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     if (should_abort()) {
         return {0, Bound::Timeout};
     }
-    stats.nodes_quiesence_evaluated++;
+    stats.nodes_qsearch++;
+    stats.nodes_evaluated++;
     if (is_draw(ply, true))
         return {0, Bound::Exact};
     if (ply >= MAX_PLY - 1) {
@@ -677,7 +678,9 @@ template <bool is_white> void Searcher::undo_move(int ply) {
     board.undo_move<is_white>(stack[ply].move_info, std::move(move));
     state_stack.pop();
 }
-bool Searcher::should_abort() const { return (stats.nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
+bool Searcher::should_abort() const {
+    return (stats.nodes_evaluated >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop());
+}
 
 int Searcher::reduction(int depth, int i) const {
     int r = std::floor(settings.reduction_offset + std::log(double(depth)) * std::log(double(i)) * settings.reduction_mult);
