@@ -49,14 +49,14 @@ class NNUEval : public Eval {
         struct StackEntry {
             Accumulator accumulator;
             bool computed; // later do 2 colors.
-            FeatureDelta feature_delta;
+            KeyDelta key_delta;
         };
         NNUEType nnue;
         AccumulatorStack<StackEntry> acc_stack;
 
-        void extract_features(const Move move, const HashDelta &delta, bool mover_is_white, FeatureDelta &fd) {
+        FeatureDelta extract_features(const Move move, const HashDelta &delta, bool mover_is_white) {
             uint8_t kingloc = 0, otherkingloc = 0; // FIXME: When its used.
-
+            FeatureDelta fd;
             if (move.is_valid() && move.flag() != Move::MOVEFLAG_null_move) [[likely]] {
                 fd.sub[fd.nsub++] = Feature{kingloc, delta.moved_piece.type(), mover_is_white, move.from()};
                 if (delta.captured_piece != Piece::NONE)
@@ -67,6 +67,7 @@ class NNUEval : public Eval {
                     fd.add[fd.nadd++] = Feature{kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_to};
                 }
             }
+            return fd;
         }
 
         int evaluate(const Board &board) override {
@@ -106,9 +107,24 @@ class NNUEval : public Eval {
         void push_move(const HashDelta &delta, Move move, const Board &board) override {
             auto &entry = acc_stack.push(); // uninitiialized.
             entry.computed = false;
-            // == Black since searcher already did do_move on the board. so color was flipped.
-            entry.feature_delta.nsub = entry.feature_delta.nadd = 0;
-            extract_features(std::move(move), delta, board.get_turn_color() == Color::BLACK, entry.feature_delta);
+            FeatureDelta fd = extract_features(std::move(move), delta, board.get_turn_color() == Color::BLACK);
+            KeyDelta &kd = entry.key_delta;
+            kd.nadd = fd.nadd;
+            kd.nsub = fd.nsub;
+            if (fd.nsub == 1 && fd.nadd == 1) [[likely]] {
+                kd.add[0] = Accumulator::key(fd.add[0]);
+                kd.sub[0] = Accumulator::key(fd.sub[0]);
+            } else if (fd.nsub == 2 && fd.nadd == 1) {
+                kd.add[0] = Accumulator::key(fd.add[0]);
+                kd.sub[0] = Accumulator::key(fd.sub[0]);
+                kd.sub[1] = Accumulator::key(fd.sub[1]);
+            } else if (fd.nsub == 2 && fd.nadd == 2) {
+                // castling
+                kd.add[0] = Accumulator::key(fd.add[0]);
+                kd.add[1] = Accumulator::key(fd.add[1]);
+                kd.sub[0] = Accumulator::key(fd.sub[0]);
+                kd.sub[1] = Accumulator::key(fd.sub[1]);
+            }
 
             // prefetch features!
         }

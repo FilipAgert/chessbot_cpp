@@ -16,9 +16,16 @@ struct FeatureDelta {
     uint8_t nsub = 0, nadd = 0;
 };
 
+struct KeyDelta {
+    std::array<int16_t, 2> sub;
+    std::array<int16_t, 2> add;
+    uint8_t nsub = 0, nadd = 0;
+};
+
 template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct alignas(64) FeatureTransformer {
     using Accumulator = Acc;
     static_assert(HasKey<Accumulator>, "Accumulator must provide static int key(Feature)");
+    static_assert(Accumulator::WHITE_RELATIVE, "STM relative not implemented");
 
     using ScalarAcc = typename Accumulator::ScalarType;
     using WeightType = ScalarWeight;
@@ -42,42 +49,16 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
 
     FeatureTransformer() : biases(BiasVec::Zero()), weight_storage(std::make_unique<AlignedWeights>()), weights(weight_storage->data) {}
 
-    void reset(Accumulator &acc) {
-        if constexpr (Accumulator::WHITE_RELATIVE) {
-            acc.output = biases;
-        } else {
-            constexpr int P = Accumulator::perspective_size();
-            auto w_view = acc.white_view();
-            auto b_view = acc.black_view();
-
-            w_view = biases.template head<P>();
-            b_view = biases.template segment<P>(P);
-            // biases are not stm relative.
-        }
-    }
+    void reset(Accumulator &acc) { acc.output = biases; }
 
     void set_high(Accumulator &acc, int feat_key) { acc.output += weights.row(feat_key).transpose(); }
 
     void refresh(Accumulator &acc, const Board &board) const {
         std::vector<Feature> features = gather_features(board);
-        if constexpr (Accumulator::WHITE_RELATIVE) {
-            acc.output = biases;
-            for (Feature feature : features) {
-                const int key = Accumulator::key(feature);
-                acc.output += weights.row(key).transpose().template cast<ScalarAcc>();
-            }
-        } else {
-            constexpr int P = Accumulator::perspective_size;
-            auto w_view = acc.white_view();
-            auto b_view = acc.black_view();
-
-            w_view = biases.template head<P>();
-            b_view = biases.template segment<P>(P);
-
-            for (Feature feature : features) {
-                w_view += weights.row(Accumulator::template key<true>(feature)).transpose().template cast<ScalarAcc>();
-                b_view += weights.row(Accumulator::template key<false>(feature)).transpose().template cast<ScalarAcc>();
-            }
+        acc.output = biases;
+        for (Feature feature : features) {
+            const int key = Accumulator::key(feature);
+            acc.output += weights.row(key).transpose().template cast<ScalarAcc>();
         }
     }
 
@@ -100,26 +81,21 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         reader.read_matrix("WEIGHTS", weights, scale);
     }
 
-    void update(const Accumulator &acc_old, Accumulator &acc_new, const FeatureDelta &fd) const {
-        if constexpr (Accumulator::WHITE_RELATIVE) {
-            apply_delta(acc_old.output, acc_new.output, fd, [](Feature f) { return Accumulator::key(f); });
-        } else {
-            apply_delta(acc_old.white_view(), acc_new.white_view(), fd, [](Feature f) { return Accumulator::template key<true>(f); });
-            apply_delta(acc_old.black_view(), acc_new.black_view(), fd, [](Feature f) { return Accumulator::template key<false>(f); });
-        }
-    }
+    void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta &kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
+
+    void prefetch(const FeatureDelta &fd) const {}
 
   private:
-    template <typename DstVec, typename SrcVec, typename KeyFn> void apply_delta(const SrcVec &src, DstVec &dst, const FeatureDelta &fd, KeyFn &&key_fn) const {
-        const auto row = [&](const Feature &f) { return weights.row(key_fn(f)).template cast<ScalarAcc>().transpose(); };
-        const auto &s = fd.sub;
-        const auto &a = fd.add;
+    template <typename DstVec, typename SrcVec, typename KeyFn> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
+        const auto row = [&](const int16_t key) { return weights.row(key).template cast<ScalarAcc>().transpose(); };
+        const auto &s = kd.sub;
+        const auto &a = kd.add;
 
-        if (fd.nsub == 1 && fd.nadd == 1) [[likely]] {
+        if (kd.nsub == 1 && kd.nadd == 1) [[likely]] {
             dst = src - row(s[0]) + row(a[0]); // quiet move / promotion
-        } else if (fd.nsub == 2 && fd.nadd == 1) {
+        } else if (kd.nsub == 2 && kd.nadd == 1) {
             dst = src - row(s[0]) - row(s[1]) + row(a[0]); // capture
-        } else if (fd.nsub == 2 && fd.nadd == 2) {
+        } else if (kd.nsub == 2 && kd.nadd == 2) {
             dst = src - row(s[0]) - row(s[1]) + row(a[0]) + row(a[1]); // castling
         } else [[unlikely]] {
             dst = src; // null move
