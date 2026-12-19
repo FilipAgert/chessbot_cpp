@@ -56,10 +56,14 @@ void PVMoves::update(Move move, const PVMoves *childpv) {
     size_t child_len = childpv ? childpv->length : 0;
     moves[0] = move;
     if (childpv)
-        std::copy_n(childpv->moves.begin(), child_len, moves.begin() + 1);
+        std::copy_n(childpv->begin(), child_len, moves.begin() + 1);
     length = child_len + 1;
 }
 bool PVMoves::empty() const { return length == 0; }
+Move *PVMoves::begin() { return moves.begin(); }
+Move *PVMoves::end() { return moves.begin() + length; }
+const Move *PVMoves::begin() const { return moves.begin(); }
+const Move *PVMoves::end() const { return moves.begin() + length; }
 RootMove::RootMove(Move m) {
     pv.push_back(m);
     previous_pv.push_back(m);
@@ -72,6 +76,13 @@ void RootMove::update(int s, int e) {
     score = s;
     effort = e;
 }
+void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv) {
+    score = value;
+    pv.resize(1);
+    pv.insert(pv.end(), child_pv.begin(), child_pv.end());
+}
+
+void StackEntry::clear() { pv.length = 0; }
 // Searcher start
 void Searcher::new_game() {
     reset_killers();
@@ -83,10 +94,8 @@ SearchResult Searcher::search(const Board &root, const StateStack &state_stack_,
     // reset
     board = root;               // copy
     state_stack = state_stack_; // copy
-    while (!restore_info_stack.empty())
-        restore_info_stack.pop();
-    while (!move_stack.empty())
-        move_stack.pop();
+    for (StackEntry &entry : stack)
+        entry.clear();
 
     reset_killers();              // TODO: Shift up by two.
     move_history.reset_history(); // maybe dont need to clear unless newgame.
@@ -122,6 +131,7 @@ Searcher::Searcher(Eval::Eval &eval, TranspositionTable &tt, TimeManager &time_m
                    SearchSettings settings)
     : stop_requested(stop), on_info(std::move(on_info)), eval(eval), tt(tt), time_manager(time_manager), settings(settings) {
     precompute_reduction();
+    stack.resize(MAX_PLY);
 }
 
 void Searcher::set_settings(SearchSettings &&settings_) {
@@ -261,6 +271,8 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (should_abort()) {
         return {0, Bound::Timeout};
     }
+    stack[ply].pv.length = 0;
+
     stats.nodes_evaluated++;
     long node_count = stats.nodes();
     stats.seldepth = std::max(ply, stats.seldepth);
@@ -342,11 +354,11 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         const int reduction = settings.nullmove_r;
         if (!(king_checked | may_zugzwang) && (depth > reduction + 1) && !in_null) {
             in_null = true;
-            make_nullmove<is_white>();
+            make_nullmove<is_white>(ply);
             std::pair<int, Bound> res =
                 search<!is_white, true, is_mate_search, NodeType::CUT>(depth - reduction - 1, ply + 1, -beta, -(beta - 1), num_extensions);
             int eval = -res.first;
-            undo_move<is_white>();
+            undo_move<is_white>(ply);
             in_null = false;
             if (res.second == Bound::Timeout)
                 return res;
@@ -356,7 +368,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         }
     }
     // Handle if king is checked or no moves can be made.
-    Move prevmove = !is_root ? move_stack.top() : Move();
+    Move prevmove = !is_root ? stack[ply - 1].move : Move();
     MoveOrder::MovePicker<is_white> picker(MoveOrder::MoveGenContext(move_arr[ply], move_heuristic_score[ply], board, first_move, killer_moves[ply],
                                                                      countermove_history, prevmove, move_history, king_checked),
                                            stats.moves_generated);
@@ -378,10 +390,10 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
                 i++;
                 MoveOrder::PickedMove moveres = picked->second;
 
-                make_move<is_white>(moveres.move);
+                make_move<is_white>(moveres.move, ply);
                 std::pair<int, Bound> res =
                     search<!is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - settings.mc_r, ply + 1, -beta, -(beta - 1), num_extensions);
-                undo_move<is_white>();
+                undo_move<is_white>(ply);
                 if (res.second == Bound::Timeout)
                     return res;
 
@@ -400,7 +412,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     while (auto picked = picker.template next<true>()) {
         const auto [i, moveres] = *picked;
         bool move_quiet = board.is_move_quiet(moveres.move);
-        make_move<is_white>(moveres.move);
+        make_move<is_white>(moveres.move, ply);
         bool enemy_king_checked = board.king_checked<!is_white>();
 
         int extension = 0;
@@ -425,7 +437,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
                 int margin = settings.futility_pruning_margin;
                 if (depth <= 4 && !king_checked && !enemy_king_checked && (standing_pat + margin * depth <= alpha) &&
                     ((mt & (MoveOrder::ScoreType::QUIET_SAFE | MoveOrder::ScoreType::QUIET_UNSAFE)) > 0)) {
-                    undo_move<is_white>();
+                    undo_move<is_white>(ply);
                     continue;
                 }
             }
@@ -446,7 +458,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             }
             res = search<!is_white, true, is_mate_search, child_node>(depth - 1 + extension - r, ply + 1, -(alpha + 1), -alpha, num_extensions + extension);
             if (res.second == Bound::Timeout) {
-                undo_move<is_white>();
+                undo_move<is_white>(ply);
                 return res;
             }
             eval = -res.first;
@@ -454,7 +466,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             if (eval > alpha && r > 0) {
                 res = search<!is_white, true, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -(alpha + 1), -alpha, num_extensions + extension);
                 if (res.second == Bound::Timeout) {
-                    undo_move<is_white>();
+                    undo_move<is_white>(ply);
                     return res;
                 }
                 eval = -res.first;
@@ -465,13 +477,13 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             if ((eval > alpha) && (eval < beta)) {
                 res = search<!is_white, is_zw, is_mate_search, NodeType::PV>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
                 if (res.second == Bound::Timeout) {
-                    undo_move<is_white>();
+                    undo_move<is_white>(ply);
                     return res;
                 }
             }
         }
         eval = -res.first;
-        undo_move<is_white>();
+        undo_move<is_white>(ply);
         if (res.second == Bound::Timeout)
             return res;
         if (eval > bestscore) {
@@ -484,7 +496,8 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
 
             if (i == 0 || eval > alpha) {
                 bestmove_changes++; //
-                // rm.update_pv(eval, alpha, beta)
+                rm.pv[0] = moveres.move;
+                rm.update_pv(eval, alpha, beta, stack[ply + 1].pv);
             } else {
                 rm.score = -INF;
                 // this is okay since we stable sort.
@@ -522,6 +535,8 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             alpha = eval;   // if alpha is never raised, the value returned will be an
                             // upper bound.
             bound = Bound::Exact;
+            if constexpr (is_pv)
+                stack[ply].pv.update(moveres.move, &stack[ply + 1].pv);
         }
     }
 
@@ -571,7 +586,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     }
     bool gen_all = in_check;
     MoveOrder::MovePicker<is_white> picker(MoveOrder::MoveGenContext(move_arr[ply], move_heuristic_score[ply], board, tt_move, killer_moves[ply],
-                                                                     countermove_history, move_stack.top(), move_history, in_check),
+                                                                     countermove_history, stack[ply - 1].move, move_history, in_check),
                                            stats.moves_generated);
 
     while (auto picked = picker.template next<true>(gen_all)) {
@@ -600,10 +615,10 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
         }
         // end delta pruning
 
-        make_move<is_white>(moveres.move);
+        make_move<is_white>(moveres.move, ply);
         std::pair<int, Bound> res = qsearch<!is_white, is_mate_search>(ply + 1, -beta, -alpha);
         int eval = -res.first;
-        undo_move<is_white>();
+        undo_move<is_white>(ply);
         if (res.second == Bound::Timeout)
             return {0, Bound::Timeout};
         if (eval >= beta) {
@@ -619,34 +634,34 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
 
     return {alpha, Bound::UB};
 }
-template <bool is_white> void Searcher::make_nullmove() {
+template <bool is_white> void Searcher::make_nullmove(int ply) {
     Move nullmove = Move(Square::A1, Square::A1, Move::MOVEFLAG_null_move);
     RestoreMoveInfo info = board.do_move<is_white, Move::MOVEFLAG_null_move>(nullmove);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, nullmove);
-    move_stack.push(std::move(nullmove));
-    restore_info_stack.push(std::move(info));
+    StackEntry &entry = stack[ply];
+    entry.move = std::move(nullmove);
+    entry.move_info = std::move(info);
     state_stack.push({hash, board.get_num_pieces()}); // same number of pieces due to nullmove
     assert(state_stack.top() == hasher.hash_board(board));
 }
-template <bool is_white> void Searcher::make_move(Move move) {
+template <bool is_white> void Searcher::make_move(Move move, int ply) {
     RestoreMoveInfo info = board.do_move<is_white>(move);
     uint64_t hash = state_stack.top().hash ^ hasher.delta(info.delta);
     tt.prefetch(hash);
     eval.push_move(info.delta, move);
-    move_stack.push(std::move(move));
-    restore_info_stack.push(std::move(info));
+    StackEntry &entry = stack[ply];
+    entry.move = std::move(move);
+    entry.move_info = std::move(info);
     state_stack.push({hash, board.get_num_pieces()});
     assert(state_stack.top().hash == hasher.hash_board(board));
 }
 
-template <bool is_white> void Searcher::undo_move() {
-    Move move = move_stack.top();
+template <bool is_white> void Searcher::undo_move(int ply) {
+    Move move = stack[ply].move;
     eval.pop_move();
-    move_stack.pop();
-    board.undo_move<is_white>(restore_info_stack.peek(), std::move(move));
-    restore_info_stack.pop();
+    board.undo_move<is_white>(stack[ply].move_info, std::move(move));
     state_stack.pop();
 }
 bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }

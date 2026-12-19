@@ -57,12 +57,19 @@ struct PVMoves {
     void push_back(Move move);
     void update(Move move, const PVMoves *childpv);
     bool empty() const;
+
+    Move *begin();
+    Move *end();
+    const Move *begin() const;
+    const Move *end() const;
 };
 struct StackEntry {
 
     PVMoves pv;
     Move move;
     RestoreMoveInfo move_info;
+
+    void clear();
 };
 
 struct RootPvMoves : std::vector<Move> {
@@ -85,7 +92,7 @@ struct RootMove {
 
     void update(int score, int effort);
 
-    void update_pv(int alpha, int beta, RootPvMoves);
+    void update_pv(int score, int alpha, int beta, const PVMoves &moves);
 };
 
 using RootMoves = std::vector<RootMove>;
@@ -162,9 +169,9 @@ class Searcher {
      */
     template <bool is_white, bool is_mate_search> std::pair<int, Bound> qsearch(int ply, int alpha, int beta);
 
-    template <bool is_white> void make_nullmove();
-    template <bool is_white> void make_move(Move move);
-    template <bool is_white> void undo_move();
+    template <bool is_white> void make_nullmove(int ply);
+    template <bool is_white> void make_move(Move move, int ply);
+    template <bool is_white> void undo_move(int ply);
 
     void reset_killers();
     bool should_abort() const;
@@ -228,9 +235,8 @@ class Searcher {
     std::array<std::array<MoveOrder::MoveScore, max_legal_moves>, MAX_PLY> move_heuristic_score;
     std::array<KillerMoves, MAX_PLY> killer_moves;
     std::array<std::array<int, max_legal_moves>, REDUCTION_DEPTH_CAP> reductions; // move reductions.
-
-    Stack<Move, MAX_PLY> move_stack;
-    Stack<RestoreMoveInfo, MAX_PLY> restore_info_stack;
+                                                                                  //
+    std::vector<StackEntry> stack;
 
     SearchStatistics stats = {};
     SearchSettings settings;
