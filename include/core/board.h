@@ -1038,7 +1038,7 @@ struct alignas(64) Board {
         } else if constexpr (ptype == pieces::queen) {
             to_squares = movegen::queen_moves_sq(sq, friendly_bb, enemy_bb);
         } else if constexpr (ptype == pieces::king) {
-            to_squares = movegen::king_moves(sq, friendly_bb, friendly_bb | enemy_bb, get_atk_bb<!is_white, true>(), castleinfo, color);
+            static_assert(ptype != ptype, "Not handled here.");
         }
         return to_squares;
     }
