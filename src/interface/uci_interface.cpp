@@ -208,12 +208,21 @@ void UCIInterface::send_info_msg(InfoMsg msg) {
         if (msg.seldepth > msg.depth) { // quiesence search.
             parts.push_back("seldepth " + std::to_string(msg.seldepth));
         }
+
+        std::string score_str;
         std::optional<int> moves_to_mate = Eval::moves_to_mate(msg.score);
         if (moves_to_mate) {
-            parts.push_back("score mate " + std::to_string(moves_to_mate.value()));
+            score_str = "score mate " + std::to_string(moves_to_mate.value());
         } else {
-            parts.push_back("score cp " + std::to_string(msg.score));
+            score_str = "score cp " + std::to_string(msg.score);
         }
+        // UCI: the bound token must directly follow the score.
+        if (msg.lower_bound)
+            score_str += " lowerbound";
+        else if (msg.upper_bound)
+            score_str += " upperbound";
+        parts.push_back(score_str);
+
         parts.push_back("time " + std::to_string(msg.time));
         parts.push_back("nodes " + std::to_string(msg.nodes));
 

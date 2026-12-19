@@ -18,4 +18,7 @@ struct InfoMsg {
     float reduction_average;
     float reduction_research;
     int reduction_times;
+
+    bool lower_bound = false;
+    bool upper_bound = false;
 };

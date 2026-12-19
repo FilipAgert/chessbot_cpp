@@ -120,15 +120,17 @@ void Searcher::new_game() {
 bool Searcher::report_iteration(int depth, bool timed_out) {
     const RootMove &rm = root_moves[0];
 
-    const bool fresh = rm.score != -INF && !rm.pv.empty();
+    const bool fresh = rm.score != -INF;
 
     if (!fresh && timed_out)
         return false;
     // previous iteration already reported
 
     const int score = fresh ? rm.score : rm.prev_score;
-    const RootPvMoves &pv = fresh ? rm.pv : rm.previous_pv;
     const int info_depth = fresh ? depth : depth - 1;
+    const bool lower = fresh ? rm.inexact_lower : rm.prev_inexact_lower;
+    const bool upper = fresh ? rm.inexact_upper : rm.prev_inexact_upper;
+    const RootPvMoves &pv = (fresh && !upper) ? rm.pv : rm.previous_pv;
     if (pv.empty() || info_depth < 1)
         return false;
 
@@ -144,6 +146,8 @@ bool Searcher::report_iteration(int depth, bool timed_out) {
     msg.reduction_average = red_cnt > 0 ? float(stats.reductions_total) / red_cnt : 0.f;
     msg.reduction_research = red_cnt > 0 ? float(stats.research_cnt) / red_cnt : 0.f;
     msg.reduction_times = stats.reductions_cnt;
+    msg.lower_bound = lower;
+    msg.upper_bound = upper;
     on_info(std::move(msg));
     return true;
 }
@@ -268,6 +272,8 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
         int score = res.first;
         if (score > alpha && score < beta)
             return res;
+        if (time_manager.get_time_elapsed() > 2000)
+            report_iteration(depth, false);
         if (score <= alpha)
             alpha = (++fails > 2) ? -INF : std::max(-INF, score - delta);
         else
