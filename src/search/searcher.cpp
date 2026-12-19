@@ -44,6 +44,7 @@ inline int score_from_tt(int score, int ply) {
         return score + ply;
     return score;
 }
+// Searcher start
 void Searcher::new_game() {
     reset_killers();
     move_history.reset_history();
@@ -151,7 +152,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
                             time_manager.set_matesearch_off();
                             break;
                         }
-                        auto [eval_ms, nt_ms] = search<true, is_white, false, true, NodeType::PV>(d, 0, alpha, beta, 0);
+                        auto [eval_ms, nt_ms] = search<is_white, false, true, NodeType::Root>(d, 0, alpha, beta, 0);
                         if (eval_ms > eval && root_best.is_valid() && nt_ms != Bound::Timeout) {
                             eval = eval_ms;
                             alpha = eval;
@@ -166,7 +167,7 @@ template <bool is_white> SearchResult Searcher::iterative_deepening(const Limits
                 // or delay.
                 int dmate = std::max(mate_ply, depth);
                 time_manager.set_matesearch_on(true);
-                auto [eval_ms, nt_ms] = search<true, is_white, false, true, NodeType::PV>(dmate, 0, alpha, beta, 0);
+                auto [eval_ms, nt_ms] = search<is_white, false, true, NodeType::Root>(dmate, 0, alpha, beta, 0);
                 if (eval_ms > eval && nt_ms != Bound::Timeout)
                     eval = eval_ms;
                 else
@@ -246,7 +247,7 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
     }
     int fails = 0;
     while (true) {
-        auto res = search<true, is_white, false, false, NodeType::PV>(depth, 0, alpha, beta, 0);
+        auto res = search<is_white, false, false, NodeType::Root>(depth, 0, alpha, beta, 0);
         if (res.second == Bound::Timeout)
             return res;
         int score = res.first;
@@ -261,7 +262,7 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
     return {0, Bound::Timeout};
 }
 
-template <bool is_root, bool is_white, bool is_zw, bool is_mate_search, NodeType node_type>
+template <bool is_white, bool is_zw, bool is_mate_search, NodeType node_type>
 std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, int num_extensions) {
     if (should_abort()) {
         return {0, Bound::Timeout};
@@ -296,6 +297,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (ply >= MAX_PLY - 1) {
         return {eval.evaluate(board), Bound::Exact};
     };
+    constexpr bool is_root = node_type == NodeType::Root;
 
     Move best_curr_move;
     int bestscore = -INF;
@@ -342,7 +344,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             in_null = true;
             make_nullmove<is_white>();
             std::pair<int, Bound> res =
-                search<false, !is_white, true, is_mate_search, NodeType::CUT>(depth - reduction - 1, ply + 1, -beta, -(beta - 1), num_extensions);
+                search<!is_white, true, is_mate_search, NodeType::CUT>(depth - reduction - 1, ply + 1, -beta, -(beta - 1), num_extensions);
             int eval = -res.first;
             undo_move<is_white>();
             in_null = false;
@@ -378,7 +380,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
 
                 make_move<is_white>(moveres.move);
                 std::pair<int, Bound> res =
-                    search<false, !is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - settings.mc_r, ply + 1, -beta, -(beta - 1), num_extensions);
+                    search<!is_white, is_zw, is_mate_search, NodeType::ALL>(depth - 1 - settings.mc_r, ply + 1, -beta, -(beta - 1), num_extensions);
                 undo_move<is_white>();
                 if (res.second == Bound::Timeout)
                     return res;
@@ -412,8 +414,9 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         int eval;
         std::pair<int, Bound> res;
         if (i == 0) {
-            constexpr NodeType child_node = node_type == NodeType::PV ? NodeType::PV : (node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT);
-            res = search<false, !is_white, is_zw, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
+            constexpr NodeType child_node =
+                (node_type == NodeType::PV || is_root) ? NodeType::PV : (node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT);
+            res = search<!is_white, is_zw, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
         } else {
             // futility pruning:
             //  if move is quiet, and standing pat + margin*depth < alpha,
@@ -442,8 +445,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
                     stats.reductions_cnt++;
                 }
             }
-            res = search<false, !is_white, true, is_mate_search, child_node>(depth - 1 + extension - r, ply + 1, -(alpha + 1), -alpha,
-                                                                             num_extensions + extension);
+            res = search<!is_white, true, is_mate_search, child_node>(depth - 1 + extension - r, ply + 1, -(alpha + 1), -alpha, num_extensions + extension);
             if (res.second == Bound::Timeout) {
                 undo_move<is_white>();
                 return res;
@@ -451,8 +453,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             eval = -res.first;
             // full search, null window
             if (eval > alpha && r > 0) {
-                res = search<false, !is_white, true, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -(alpha + 1), -alpha,
-                                                                                 num_extensions + extension);
+                res = search<!is_white, true, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -(alpha + 1), -alpha, num_extensions + extension);
                 if (res.second == Bound::Timeout) {
                     undo_move<is_white>();
                     return res;
@@ -463,7 +464,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
 
             // pvs kicks in: Full window. //should be nodetype PV here?
             if ((eval > alpha) && (eval < beta)) {
-                res = search<false, !is_white, is_zw, is_mate_search, NodeType::PV>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
+                res = search<!is_white, is_zw, is_mate_search, NodeType::PV>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
                 if (res.second == Bound::Timeout) {
                     undo_move<is_white>();
                     return res;

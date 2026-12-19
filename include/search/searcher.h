@@ -33,7 +33,7 @@ struct SearchStatistics {
     long int nodes_quiesence_evaluated = 0;
 };
 
-enum class NodeType : uint8_t { PV, CUT, ALL };
+enum class NodeType : uint8_t { Root, PV, CUT, ALL };
 
 struct Limits {
     TimeControl time;
@@ -110,7 +110,7 @@ class Searcher {
      * @param[in] num_extensions - number of move extensions performed so far
      * @return Pair of the eval and bound type.
      */
-    template <bool is_root, bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
+    template <bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
     std::pair<int, Bound> search(int depth, int ply, int alpha, int beta, int num_extensions);
     /**
      * @brief Quiesence search. Only evaluates captures
