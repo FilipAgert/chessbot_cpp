@@ -83,7 +83,25 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
 
     void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
 
-    void prefetch(const KeyDelta kd) const {}
+    /**
+     * @brief Prefetches the weight rows touched by this move so the later update() hits cache.
+     */
+    void prefetch(const KeyDelta &kd) const {
+        constexpr size_t row_bytes = size_t(output_size) * sizeof(ScalarWeight);
+        constexpr size_t row_lines = (row_bytes + 63) / 64;
+        constexpr size_t PREFETCH_LINES = row_lines < 2 ? row_lines : 2; // To tune: 1, 2, or row_lines
+
+        const auto prefetch_row = [this](int16_t key) {
+            const char *row = reinterpret_cast<const char *>(weights.data() + size_t(key) * output_size);
+            for (size_t i = 0; i < PREFETCH_LINES; ++i)
+                __builtin_prefetch(row + i * 64, /*rw=*/0, /*locality=*/3);
+        };
+
+        for (uint8_t i = 0; i < kd.nsub; ++i)
+            prefetch_row(kd.sub[i]);
+        for (uint8_t i = 0; i < kd.nadd; ++i)
+            prefetch_row(kd.add[i]);
+    }
 
   private:
     template <typename DstVec, typename SrcVec> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
