@@ -65,6 +65,8 @@ class NNUEval : public Eval {
             }
             if (p == 0 && !acc_stack[p].computed) [[unlikely]]
                 throw std::runtime_error("root must be computed");
+            for (int q = p + 1; q <= acc_stack.top_idx; ++q)
+                acc_stack[q].template prefetch_write</*lines=*/2>();
 
             // now we know acc_stack[p] is computed and we start from here.
             // start at p + 1 since ply p is comptued.

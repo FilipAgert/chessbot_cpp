@@ -11,6 +11,7 @@ template <typename Scalar, size_t N> struct alignas(64) APSAcc {
     static constexpr int input_size = NUM_FEATURES;
     static constexpr int output_size = static_cast<int>(N);
     static constexpr bool WHITE_RELATIVE = true;
+    static constexpr size_t byte_size = sizeof(Scalar) * output_size;
 
     using ScalarType = Scalar;
     using Vec = Eigen::Matrix<Scalar, output_size, 1>;
@@ -19,7 +20,13 @@ template <typename Scalar, size_t N> struct alignas(64) APSAcc {
     using ConstView = Eigen::Map<const Vec, Eigen::Aligned64>;
 
     alignas(64) Output output;
-
+    template <size_t Lines = 2> void prefetch_write() const noexcept {
+        const char *p = reinterpret_cast<const char *>(output.data());
+        constexpr size_t total_lines = (byte_size + 63) / 64;
+        constexpr size_t n = Lines < total_lines ? Lines : total_lines;
+        for (size_t i = 0; i < n; ++i)
+            __builtin_prefetch(p + i * 64, /*rw=*/1, /*locality=*/3);
+    }
     static inline constexpr int key(Feature f) {
         constexpr int per_c = NUM_FEATURES / 2;
         assert(f.p.v >= 1 && f.p.v <= 6);
