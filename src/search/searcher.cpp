@@ -301,7 +301,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
 
     Move best_curr_move;
     int bestscore = -INF;
-    Bound nodetype = Bound::UB;
+    Bound bound = Bound::UB;
 
     uint64_t zob_hash = state_stack.top().hash;
     TTProbeResult tt_probe = probe_tt < !is_root && !is_mate_search && node_type != NodeType::PV > (zob_hash, depth, ply, alpha, beta);
@@ -316,7 +316,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     // conditions: not PV
     //             not in check
     //             tt move is not capture and exists.
-    if constexpr (node_type != NodeType::PV) {
+    if constexpr (node_type != NodeType::PV && !is_root) {
         if (first_move && !king_checked && !board.is_move_capture(first_move.value())) {
             int rfp;
             const int rfp_lim = beta + settings.rfp_depth_scale * depth;
@@ -421,7 +421,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             // futility pruning:
             //  if move is quiet, and standing pat + margin*depth < alpha,
             //  if move does not check, it will likely not raise alpha.
-            if constexpr (node_type != NodeType::PV) {
+            if constexpr (node_type != NodeType::PV && !is_root) {
                 uint8_t mt = MoveOrder::get_movetype(moveres.score);
                 int margin = settings.futility_pruning_margin;
                 if (depth <= 4 && !king_checked && !enemy_king_checked && (standing_pat + margin * depth <= alpha) &&
@@ -514,7 +514,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         if (eval > alpha) { // if alpha is raised, then we have found an exact node.
             alpha = eval;   // if alpha is never raised, the value returned will be an
                             // upper bound.
-            nodetype = Bound::Exact;
+            bound = Bound::Exact;
         }
     }
 
@@ -525,8 +525,8 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             return {0, Bound::Exact};
         }
     }
-    tt.store(zob_hash, nodetype == Bound::Exact ? best_curr_move : Move(), score_to_tt(alpha, ply), nodetype, depth);
-    return {alpha, nodetype};
+    tt.store(zob_hash, bound == Bound::Exact ? best_curr_move : Move(), score_to_tt(alpha, ply), bound, depth);
+    return {alpha, bound};
 }
 
 template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qsearch(int ply, int alpha, int beta) {
