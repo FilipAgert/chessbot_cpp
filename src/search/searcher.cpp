@@ -96,7 +96,7 @@ void RootMove::shift_to_previous() {
     prev_effort = effort;
     score = -INF;
     effort = 0;
-    pv.clear();
+    pv.resize(1);
 }
 void RootMove::shift_to_exact() {
     if (score == -INF || pv.empty()) {
