@@ -635,7 +635,7 @@ template <bool is_white> void Searcher::make_move(Move move) {
 
 template <bool is_white> void Searcher::undo_move() {
     Move move = move_stack.top();
-    eval.pop_move(move, board);
+    eval.pop_move();
     move_stack.pop();
     board.undo_move<is_white>(restore_info_stack.peek(), std::move(move));
     restore_info_stack.pop();

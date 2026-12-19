@@ -57,7 +57,7 @@ int MovegenBenchmark::recurse_moves(Board &state, int print_depth, int curr_dept
         }
         total_moves += this_move_nbr;
         if (eval)
-            eval.value().get().pop_move(move, state);
+            eval.value().get().pop_move();
         state.undo_move<is_white>(info, move);
     }
     return total_moves;
