@@ -33,8 +33,6 @@ struct SearchStatistics {
     long int nodes_quiesence_evaluated = 0;
 
     long int nodes() const;
-
-    void next_iter();
 };
 
 enum class NodeType : uint8_t { Root, PV, CUT, ALL };

@@ -44,7 +44,7 @@ inline int score_from_tt(int score, int ply) {
         return score + ply;
     return score;
 }
-long int SearchStatistics::nodes() const { return nodes_evaluated + nodes_quiesence_evaluated; }
+long int SearchStatistics::nodes() const { return nodes_evaluated; }
 
 RootPvMoves::RootPvMoves() { reserve(MAX_PLY); }
 
@@ -677,7 +677,7 @@ template <bool is_white> void Searcher::undo_move(int ply) {
     board.undo_move<is_white>(stack[ply].move_info, std::move(move));
     state_stack.pop();
 }
-bool Searcher::should_abort() const { return (total_nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
+bool Searcher::should_abort() const { return (stats.nodes() >= nodes_cap) || stop_requested || (!must_finish_search && time_manager.get_should_stop()); }
 
 int Searcher::reduction(int depth, int i) const {
     int r = std::floor(settings.reduction_offset + std::log(double(depth)) * std::log(double(i)) * settings.reduction_mult);
