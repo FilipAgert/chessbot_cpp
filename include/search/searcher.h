@@ -165,8 +165,6 @@ class Searcher {
      */
     long total_nodes() const;
     // definitions
-    static constexpr int MAX_PLY = 128;
-    static constexpr int INF = 10000000;
     static constexpr int REDUCTION_DEPTH_CAP = 64;
 
     // Communicate with engine
