@@ -110,11 +110,11 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
         const auto &a = kd.add;
 
         if (kd.nsub == 1 && kd.nadd == 1) [[likely]] {
-            dst = -row(s[0]) + row(a[0]); // quiet move / promotion
+            dst += row(a[0]) - row(s[0]); // quiet move / promotion
         } else if (kd.nsub == 2 && kd.nadd == 1) {
-            dst = -row(s[0]) - row(s[1]) + row(a[0]); // capture
+            dst += row(a[0]) - row(s[0]) - row(s[1]); // capture
         } else if (kd.nsub == 2 && kd.nadd == 2) {
-            dst = -row(s[0]) - row(s[1]) + row(a[0]) + row(a[1]); // castling
+            dst += row(a[0]) + row(a[1]) - row(s[0]) - row(s[1]); // castling
         } else [[unlikely]] {
         }
     }
