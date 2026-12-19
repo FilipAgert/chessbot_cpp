@@ -965,6 +965,7 @@ struct alignas(64) Board {
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
     void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
                            const BB checker_mask, const BB allowed, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
+        static_assert(ptype != pieces::pawn, "Use the dedicated pawn function");
         const BB pinned = pi.pinned;
         if constexpr (ptype == pieces::knight)
             piece_bb &= ~pinned;
