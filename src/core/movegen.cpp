@@ -89,11 +89,10 @@ extern const std::array<std::array<BB, 64>, 2> pawn_attack_lookup = []() {
 }();
 uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
                     const Color turn_color) {
-    uint64_t king_bb = king_loc.bitboard();
-    return (king_castle_moves(king_bb, all_bb, enemy_atk_bb, castle, turn_color) | (king_atk(king_loc))) & (~(friendly_bb | enemy_atk_bb));
+    return (king_castle_moves(all_bb, enemy_atk_bb, castle, turn_color) | (king_atk(king_loc))) & (~(friendly_bb | enemy_atk_bb));
 }
 
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color) {
+uint64_t king_castle_moves(const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color) {
     // Castle flag is 0bxxxx
     //                  qkQK. First, check if our side can castle.
     const uint8_t castle_flag = 0b0011 * (turn_color == Color::WHITE) + 0b1100 * (turn_color == Color::BLACK);

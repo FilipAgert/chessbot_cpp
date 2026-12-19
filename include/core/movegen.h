@@ -490,7 +490,7 @@ constexpr uint64_t king_atk_bb(BB king_bb) { return king_atk(Square(BitBoard::ls
  */
 uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
                     const Color turn_color);
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color);
+uint64_t king_castle_moves(const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color);
 
 /**
  * @brief Generates all moves for rooks given a bitboard of its location

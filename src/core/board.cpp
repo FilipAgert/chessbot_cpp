@@ -395,8 +395,7 @@ template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
     case Move::MOVEFLAG_long_castling:
         [[fallthrough]];
     case Move::MOVEFLAG_short_castling:
-        if (piece.type() == PieceType::KING &&
-            (target_bb & movegen::king_castle_moves(source_bb, occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
+        if (piece.type() == PieceType::KING && (target_bb & movegen::king_castle_moves(occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
             return true;
         }
         break;
