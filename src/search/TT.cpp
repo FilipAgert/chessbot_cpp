@@ -60,45 +60,7 @@ std::optional<TranspositionEntry> TranspositionTable::get(uint64_t hash) {
     }
     return maybe;
 }
-std::vector<Move> TranspositionTable::get_pv(Board &board, Move bestmove, int depth, StateStack &stack) {
-    std::stack<RestoreMoveInfo> restore_stack;
-    if (!bestmove.is_valid())
-        return {};
-    std::vector<Move> pv_line{bestmove};
-    RestoreMoveInfo info = board.get_turn_color() == Color::WHITE ? board.do_move<true>(bestmove) : board.do_move<false>(bestmove);
-    restore_stack.push(info);
-    [[maybe_unused]] int pre_len = stack.len();
-    stack.push({hasher.hash_board(board), board.get_num_pieces()});
 
-    for (int i = 0; i < depth - 1; i++) {
-        if (Eval::forced_draw_ply(board) || stack.atleast_num(stack.top(), 2))
-            break;
-        uint64_t hash = stack.top().hash;
-        std::optional<TranspositionEntry> entry = get(hash);
-        if (!entry || !entry->is_valid_move())
-            break;
-
-        const bool white = board.get_turn_color() == Color::WHITE;
-        const Move m = entry->bestmove;
-        bool is_legal = board.is_move_legal_expensive(m);
-        if (!is_legal)
-            break; // stale entry or hash collision: stop the PV here
-
-        RestoreMoveInfo info = white ? board.do_move<true>(m) : board.do_move<false>(m);
-        pv_line.push_back(m);
-        restore_stack.push(info);
-        stack.push({hasher.hash_board(board), board.get_num_pieces()});
-    }
-
-    for (int i = (int)pv_line.size() - 1; i >= 0; i--) {
-        RestoreMoveInfo info = restore_stack.top();
-        restore_stack.pop();
-        stack.pop();
-        board.undo_move(info, pv_line[i]);
-    }
-    assert(stack.len() == pre_len);
-    return pv_line;
-}
 int TranspositionTable::load_factor() const { return writes > 0 ? (overwrites * 1000) / writes : 0; }
 
 void TranspositionTable::clear() {
