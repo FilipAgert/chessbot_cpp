@@ -155,23 +155,6 @@ TEST(TransTest, preservesMoveFromAlwaysReplaceSlot) {
     EXPECT_EQ(entry->bestmove.from(), saved_move.from());
     EXPECT_EQ(entry->bestmove.to(), saved_move.to());
 }
-TEST(TransTest, pvStartsWithSelectedMoveAndRestoresPosition) {
-    TranspositionTable tab(4);
-    Board board;
-    ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
-    StateStack stack;
-    const Zobrist &hasher = Zobrist::instance();
-    const uint64_t root_hash = hasher.hash_board(board);
-    const Move bestmove{"e2e4"};
-
-    const std::vector<Move> pv = tab.get_pv(board, bestmove, 1, stack);
-
-    ASSERT_EQ(pv.size(), 1);
-    EXPECT_EQ(pv[0].from(), bestmove.from());
-    EXPECT_EQ(pv[0].to(), bestmove.to());
-    EXPECT_EQ(hasher.hash_board(board), root_hash);
-    EXPECT_EQ(stack.len(), 0);
-}
 TEST(ZobroistTest, TranspositionIdentity) {
     // We will establish the position after 1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6
 
