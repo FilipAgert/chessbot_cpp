@@ -83,7 +83,7 @@ template <typename Acc, typename ScalarWeight = typename Acc::ScalarType> struct
 
     void update(const Accumulator &acc_old, Accumulator &acc_new, const KeyDelta kd) const { apply_delta(acc_old.output, acc_new.output, kd); }
 
-    void prefetch(const FeatureDelta &fd) const {}
+    void prefetch(const KeyDelta kd) const {}
 
   private:
     template <typename DstVec, typename SrcVec> void apply_delta(const SrcVec &src, DstVec &dst, const KeyDelta kd) const {
