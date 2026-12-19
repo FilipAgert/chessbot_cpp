@@ -94,10 +94,12 @@ void RootMove::shift_to_previous() {
         prev_inexact_upper = inexact_upper;
     }
     prev_effort = effort;
+    score = -INF;
+    effort = 0;
     pv.clear();
 }
 void RootMove::shift_to_exact() {
-    if (score == -INF) {
+    if (score == -INF || pv.empty()) {
         pv = previous_pv;
         score = prev_score;
 

@@ -136,7 +136,7 @@ bool Engine::info_queue_empty() {
 
 Move Engine::get_bestmove() const {
     std::lock_guard<std::mutex> lock(last_result_mutex);
-    if (last_result)
+    if (last_result && !(*last_result).pv.empty())
         return (*last_result).pv[0];
     return Move();
 }
@@ -144,7 +144,7 @@ Move Engine::get_pondermove() const {
     std::lock_guard<std::mutex> lock(last_result_mutex);
     if (last_result) {
         auto pv = (*last_result).pv;
-        if (pv.size() > 0)
+        if (pv.size() > 1)
             return pv[1];
     }
     return Move();
