@@ -1025,7 +1025,6 @@ struct alignas(64) Board {
      */
     template <Piece_t ptype, bool is_white> BB to_squares(uint8_t sq, BB friendly_bb, BB enemy_bb, BB ep_bb, uint8_t castleinfo) const {
         BB piece_bb = BitBoard::one_high(sq);
-        constexpr uint8_t color = is_white ? pieces::white : pieces::black;
         BB to_squares;
         if constexpr (ptype == pieces::pawn) {
             to_squares = movegen::pawn_moves<is_white>(piece_bb, friendly_bb, enemy_bb, ep_bb);
