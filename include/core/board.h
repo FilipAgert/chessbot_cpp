@@ -612,15 +612,8 @@ struct alignas(64) Board {
             gen_add_all_moves<pieces::knight, stype, ctype, is_white>(moves, num_moves, knight_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
                                                                       king_attackers);
 
-            // Special case: the king attacker might be a pawn which can be captured en_passant.
-            if constexpr (ctype.one_check)
-                checker_mask |= ep_bb;
-            allowed = get_allowed_bb<pieces::pawn, stype>(enemy_bb, ep_bb);
-            // Sometimes will evaluate an en passant capture does not capture a checking pawn. Most of the time. However, I think that the cost of this
-            // extra check is lower than the if-else statements of checking if it is a pawn that is checking the king.
-            // The only case where an en-passant leads to a check is either the pawn checks, or its a discovered check.
-            gen_add_all_moves<pieces::pawn, stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, checker_mask, allowed, pi, ep_bb,
-                                                                    king_attackers);
+            gen_pawn_moves<stype, ctype, is_white>(moves, num_moves, pawn_bb, friendly_bb, enemy_bb, checker_mask, pi, ep_bb, king_attackers);
+
             return num_moves;
         }
     }
@@ -899,7 +892,7 @@ struct alignas(64) Board {
      * calling this routine
      * @param[in] from from square.
      */
-    template <bool is_white, Piece_t type, SearchType stype> void add_moves(std::span<Move> moves, size_t &num_moves, uint64_t &to_bb, const uint8_t from) {
+    template <bool is_white, Piece_t type, SearchType stype> void add_moves(std::span<Move> moves, size_t &num_moves, uint64_t to_bb, const uint8_t from) {
         constexpr uint8_t friendly_longsq = is_white ? 0 : 56;
         constexpr uint8_t friendly_shortsq = is_white ? 7 : 63;
         BitLoop(to_bb) {
@@ -985,6 +978,118 @@ struct alignas(64) Board {
             if (pinned & (1ULL << sq)) // if pc pinned
                 to_sqs &= line_lookup[pi.kingloc][sq];
             add_moves<is_white, ptype, stype>(moves, num_moves, to_sqs, sq);
+        }
+    }
+
+    template <bool w> static constexpr int D_PUSH = w ? 8 : -8;
+    template <bool w> static constexpr int D_WEST = w ? 7 : -9;
+    template <bool w> static constexpr int D_EAST = w ? 9 : -7;
+    template <bool w> static constexpr BB RANK3 = w ? masks::bottom << 16 : masks::top >> 16; // rank the pawns land on after a single push
+
+    template <bool w, SearchType stype, bool promo, Flag_t flag = moveflag::MOVEFLAG_silent>
+    void emit_pawn(std::span<Move> moves, size_t &num_moves, BB to_bb, int delta) {
+        BitLoop(to_bb) {
+            uint8_t to = BitBoard::lsb(to_bb);
+            uint8_t from = to - delta;
+            if constexpr (!promo) {
+                moves[num_moves++] = Move(from, to, flag);
+            } else if constexpr (stype.gen_all_promotions()) { // pass stype as a template param
+                moves[num_moves++] = Move(from, to, moveflag::MOVEFLAG_promote_queen);
+                moves[num_moves++] = Move(from, to, moveflag::MOVEFLAG_promote_rook);
+                moves[num_moves++] = Move(from, to, moveflag::MOVEFLAG_promote_bishop);
+                moves[num_moves++] = Move(from, to, moveflag::MOVEFLAG_promote_knight);
+            } else {
+                moves[num_moves++] = Move(from, to, moveflag::MOVEFLAG_promote_queen);
+            }
+        }
+    }
+
+    template <SearchType stype, check_type ctype, bool is_white>
+    void gen_pawn_moves(std::span<Move> moves, size_t &num_moves, BB pawns, BB friendly, BB enemy, BB checker_mask, const pininfo pi, BB ep_bb,
+                        BB king_attackers) {
+        BB pinned = pi.pinned;
+        BB free_pawns = pawns & ~pinned;
+        BB empty = ~(friendly | enemy);
+
+        BB push1 = movegen::pawn_push_up<is_white>(free_pawns) & empty;
+        BB push2 = movegen::pawn_push_up<is_white>(push1 & RANK3<is_white>) & empty;
+        BB west = movegen::pawn_cap_west<is_white>(free_pawns) & enemy;
+        BB east = movegen::pawn_cap_east<is_white>(free_pawns) & enemy;
+        // (Ep handled seperately)
+        if constexpr (ctype.one_check || ctype.slider_check) {
+            push1 &= checker_mask;
+            push2 &= checker_mask;
+            west &= checker_mask;
+            east &= checker_mask;
+        }
+
+        constexpr bool promos = stype.gen_all_promotions() || stype.gen_queen_promotions();
+        if constexpr (stype.gen_quiet()) {
+            emit_pawn<is_white, stype, false>(moves, num_moves, push1 & ~topbot, D_PUSH<is_white>);
+            emit_pawn<is_white, stype, false, moveflag::MOVEFLAG_pawn_double_push>(moves, num_moves, push2, 2 * D_PUSH<is_white>);
+        }
+        if constexpr (stype.gen_captures()) {
+            emit_pawn<is_white, stype, false>(moves, num_moves, west & ~topbot, D_WEST<is_white>);
+            emit_pawn<is_white, stype, false>(moves, num_moves, east & ~topbot, D_EAST<is_white>);
+        }
+        if constexpr (promos) {
+            emit_pawn<is_white, stype, true>(moves, num_moves, push1 & topbot, D_PUSH<is_white>);
+            emit_pawn<is_white, stype, true>(moves, num_moves, west & topbot, D_WEST<is_white>);
+            emit_pawn<is_white, stype, true>(moves, num_moves, east & topbot, D_EAST<is_white>);
+        }
+        // pinned pawns!
+        BB pp = pawns & pinned;
+        BitLoop(pp) {
+            uint8_t sq = BitBoard::lsb(pp);
+            BB to = movegen::pawn_moves<is_white>(BitBoard::one_high(sq), friendly, enemy, 0);
+            to &= line_lookup[pi.kingloc][sq] & get_allowed_bb<pieces::pawn, stype>(enemy, 0);
+            // we handle ep explicitly later.
+            if constexpr (ctype.one_check || ctype.slider_check)
+                to &= checker_mask;
+            add_moves<is_white, pieces::pawn, stype>(moves, num_moves, to, sq);
+        }
+
+        // en passant.
+        if constexpr (stype.gen_captures()) {
+            if (ep_bb)
+                gen_ep<is_white, ctype>(moves, num_moves, pawns, friendly, enemy, ep_bb, pi.kingloc, king_attackers);
+        }
+    }
+    /**
+     * @brief does the en passant capture test. can speedup with pins instead of do/undo move.
+     *
+     * @tparam is_white
+     * @tparam ctype
+     * @param moves
+     * @param num_moves
+     * @param pawns
+     * @param friendly
+     * @param enemy
+     * @param ep_bb
+     * @param ksq
+     * @param king_attacker
+     */
+    template <bool is_white, check_type ctype>
+    void gen_ep(std::span<Move> moves, size_t &num_moves, BB pawns, BB friendly, BB enemy, BB ep_bb, uint8_t ksq, BB king_attacker) {
+        const BB captured = is_white ? ep_bb >> 8 : ep_bb << 8; // pawn being captured in ep
+
+        if constexpr (ctype.one_check)
+            if (!(king_attacker & captured))
+                return; // if king is attacked and its not this piece, the ep is useless
+
+        BB attackers = pawns & movegen::pawn_atk_bb<!is_white>(ep_bb);
+        uint8_t to = BitBoard::lsb(ep_bb);
+
+        BitLoop(attackers) {
+            uint8_t from = BitBoard::lsb(attackers);
+            Move testmove = Move(from, to, moveflag::MOVEFLAG_pawn_ep_capture);
+            auto info = do_move<is_white, moveflag::MOVEFLAG_pawn_ep_capture>(testmove);
+            bool iskingcheck = king_checked<is_white>();
+            undo_move<is_white>(info, testmove);
+            if (iskingcheck)
+                continue;
+
+            moves[num_moves++] = testmove;
         }
     }
 
