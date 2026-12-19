@@ -589,7 +589,8 @@ struct alignas(64) Board {
                     bishop_pinmask |= rect_lookup[kingsq][pinnerloc];
                 }
             }
-            pininfo pi = {kingsq, rook_pinmask, bishop_pinmask, pinning_rooks, pinning_bishops};
+            BB pinned = rook_pinmask | bishop_pinmask;
+            pininfo pi = {kingsq, pinned};
 
             // In the movegenerator, if the piece to be moved is on the rook or bishop pin mask,
             // then need to obtain the rectangular mask on which it is allowed to move.
@@ -971,7 +972,7 @@ struct alignas(64) Board {
     template <Piece_t ptype, SearchType stype, check_type ctype, bool is_white>
     void gen_add_all_moves(std::span<Move> moves, size_t &num_moves, uint64_t piece_bb, const uint64_t friendly_bb, const uint64_t enemy_bb,
                            const BB checker_mask, const BB allowed, const pininfo pi, const uint64_t ep_bb, const BB king_attacker) {
-        const BB pinned = pi.rook_pinmask | pi.bishop_pinmask;
+        const BB pinned = pi.pinned;
 
         BB free_bb = piece_bb & ~pinned;
         BB pinned_bb = piece_bb & pinned;
