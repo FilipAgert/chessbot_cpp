@@ -403,11 +403,11 @@ std::pair<int, SearchNodeType> Searcher::search(int depth, int ply, int alpha, i
 
         int extension = 0;
         if constexpr (!is_mate_search) {
-            extension = calculate_extension(moveres.move, i, num_extensions, enemy_king_checked);
+            extension = calculate_extension(num_extensions, enemy_king_checked);
         } else if (alpha < MATE_BOUND && beta >= -MATE_BOUND) {
             // this branch if we are in a losing mate search.
             // a winning mate search gets no extensions.
-            extension = calculate_extension(moveres.move, i, num_extensions, enemy_king_checked);
+            extension = calculate_extension(num_extensions, enemy_king_checked);
         }
         int eval;
         std::pair<int, SearchNodeType> res;
@@ -667,7 +667,7 @@ bool Searcher::is_draw(int ply, bool quiesence) {
         return Eval::insufficient_mating_material(board) || is_repetition(ply) || Eval::forced_draw_ply(board);
 }
 
-int Searcher::calculate_extension(const Move move, uint8_t movenum, int num_extensions, bool enemy_king_checked) const {
+int Searcher::calculate_extension(int num_extensions, bool enemy_king_checked) const {
     constexpr int max_num_extensions = 16;
 
     int extension = 0;

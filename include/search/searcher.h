@@ -136,7 +136,7 @@ class Searcher {
      * @param[in] num_extensions number of extensions previously performed
      * @return move extensions
      */
-    int calculate_extension(const Move move, uint8_t movenum, int num_extensions, bool enemy_king_checked) const;
+    int calculate_extension(int num_extensions, bool enemy_king_checked) const;
     /**
      * @brief Returns true if this board state has occured already in the tree. This means that if
      * the zobroist hash is already in the game stack. It is okay with just one and not thrice,
