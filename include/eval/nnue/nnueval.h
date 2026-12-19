@@ -49,25 +49,24 @@ class NNUEval : public Eval {
         struct StackEntry {
             Accumulator accumulator;
             bool computed; // later do 2 colors.
-            MoveDelta delta;
+            FeatureDelta feature_delta;
         };
         NNUEType nnue;
         AccumulatorStack<StackEntry> acc_stack;
 
-        void update(Accumulator &acc_old, Accumulator &acc_new, const MoveDelta delta, bool mover_is_white) {
-            uint8_t kingloc = 0, otherkingloc = 0;
-            FeatureDelta fd;
-            if (delta.move.is_valid() && delta.move.flag() != Move::MOVEFLAG_null_move) [[likely]] {
-                fd.sub[fd.nsub++] = Feature{kingloc, delta.delta.moved_piece.type(), mover_is_white, delta.move.from()};
-                if (delta.delta.captured_piece != Piece::NONE)
-                    fd.sub[fd.nsub++] = Feature{otherkingloc, delta.delta.captured_piece.type(), !mover_is_white, delta.delta.capture_sq};
-                fd.add[fd.nadd++] = Feature{kingloc, delta.delta.placed_piece.type(), mover_is_white, delta.move.to()};
-                if (delta.delta.rook_piece != Piece::NONE) {
-                    fd.sub[fd.nsub++] = Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_from};
-                    fd.add[fd.nadd++] = Feature{kingloc, delta.delta.rook_piece.type(), mover_is_white, delta.delta.rook_to};
+        void extract_features(const Move move, const HashDelta &delta, bool mover_is_white, FeatureDelta &fd) {
+            uint8_t kingloc = 0, otherkingloc = 0; // FIXME: When its used.
+
+            if (move.is_valid() && move.flag() != Move::MOVEFLAG_null_move) [[likely]] {
+                fd.sub[fd.nsub++] = Feature{kingloc, delta.moved_piece.type(), mover_is_white, move.from()};
+                if (delta.captured_piece != Piece::NONE)
+                    fd.sub[fd.nsub++] = Feature{otherkingloc, delta.captured_piece.type(), !mover_is_white, delta.capture_sq};
+                fd.add[fd.nadd++] = Feature{kingloc, delta.placed_piece.type(), mover_is_white, move.to()};
+                if (delta.rook_piece != Piece::NONE) {
+                    fd.sub[fd.nsub++] = Feature{kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_from};
+                    fd.add[fd.nadd++] = Feature{kingloc, delta.rook_piece.type(), mover_is_white, delta.rook_to};
                 }
             }
-            nnue.feature_transformer.update(acc_old, acc_new, fd);
         }
 
         int evaluate(const Board &board) override {
@@ -87,7 +86,7 @@ class NNUEval : public Eval {
             for (p++; p <= acc_stack.top_idx; p++, is_white = !is_white) {
                 // copy weights from last acc
                 acc_stack[p].accumulator = acc_stack[p - 1].accumulator;
-                update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].delta, is_white);
+                nnue.feature_transformer.update(acc_stack[p - 1].accumulator, acc_stack[p].accumulator, acc_stack[p].feature_delta);
                 acc_stack[p].computed = true;
             }
 #ifndef NDEBUG
@@ -107,12 +106,13 @@ class NNUEval : public Eval {
         void push_move(const HashDelta &delta, Move move, const Board &board) override {
             auto &entry = acc_stack.push(); // uninitiialized.
             entry.computed = false;
-            MoveDelta d{move, delta};
-            entry.delta = d;
+            // == Black since searcher already did do_move on the board. so color was flipped.
+            extract_features(std::move(move), delta, board.get_turn_color() == Color::BLACK, entry.feature_delta);
+
+            // prefetch features!
         }
 
         void pop_move(Move move, const Board &board) override { acc_stack.pop(); }
-
         void init(Board &board) override {
             acc_stack.reset();
             auto &top = acc_stack.push();
