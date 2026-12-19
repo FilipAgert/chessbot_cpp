@@ -107,6 +107,7 @@ class NNUEval : public Eval {
             auto &entry = acc_stack.push(); // uninitiialized.
             entry.computed = false;
             // == Black since searcher already did do_move on the board. so color was flipped.
+            entry.feature_delta.nsub = entry.feature_delta.nadd = 0;
             extract_features(std::move(move), delta, board.get_turn_color() == Color::BLACK, entry.feature_delta);
 
             // prefetch features!
