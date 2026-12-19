@@ -9,9 +9,9 @@ inline const float REDUCTION_MULT = 0.57;
 
 inline int const NULLMOVE_R = 2;
 
-inline const int MC_R = 4; // Reduced search depth.
+inline const int MC_R = 3; // Reduced search depth.
 inline const int MC_C = 3; // Counter. If num moves >= beta in first M moves, prune branch.
-inline const int MC_M = 6; // M > C, number of moves to check
+inline const int MC_M = 5; // M > C, number of moves to check
 
 inline const int FUTILITY_PRUNING_MARGIN = 74;
 inline const int RFP_DEPTH_SCALE = 142;
