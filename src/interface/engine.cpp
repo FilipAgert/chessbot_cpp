@@ -91,6 +91,7 @@ void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, boo
         throw std::runtime_error("Eval not set!");
 
     abort_search_and_wait();
+    last_result = std::nullopt;
 
     eval.value().get().init(board);
     search_finished = false;
@@ -99,11 +100,12 @@ void Engine::start_thinking(const TimeControl &tc, std::optional<int> depth, boo
     time_manager.stop_and_join();
     time_manager.init_search(tc, board.get_turn_color() == Color::WHITE);
     auto run_search = [this, limits = limits]() {
-        SearchResult result = searcher->search(board, state_stack, limits);
+        searcher->search(board, state_stack, limits);
         time_manager.stop_and_join();
         {
             std::lock_guard<std::mutex> lock(last_result_mutex);
-            last_result = result;
+            last_result = searcher->get_bestmove();
+            last_result->shift_to_exact();
         }
         search_finished = true;
     };
@@ -134,11 +136,18 @@ bool Engine::info_queue_empty() {
 
 Move Engine::get_bestmove() const {
     std::lock_guard<std::mutex> lock(last_result_mutex);
-    return last_result.bestmove.value_or(Move());
+    if (last_result)
+        return (*last_result).pv[0];
+    return Move();
 }
 Move Engine::get_pondermove() const {
     std::lock_guard<std::mutex> lock(last_result_mutex);
-    return last_result.pondermove.value_or(Move());
+    if (last_result) {
+        auto pv = (*last_result).pv;
+        if (pv.size() > 0)
+            return pv[1];
+    }
+    return Move();
 }
 void Engine::push_msg(InfoMsg &&msg) {
     std::lock_guard<std::mutex> lock(queue_mutex);

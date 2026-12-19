@@ -93,7 +93,7 @@ struct RootMove {
 
     void update(int score, int effort);
 
-    void update_pv(int score, int alpha, int beta, Move first, const PVMoves &moves);
+    void update_pv(int score, int alpha, int beta, const PVMoves &moves);
 
     /**
      * @brief Takes thes scores effort pv etc and move it to previous.
@@ -101,6 +101,12 @@ struct RootMove {
      *
      */
     void shift_to_previous();
+
+    /**
+     * @brief Picks frmo current and previous, whichever is exact, and sets it into current.
+     *
+     */
+    void shift_to_exact();
 };
 
 using RootMoves = std::vector<RootMove>;
@@ -136,7 +142,7 @@ struct SearchSettings {
 class Searcher {
   public:
     Searcher(Eval::Eval &, TranspositionTable &, TimeManager &, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info, SearchSettings);
-    SearchResult search(const Board &root, const StateStack &state_stack, const Limits &limits);
+    void search(const Board &root, const StateStack &state_stack, const Limits &limits);
     void ponderhit();
     void new_game(); // clears move_history, killers; called on ucinewgame
     /**
@@ -146,9 +152,12 @@ class Searcher {
      */
     void set_settings(SearchSettings &&settings);
 
+    const RootMove &get_rootmove(Move move) const;
+    const RootMove &get_bestmove() const;
+
   private:
     // Search methods
-    template <bool is_white> SearchResult iterative_deepening(const Limits &limits);
+    template <bool is_white> void iterative_deepening(const Limits &limits);
 
     template <bool is_white> std::pair<int, Bound> aspiration_search(int preveval, int depth);
     /**
@@ -214,6 +223,16 @@ class Searcher {
      */
     bool is_draw(int ply, bool in_quiesence);
     template <bool can_cutoff> TTProbeResult probe_tt(uint64_t hash, int depth, int ply, int &alpha, int &beta);
+    /**
+     * @brief Call after search completed and pv sorted.
+     *
+     * @param score
+     * @param alpha
+     * @param beta
+     * @param moves
+     * @return bool if pv updated.
+     */
+    bool report_iteration(int depth, bool timed_out);
 
     // definitions
     static constexpr int REDUCTION_DEPTH_CAP = 64;
