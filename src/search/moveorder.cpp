@@ -229,7 +229,12 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
     }
     case (MovePicker::MovePickerState::GEN_QUIETS): {
         if (!generated_quiets) {
+            const CounterMoveHistory::ScoreArray *cm_row = countermove_history.row_ptr(prevmove); // pointer to [prev piece][prev to] block
+            for (size_t off = 0; off < countermove_history.row_bytes; off += 64)
+                __builtin_prefetch(reinterpret_cast<const char *>(cm_row) + off, 0, 3);
+
             generated_quiets = true;
+
             int num_quiets = board.get_moves<quiet_search, is_white>(std::span(moves_work).subspan(num_captures), in_check);
             quiet_start = num_captures;
 
@@ -242,7 +247,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     continue;
                 }
                 PieceType pt = board.get_piece_at(move.from()).type();
-                int16_t score = history.get<is_white>(pt, move.to()) + countermove_history.WEIGHT * countermove_history.get(prevmove, pt, move.to());
+                int16_t score = history.get<is_white>(pt, move.to()) + countermove_history.WEIGHT * countermove_history.get_from_row(cm_row, pt, move.to());
                 scores_work[i] = make_score(score, ScoreType::QUIET_SAFE);
             }
             quiet_stop = quiet_start + num_quiets;

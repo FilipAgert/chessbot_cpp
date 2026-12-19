@@ -18,6 +18,10 @@ struct CounterMoveHistory {
     CounterMoveHistory() : data(std::make_shared<MoveArray>()) {}
     void clear();
 
+    constexpr static int row_bytes = sizeof(ScoreArray);
+    const ScoreArray *row_ptr(Move prevmove) const { return &(*data)[prevmove.from().square][prevmove.to().square]; }
+
+    inline ValueType get_from_row(const ScoreArray *arr, PieceType curr_p, Square sq) const { return (*arr)[curr_p.v - 1][sq.square]; }
     inline ValueType get(Move prevmove, PieceType curr_p, Square sq) const {
         return (*data)[prevmove.from().square][prevmove.to().square][curr_p.v - 1][sq.square];
     }
