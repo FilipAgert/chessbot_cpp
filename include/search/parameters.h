@@ -3,6 +3,7 @@
 namespace Parameters {
 inline int const DELTA_THRESHHOLD = 326; // safety margin for delta pruning.
 inline int const ASPIRATION_WINDOW = 48;
+inline float const ASPIRATION_SCALING = 4;
 
 inline const float REDUCTION_OFFSET = 0.88;
 inline const float REDUCTION_MULT = 0.57;

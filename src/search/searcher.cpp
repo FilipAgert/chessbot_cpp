@@ -278,7 +278,7 @@ template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int p
             alpha = (++fails > 2) ? -INF : std::max(-INF, score - delta);
         else
             beta = (++fails > 2) ? INF : std::min(INF, score + delta);
-        delta *= 4;
+        delta *= settings.aspiration_scaling;
     }
     return {0, Bound::Timeout};
 }

@@ -5,10 +5,7 @@
 #include <cstdint>
 struct PinInfo {
     Square kingloc;
-    BB rook_pinmask;
-    BB bishop_pinmask;
-    BB rook_pinners;
-    BB bishop_pinners;
+    BB pinned;
 };
 struct SearchType {
     uint8_t data;

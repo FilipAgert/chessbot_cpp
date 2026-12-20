@@ -115,6 +115,7 @@ struct SearchSettings {
     // aspiration
     bool enable_aspiration = true;
     int initial_aspiration_window = Parameters::ASPIRATION_WINDOW;
+    float aspiration_scaling = Parameters::ASPIRATION_SCALING;
 
     // main search parameters
     // LMR
