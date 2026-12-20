@@ -50,7 +50,7 @@ struct History {
 
     template <bool is_white> inline void update(PieceType piece, Square to, int bonus) {
         HistoryArr &h = arr<is_white>();
-        int16_t clamped_bonus = std::clamp<int16_t>(bonus, -MAX_HISTORY, MAX_HISTORY);
+        int16_t clamped_bonus = static_cast<int16_t>(std::clamp(bonus, -MAX_HISTORY, MAX_HISTORY));
         assert(piece.v > 0 && piece.v <= 6);
         h[piece.v - 1][to.square] += clamped_bonus - h[piece.v - 1][to.square] * abs(clamped_bonus) / MAX_HISTORY;
     }
