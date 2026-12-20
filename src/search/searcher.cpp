@@ -89,10 +89,10 @@ void RootMove::update_pv(int value, int alpha, int beta, const PVMoves &child_pv
 void RootMove::shift_to_previous() {
     if (score != -INF) {
         previous_pv = pv;
-        prev_score = score;
         prev_inexact_lower = inexact_lower;
         prev_inexact_upper = inexact_upper;
     }
+    prev_score = score;
     prev_effort = effort;
     score = -INF;
     effort = 0;
