@@ -19,6 +19,7 @@
 #include <chrono>
 #include <fstream>
 #include <gtest/gtest.h>
+#include <iostream>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -678,7 +679,8 @@ TEST(SearcherTest, Arasan2026SuiteFixedTimeSmokeTest) {
     }
 
     EXPECT_EQ(positions, 197);
-    EXPECT_GT(matches, 0);
+    std::cout << "Arasan 2026: " << matches << "/" << positions << " best moves found at 30 ms per position\n";
+    EXPECT_GE(matches, 8);
 }
 
 TEST(SearcherTest, TakesAnAvailableFreeCapture) {
