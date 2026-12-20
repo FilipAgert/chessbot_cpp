@@ -159,6 +159,7 @@ class Searcher {
   private:
     // Search methods
     template <bool is_white> void iterative_deepening(const Limits &limits);
+    template <bool is_white> int mate_search(int score, int depth);
 
     template <bool is_white> std::pair<int, Bound> aspiration_search(int preveval, int depth);
     /**

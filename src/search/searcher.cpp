@@ -232,6 +232,8 @@ template <bool is_white> void Searcher::iterative_deepening(const Limits &limits
 
         auto [eval, nt] = aspiration_search<is_white>(preveval, depth);
         must_finish_search = false;
+        if (std::abs(eval) > MATE_BOUND)
+            eval = mate_search<is_white>(eval, depth);
 
         std::stable_sort(root_moves.begin(), root_moves.end());
 
@@ -252,6 +254,51 @@ template <bool is_white> void Searcher::iterative_deepening(const Limits &limits
     while (time_manager.is_pondering() && !should_abort()) {
         std::this_thread::sleep_for(1ms);
     }
+}
+
+template <bool is_white> int Searcher::mate_search(int score, int depth) {
+    if (std::abs(score) <= MATE_BOUND)
+        return score;
+
+    const int mate_ply = Eval::MATE_SCORE - std::abs(score);
+    const RootMoves previous_root_moves = root_moves;
+    int result = score;
+
+    if (score > 0) {
+        const int max_dmate = mate_ply - 2;
+        if (max_dmate > 0) {
+            time_manager.set_matesearch_on(false);
+            for (int d = 1; d <= max_dmate; d += 2) {
+                if (!time_manager.get_should_start_new_iteration(d))
+                    break;
+
+                root_moves = previous_root_moves;
+                auto [mate_score, bound] = search<is_white, false, true, NodeType::Root>(d, 0, score, Eval::MATE_SCORE, 0);
+                if (mate_score > score && bound != Bound::Timeout) {
+                    result = mate_score;
+                    std::stable_sort(root_moves.begin(), root_moves.end());
+                    break;
+                }
+                root_moves = previous_root_moves;
+            }
+            time_manager.set_matesearch_off();
+        }
+    } else {
+        const int dmate = std::max(mate_ply, depth);
+        time_manager.set_matesearch_on(true);
+
+        auto [mate_score, bound] = search<is_white, false, true, NodeType::Root>(dmate, 0, score, Eval::MATE_SCORE, 0);
+        if (mate_score > score && bound != Bound::Timeout) {
+            result = mate_score;
+            std::stable_sort(root_moves.begin(), root_moves.end());
+        } else {
+            root_moves = previous_root_moves;
+        }
+
+        time_manager.set_matesearch_off();
+    }
+
+    return result;
 }
 
 template <bool is_white> std::pair<int, Bound> Searcher::aspiration_search(int preveval, int depth) {
