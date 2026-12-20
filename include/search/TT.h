@@ -4,9 +4,9 @@
 
 #include "core/board.h"
 #include "core/coordinate.h"
-#include "core/integer_representation.h"
 #include "core/zobrist.h"
 #include "search/state_history.h"
+#include "search/types.h"
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -20,7 +20,7 @@ struct TranspositionEntry {
     // Why 48? because the key contains part of the hash anyway. 64-48 = 16 bits minimum in key for this to not destroy information.
     // Key uses rightmost bits, so
     // this must use the leftmost bits.
-    SearchNodeType nodetype : 2 = SearchNodeType::invalid;
+    Bound nodetype : 2 = Bound::Invalid;
     uint8_t depth = 0; // to what depth was this move searched? Can only accept if our depth is
     int eval = 0;      // Integrated bounds and values. 4n = exact eval n. 4n + 1 = a lower bound. 4n -
     Move bestmove = Move();
@@ -29,11 +29,11 @@ struct TranspositionEntry {
     // same or shallower.
     inline bool is_valid_move() const { return (bestmove.from() != bestmove.to()); }
 
-    bool is_exact() const { return nodetype == SearchNodeType::exact; }
-    bool is_lb() const { return nodetype == SearchNodeType::lb; }
-    bool is_ub() const { return nodetype == SearchNodeType::ub; }
+    bool is_exact() const { return nodetype == Bound::Exact; }
+    bool is_lb() const { return nodetype == Bound::LB; }
+    bool is_ub() const { return nodetype == Bound::UB; }
 };
-constexpr TranspositionEntry nullentry = {0, SearchNodeType::invalid, 0, 0, Move(Square::A1, Square::A1), 0}; // transposition_entry{0, Move(0, 0), 0, 4, 0};
+constexpr TranspositionEntry nullentry = {0, Bound::Invalid, 0, 0, Move(Square::A1, Square::A1), 0}; // transposition_entry{0, Move(0, 0), 0, 4, 0};
 
 struct alignas(32) TranspositionBucket {
     TranspositionEntry depth_pref;
@@ -48,7 +48,7 @@ static_assert(alignof(TranspositionBucket) == 32);
 struct TTProbeResult {
     int score = 0;
     std::optional<Move> tt_move = std::nullopt;
-    SearchNodeType bound = SearchNodeType::invalid;
+    Bound bound = Bound::Invalid;
     bool cutoff = false;
 };
 struct TranspositionTable {
@@ -56,7 +56,7 @@ struct TranspositionTable {
     TranspositionBucket *arr = nullptr;
     size_t arr_bytes = 0;
     size_t table_size = 0;
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
 
   public:
     static constexpr size_t entry_size = sizeof(TranspositionBucket);
@@ -94,7 +94,7 @@ struct TranspositionTable {
      */
     std::optional<TranspositionEntry> get(uint64_t hash);
 
-    void store(uint64_t hash, Move bestmove, int eval, SearchNodeType nodetype, uint8_t depth);
+    void store(uint64_t hash, Move bestmove, int eval, Bound nodetype, uint8_t depth);
     /**
      * @brief Gets if the entry provided is
      *
@@ -127,7 +127,7 @@ struct TranspositionTable {
     std::vector<Move> get_pv(Board &board, Move bestmove, int depth, StateStack &stack);
 
     /**
-     * @brief Fetches the hash from cache. to be done immediately after zobroisthasher hashes on do_move.
+     * @brief Fetches the hash from cache. to be done immediately after Zobrist hashes on do_move.
      * 0: read 1: low temporal locality.
      * @param hash
      */

@@ -10,15 +10,16 @@
 #include "search/info.h"
 #include "search/moveorder.h"
 #include "search/state_history.h"
+#include "search/types.h"
 
 #include "search/parameters.h"
 #include "search/time_manager.h"
+#include "utils/stack.h"
 #include <array>
 #include <atomic>
 #include <functional>
 #include <limits>
 #include <optional>
-#include <stack>
 
 struct SearchStatistics {
     int seldepth = 0;
@@ -32,7 +33,7 @@ struct SearchStatistics {
     long int nodes_quiesence_evaluated = 0;
 };
 
-enum class NodeType : uint8_t { PV, CUT, ALL };
+enum class NodeType : uint8_t { Root, PV, CUT, ALL };
 
 struct Limits {
     TimeControl time;
@@ -52,6 +53,7 @@ struct SearchSettings {
     // aspiration
     bool enable_aspiration = true;
     int initial_aspiration_window = Parameters::ASPIRATION_WINDOW;
+    float aspiration_scaling = Parameters::ASPIRATION_SCALING;
 
     // main search parameters
     // LMR
@@ -91,9 +93,9 @@ class Searcher {
 
   private:
     // Search methods
-    template <bool is_white> SearchResult think_loop(const Limits &limits);
+    template <bool is_white> SearchResult iterative_deepening(const Limits &limits);
 
-    template <bool is_white> std::pair<int, SearchNodeType> aspiration_search(int preveval, int depth);
+    template <bool is_white> std::pair<int, Bound> aspiration_search(int preveval, int depth);
     /**
      * @brief Alpha beta pruning. This is quite complicated. alpha is the maximal guaranteed score
      * that the maximising player (white) can achive. Beta is the minimum guaranteed score that the
@@ -109,8 +111,8 @@ class Searcher {
      * @param[in] num_extensions - number of move extensions performed so far
      * @return Pair of the eval and bound type.
      */
-    template <bool is_root, bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
-    std::pair<int, SearchNodeType> alpha_beta(int depth, int ply, int alpha, int beta, int num_extensions);
+    template <bool is_white, bool is_zw, bool is_matesearch = false, NodeType node_type>
+    std::pair<int, Bound> search(int depth, int ply, int alpha, int beta, int num_extensions);
     /**
      * @brief Quiesence search. Only evaluates captures
      * @param [in] ply - Number of ply moves deep. 0 is root node and counting up.
@@ -118,7 +120,7 @@ class Searcher {
      * @param[in] beta Minimum guaranteeds core of minimising player
      * @return Score of current state.
      */
-    template <bool is_white, bool is_mate_search> std::pair<int, SearchNodeType> quiesence(int ply, int alpha, int beta);
+    template <bool is_white, bool is_mate_search> std::pair<int, Bound> qsearch(int ply, int alpha, int beta);
 
     template <bool is_white> void make_nullmove();
     template <bool is_white> void make_move(Move move);
@@ -136,7 +138,7 @@ class Searcher {
      * @param[in] num_extensions number of extensions previously performed
      * @return move extensions
      */
-    int calculate_extension(const Move move, uint8_t movenum, int num_extensions, bool enemy_king_checked) const;
+    int calculate_extension(int num_extensions, bool enemy_king_checked) const;
     /**
      * @brief Returns true if this board state has occured already in the tree. This means that if
      * the zobroist hash is already in the game stack. It is okay with just one and not thrice,
@@ -165,8 +167,6 @@ class Searcher {
      */
     long total_nodes() const;
     // definitions
-    static constexpr int MAX_PLY = 128;
-    static constexpr int INF = 10000000;
     static constexpr int REDUCTION_DEPTH_CAP = 64;
 
     // Communicate with engine
@@ -176,7 +176,7 @@ class Searcher {
     // private members
     Eval::Eval &eval;
     TranspositionTable &tt;
-    const ZobroistHasher &hasher = ZobroistHasher::instance();
+    const Zobrist &hasher = Zobrist::instance();
     TimeManager &time_manager;
 
     StateStack state_stack;
@@ -188,8 +188,9 @@ class Searcher {
     std::array<std::array<MoveOrder::MoveScore, max_legal_moves>, MAX_PLY> move_heuristic_score;
     std::array<KillerMoves, MAX_PLY> killer_moves;
     std::array<std::array<int, max_legal_moves>, REDUCTION_DEPTH_CAP> reductions; // move reductions.
-    std::stack<Move> move_stack;
-    std::stack<RestoreMoveInfo> restore_info_stack;
+
+    Stack<Move, MAX_PLY> move_stack;
+    Stack<RestoreMoveInfo, MAX_PLY> restore_info_stack;
 
     SearchStatistics stats = {};
     SearchSettings settings;

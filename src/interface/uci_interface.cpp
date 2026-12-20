@@ -1,8 +1,10 @@
 #include "interface/uci_interface.h"
+#include "core/notation_interface.h"
 #include "eval.h"
 #include "interface/engine.h"
 #include "nnue/implemented.h"
 #include "nnue/nnueval.h"
+#include "parameters.h"
 #include "search/time_manager.h"
 #include "searcher.h"
 #include "tools/movegen_benchmark.h"
@@ -27,6 +29,9 @@ constexpr float REDUCTION_MULT_MAX = 5.0f;
 
 constexpr int ASPIRATION_WINDOW_MIN = 1;
 constexpr int ASPIRATION_WINDOW_MAX = 100;
+
+constexpr float ASPIRATION_SCALING_MIN = 1.5;
+constexpr float ASPIRATION_SCALING_MAX = 5.0;
 
 constexpr int RFP_DEPTH_SCALE_MIN = 0;
 constexpr int RFP_DEPTH_SCALE_MAX = 1000;
@@ -79,6 +84,8 @@ void UCIInterface::process_uci_command(ConfigSettings settings) {
     // Aspiration
     UCIInterface::uci_response(make_check_option("EnableAspiration", true));
     UCIInterface::uci_response(make_spin_option("InitialAspirationWindow", Parameters::ASPIRATION_WINDOW, ASPIRATION_WINDOW_MIN, ASPIRATION_WINDOW_MAX));
+    UCIInterface::uci_response(make_spin_option("AspirationWindowScaling", Utils::float_to_uci_int(Parameters::ASPIRATION_SCALING),
+                                                Utils::float_to_uci_int(ASPIRATION_SCALING_MIN), Utils::float_to_uci_int(ASPIRATION_SCALING_MAX)));
 
     // LMR (scaled by 100)
     UCIInterface::uci_response(make_spin_option("ReductionOffset", Utils::float_to_uci_int(Parameters::REDUCTION_OFFSET),
@@ -150,6 +157,10 @@ void UCIInterface::process_setoption_command(std::string command, ConfigSettings
     } else if (name == "InitialAspirationWindow") {
         if (auto v = Utils::try_process_int(value)) {
             search_settings.initial_aspiration_window = *v;
+        }
+    } else if (name == "AspirationWindowScaling") {
+        if (auto v = Utils::try_process_int(value)) {
+            search_settings.aspiration_scaling = Utils::uci_int_to_float(*v);
         }
     } else if (name == "ReductionOffset") {
         if (auto v = Utils::try_process_int(value)) {

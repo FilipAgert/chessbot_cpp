@@ -37,6 +37,46 @@ std::string to_string_bb(uint64_t bb) {
 void print_full(uint64_t bb) { std::cout << BitBoard::to_string_bb(bb) << "\n"; }
 } // namespace BitBoard
 namespace masks {
+alignas(64) const std::array<std::array<BB, 64>, 64> line_lookup = [] {
+    std::array<std::array<BB, 64>, 64> arr;
+    arr.fill({0ULL});
+
+    // (row step, col step) for rank, file, NE/SW diagonal, NW/SE diagonal
+    constexpr int steps[4][2] = {{0, 1}, {1, 0}, {1, 1}, {1, -1}};
+
+    for (int i = 0; i < 64; i++) {
+        int rowinit = NotationInterface::row(i);
+        int colinit = NotationInterface::col(i);
+
+        for (auto &s : steps) {
+            int dr = s[0], dc = s[1];
+
+            // Build the full line through i: walk both directions to the board edge.
+            BB mask = BitBoard::one_high(i);
+            for (int sign : {1, -1}) {
+                int r = rowinit + sign * dr;
+                int c = colinit + sign * dc;
+                while (r >= 0 && r < 8 && c >= 0 && c < 8) {
+                    mask |= BitBoard::one_high(NotationInterface::idx(r, c));
+                    r += sign * dr;
+                    c += sign * dc;
+                }
+            }
+
+            // Every other square on that line maps to the same mask.
+            for (int r = rowinit, c = colinit; r >= 0 && r < 8 && c >= 0 && c < 8; r += dr, c += dc) {
+                int j = NotationInterface::idx(r, c);
+                if (j != i)
+                    arr[i][j] = mask;
+            }
+            for (int r = rowinit - dr, c = colinit - dc; r >= 0 && r < 8 && c >= 0 && c < 8; r -= dr, c -= dc) {
+                int j = NotationInterface::idx(r, c);
+                arr[i][j] = mask;
+            }
+        }
+    }
+    return arr;
+}();
 alignas(64) const std::array<std::array<BB, 64>, 64> rect_lookup = [] {
     std::array<std::array<BB, 64>, 64> arr;
     arr.fill({0ULL});

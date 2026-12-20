@@ -1,46 +1,13 @@
 #ifndef NOTATION_INTERFACE_H
 #define NOTATION_INTERFACE_H
 
+#include "core/types.h"
 #include "utils/constants.h"
 #include <stdexcept>
 #include <string>
 
 class NotationInterface {
   public:
-    /**
-     * @brief Gets index from square string e.g. "A5"
-     */
-    inline constexpr static uint8_t idx_from_string(const std::string square) {
-        if (square.length() != 2) { // Needs exactly two characters
-            return err_val8;
-        }
-        char colchar = square[0];
-        char rowchar = square[1];
-        uint8_t basecol;
-        uint8_t baserow;
-        uint8_t colval;
-        uint8_t rowval;
-
-        if (colchar >= 'A' && colchar <= 'H') {
-            basecol = 'A';
-        } else if (colchar >= 'a' && colchar <= 'h') {
-            basecol = 'a';
-        } else {
-            throw std::invalid_argument("Col must be between a-h inclusive");
-            return err_val8;
-        }
-        colval = colchar - basecol;
-        if (rowchar >= '1' && rowchar <= '8') {
-            baserow = '1';
-            rowval = rowchar - baserow;
-        } else {
-            throw std::invalid_argument("Row must be between 1-8 inclusive");
-            return err_val8;
-        }
-
-        return idx(rowval, colval);
-    }
-
     /**
      * @brief Gets algebraic notation from square.
      *
@@ -60,7 +27,7 @@ class NotationInterface {
      * @param castle int containing the castling information
      * @return std::string
      */
-    static std::string castling_rights(const uint8_t castle);
+    static std::string castling_rights(const Castling castle);
     /**
      * @brief Gets linear idx from row and col
      * @brief row (0-7)

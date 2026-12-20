@@ -153,7 +153,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
             generated_captures = true;
             num_captures = board.get_moves<non_quiet_search, is_white>(moves_work, in_check);
             see_bad_start = num_captures;
-            for (size_t i = 0; i < num_captures; i++) {
+            for (int i = 0; i < num_captures; i++) {
                 Move move = moves_work[i];
 #ifndef NDEBUG
                 if (board.is_move_quiet(move)) {
@@ -247,7 +247,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     continue;
                 }
                 PieceType pt = board.get_piece_at(move.from()).type();
-                int16_t score = history.get<is_white>(pt, move.to()) + countermove_history.WEIGHT * countermove_history.get_from_row(cm_row, pt, move.to());
+                int16_t score = history.get<is_white>(pt, move.to()) + countermove_history.WEIGHT * countermove_history.get(prevmove, pt, move.to());
                 scores_work[i] = make_score(score, ScoreType::QUIET_SAFE);
             }
             quiet_stop = quiet_start + num_quiets;

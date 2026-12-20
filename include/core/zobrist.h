@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <random>
 
-class ZobroistHasher {
+class Zobrist {
   private:
     std::uniform_int_distribution<uint64_t> generator;
     std::mt19937_64 engine;
@@ -19,14 +19,14 @@ class ZobroistHasher {
      */
     void initialize_engine();
     void randomize_local_vars();
-    ZobroistHasher();
+    Zobrist();
 
   public:
-    static const ZobroistHasher &instance();
-    ZobroistHasher(const ZobroistHasher &) = delete;
-    ZobroistHasher &operator=(const ZobroistHasher &) = delete;
-    ZobroistHasher(ZobroistHasher &&) = delete;
-    ZobroistHasher &operator=(ZobroistHasher &&) = delete;
+    static const Zobrist &instance();
+    Zobrist(const Zobrist &) = delete;
+    Zobrist &operator=(const Zobrist &) = delete;
+    Zobrist(Zobrist &&) = delete;
+    Zobrist &operator=(Zobrist &&) = delete;
 
     std::array<std::array<uint64_t, 64>, 12> piece_numbers; // one number for each piece and square
     std::array<uint64_t, 16> castle_numbers;                // one for each castle combination

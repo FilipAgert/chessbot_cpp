@@ -1,17 +1,17 @@
 // Copyright 2025 Filip Agert
 #include "core/notation_interface.h"
-#include "core/integer_representation.h"
+#include "core/types.h"
 #include <string>
 
-std::string NotationInterface::castling_rights(const uint8_t castle) {
+std::string NotationInterface::castling_rights(const Castling castle) {
     std::string builder = "";
-    if (castle & castling::cast_white_kingside)
+    if (castle.data & Castling::cast_white_kingside)
         builder.push_back('K');
-    if (castle & castling::cast_white_queenside)
+    if (castle.data & Castling::cast_white_queenside)
         builder.push_back('Q');
-    if (castle & castling::cast_black_kingside)
+    if (castle.data & Castling::cast_black_kingside)
         builder.push_back('k');
-    if (castle & castling::cast_black_queenside)
+    if (castle.data & Castling::cast_black_queenside)
         builder.push_back('q');
     if (builder.length() == 0)
         builder = "-";

@@ -18,7 +18,6 @@ using namespace movegen;
 using namespace dirs;
 using namespace masks;
 using namespace magic;
-#define idx_from_string NotationInterface::idx_from_string
 TEST(magic_test, rookmagic) {
 
     for (Square i : ALL_SQUARES) {
@@ -91,7 +90,7 @@ TEST(Movegentest, checktest) {
 
     size_t expected = 2;
     if (expected != num_moves) {
-        for (int i = 0; i < num_moves; i++) {
+        for (size_t i = 0; i < num_moves; i++) {
             std::cout << moves[i].toString() << std::endl;
         }
     }
@@ -272,15 +271,15 @@ TEST(Movegentest, two_deep) {
     ASSERT_EQ(expected, num_moves) << "Expected number of moves is 40. Actual found moves is" << num_moves;
 }
 TEST(bbgentest, white_pawns) {
-    uint64_t w_pawn_bb = BitBoard::one_high(idx_from_string("a2"));
-    uint64_t expected = BitBoard::one_high(idx_from_string("a3")) | BitBoard::one_high(idx_from_string("a4"));
+    uint64_t w_pawn_bb = Square("a2").bitboard();
+    uint64_t expected = Square("a3").bitboard() | Square("a4").bitboard();
     uint64_t actual = movegen::pawn_moves<true>(w_pawn_bb, w_pawn_bb, 0, 0);
 
     ASSERT_EQ(expected, actual) << BitBoard::to_string_bb(actual) << " " << BitBoard::to_string_bb(expected) << "\n";
 }
 TEST(bbgentest, black_pawns) {
-    uint64_t b_pawn_bb = BitBoard::one_high(idx_from_string("a7"));
-    uint64_t expected = BitBoard::one_high(idx_from_string("a6")) | BitBoard::one_high(idx_from_string("a5"));
+    uint64_t b_pawn_bb = Square("a7").bitboard();
+    uint64_t expected = Square("a6").bitboard() | Square("a5").bitboard();
 
     uint64_t actual = movegen::pawn_moves<false>(b_pawn_bb, b_pawn_bb, 0, 0);
     ASSERT_EQ(expected, actual) << BitBoard::to_string_bb(actual) << " " << BitBoard::to_string_bb(expected) << "\n";
@@ -831,7 +830,7 @@ TEST(castle_test, kingside_white) {
     std::sort(generated_moves.begin(), generated_moves.end());
 
     // 4. Assert that the sorted lists are identical
-    ASSERT_EQ(board.get_castling(), 0b1);
+    ASSERT_EQ(board.get_castling().data, Castling::cast_white_kingside);
     ASSERT_EQ(expected_moves, generated_moves) << "The generated moves do not match the expected moves for FEN: " << fen;
 }
 TEST(Movegentest, three_deep) {

@@ -5,7 +5,7 @@ namespace Eval::Dummy {
 class DummyEval : public Eval {
     int evaluate(const Board &board) override;
     void push_move(const HashDelta &, Move, const Board &) override;
-    void pop_move(Move, const Board &) override;
+    void pop_move() override;
 
     void reset() override;
     void init(Board &) override;

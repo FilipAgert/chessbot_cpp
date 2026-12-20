@@ -3,20 +3,20 @@
 #include "core/color.h"
 #include "core/piece.h"
 
-ZobroistHasher::ZobroistHasher() {
+Zobrist::Zobrist() {
     initialize_engine();
     randomize_local_vars();
 }
-const ZobroistHasher &ZobroistHasher::instance() {
-    static const ZobroistHasher inst{};
+const Zobrist &Zobrist::instance() {
+    static const Zobrist inst{};
     return inst;
 }
-void ZobroistHasher::initialize_engine() {
+void Zobrist::initialize_engine() {
     std::random_device sd;
-    engine.seed(sd());
+    engine.seed(42ULL);
 }
-uint64_t ZobroistHasher::rand_uint64_t() { return generator(engine); }
-void ZobroistHasher::randomize_local_vars() {
+uint64_t Zobrist::rand_uint64_t() { return generator(engine); }
+void Zobrist::randomize_local_vars() {
     for (int p = 0; p < 12; p++) {
         for (int sq = 0; sq < 64; sq++) {
             piece_numbers[p][sq] = rand_uint64_t();
@@ -30,7 +30,7 @@ void ZobroistHasher::randomize_local_vars() {
     }
     black_number = rand_uint64_t();
 }
-template <PieceType p, bool is_white> void ZobroistHasher::hash_piece(uint64_t &hash, const Board &board) const {
+template <PieceType p, bool is_white> void Zobrist::hash_piece(uint64_t &hash, const Board &board) const {
     BB piece_bb = board.get_piece_bb<is_white>(p);
     constexpr uint8_t key = piece_key<p, is_white>();
     BitLoop(piece_bb) {
@@ -39,17 +39,17 @@ template <PieceType p, bool is_white> void ZobroistHasher::hash_piece(uint64_t &
         hash ^= rand;
     }
 }
-template <PieceType p> void ZobroistHasher::hash_both_piece(uint64_t &hash, const Board &board) const {
+template <PieceType p> void Zobrist::hash_both_piece(uint64_t &hash, const Board &board) const {
     hash_piece<p, true>(hash, board);
     hash_piece<p, false>(hash, board);
 }
-void ZobroistHasher::hash_ep(uint64_t &hash, const Board &board) const {
+void Zobrist::hash_ep(uint64_t &hash, const Board &board) const {
     if (board.is_en_passant()) {
         File ep_file = board.get_en_passant_square().file();
         hash ^= ep_numbers[ep_file.file];
     }
 }
-uint64_t ZobroistHasher::hash_board(const Board &board) const {
+uint64_t Zobrist::hash_board(const Board &board) const {
     uint64_t hash = 0;
     hash_both_piece<PieceType::KING>(hash, board);
     hash_both_piece<PieceType::QUEEN>(hash, board);
@@ -70,7 +70,7 @@ static constexpr uint8_t key_of(Piece piece) {
     uint8_t col_offset = piece.color() == Color::BLACK ? 6 : 0;
     return col_offset + piece.type().v - 1;
 }
-uint64_t ZobroistHasher::pawn_delta(const HashDelta &delta) const {
+uint64_t Zobrist::pawn_delta(const HashDelta &delta) const {
     uint64_t h = 0;
     if (delta.moved_piece.type() == PieceType::PAWN)
         h ^= piece_numbers[key_of(delta.moved_piece)][delta.from.square];
@@ -80,7 +80,7 @@ uint64_t ZobroistHasher::pawn_delta(const HashDelta &delta) const {
         h ^= piece_numbers[key_of(delta.placed_piece)][delta.to.square];
     return h;
 }
-uint64_t ZobroistHasher::delta(const HashDelta &d) const {
+uint64_t Zobrist::delta(const HashDelta &d) const {
     uint64_t h = 0;
     h = black_number; // turn flips every move
     if (d.moved_piece != Piece::NONE)
@@ -93,18 +93,18 @@ uint64_t ZobroistHasher::delta(const HashDelta &d) const {
         uint8_t rk = key_of(d.rook_piece);
         h ^= piece_numbers[rk][d.rook_from.square] ^ piece_numbers[rk][d.rook_to.square];
     }
-    h ^= castle_numbers[d.old_castle] ^ castle_numbers[d.new_castle];
+    h ^= castle_numbers[d.old_castle.data] ^ castle_numbers[d.new_castle.data];
     if (d.old_ep != Square::A1)
         h ^= ep_numbers[d.old_ep.file().file];
     if (d.new_ep != Square::A1)
         h ^= ep_numbers[d.new_ep.file().file];
     return h;
 }
-void ZobroistHasher::hash_castle(uint64_t &hash, const Board &board) const { hash ^= castle_numbers[board.get_castling()]; }
-void ZobroistHasher::hash_turn(uint64_t &hash, const Board &board) const {
+void Zobrist::hash_castle(uint64_t &hash, const Board &board) const { hash ^= castle_numbers[board.get_castling().data]; }
+void Zobrist::hash_turn(uint64_t &hash, const Board &board) const {
     if (board.get_turn_color() == Color::BLACK) {
         hash ^= black_number;
     }
 }
 
-template void ZobroistHasher::hash_both_piece<PieceType::PAWN>(uint64_t &hash, const Board &) const;
+template void Zobrist::hash_both_piece<PieceType::PAWN>(uint64_t &hash, const Board &) const;

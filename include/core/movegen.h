@@ -3,49 +3,9 @@
 #define MOVEGEN_H
 #include "core/bitboard.h"
 #include "core/coordinate.h"
-#include "core/notation_interface.h"
 #include "core/piece.h"
+#include "core/types.h"
 #include <cstdint>
-struct pininfo {
-    Square kingloc;
-    BB rook_pinmask;
-    BB bishop_pinmask;
-    BB rook_pinners;
-    BB bishop_pinners;
-};
-struct SearchType {
-    uint8_t data;
-    static constexpr uint8_t Quiet = 0b00000001;    // does not alter material
-    static constexpr uint8_t Captures = 0b00000010; // ep capture included.
-    static constexpr uint8_t QueenPromotion = 0b00000100;
-    static constexpr uint8_t OtherPromotion = 0b00001000;
-    static constexpr uint8_t DisableBadSEE = 0b00010000;
-    static constexpr uint8_t AllPromotion = QueenPromotion | OtherPromotion;
-    static constexpr uint8_t All = Quiet | Captures | AllPromotion;
-    constexpr inline bool gen_quiet() const { return (data & Quiet) == Quiet; }
-    constexpr inline bool dont_gen_quiet() const { return (data & Quiet) == 0; }
-    constexpr inline bool gen_captures() const { return (data & Captures) == Captures; }
-    constexpr inline bool gen_all_promotions() const { return (data & AllPromotion) == AllPromotion; }
-    constexpr inline bool gen_queen_promotions() const { return (data & QueenPromotion) == QueenPromotion; }
-    constexpr inline bool disable_bad_see() const { return (data & DisableBadSEE) == DisableBadSEE; }
-};
-struct check_type {
-    bool no_check : 1;
-    bool one_check : 1;
-    bool two_checks : 1;
-    bool slider_check : 1;
-};
-
-constexpr SearchType full_search = {SearchType::All};
-constexpr SearchType full_search_qp = {SearchType::Quiet | SearchType::Captures | SearchType::QueenPromotion};
-// only queen promos
-constexpr SearchType quiesence_search = {SearchType::Captures | SearchType::QueenPromotion | SearchType::DisableBadSEE};
-constexpr SearchType quiet_search = {SearchType::Quiet};
-constexpr SearchType non_quiet_search = {SearchType::Captures | SearchType::AllPromotion};
-constexpr check_type no_check = {true, false, false, false};
-constexpr check_type single_check = {false, true, false, false};
-constexpr check_type slider_check = {false, true, false, true};
-constexpr check_type double_check = {false, false, true, false};
 using namespace dirs;
 using namespace masks;
 namespace magic {
@@ -488,9 +448,9 @@ constexpr uint64_t king_atk_bb(BB king_bb) { return king_atk(Square(BitBoard::ls
  * @param[[TODO:direction]] turn_color [TODO:description]
  * @return [TODO:description]
  */
-uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle,
+uint64_t king_moves(const Square king_loc, const uint64_t friendly_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const Castling castle,
                     const Color turn_color);
-uint64_t king_castle_moves(const uint64_t king_bb, const uint64_t all_bb, const uint64_t enemy_atk_bb, const uint8_t castle, const Color turn_color);
+uint64_t king_castle_moves(const uint64_t all_bb, const uint64_t enemy_atk_bb, const Castling castle, const Color turn_color);
 
 /**
  * @brief Generates all moves for rooks given a bitboard of its location
@@ -551,6 +511,9 @@ template <bool is_white> constexpr uint64_t pawn_forward_moves(const uint64_t pa
 template <bool is_white> uint64_t pawn_moves(const uint64_t pawn_bb, const uint64_t friendly_bb, const uint64_t enemy_bb, const uint64_t ep_bb) {
     return pawn_forward_moves<is_white>(pawn_bb, friendly_bb | enemy_bb) | pawn_attack_moves<is_white>(pawn_bb, enemy_bb, ep_bb);
 }
+template <bool is_white> constexpr BB pawn_push_up(BB b) { return is_white ? b << 8 : b >> 8; }
+template <bool is_white> constexpr BB pawn_cap_west(BB b) { return is_white ? (b << 7) & ~masks::right : (b >> 9) & ~masks::right; }
+template <bool is_white> constexpr BB pawn_cap_east(BB b) { return is_white ? (b << 9) & ~masks::left : (b >> 7) & ~masks::left; }
 
 /**
  * @brief Generate all squares that all rooks atk

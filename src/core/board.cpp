@@ -6,6 +6,7 @@
 #include "core/movegen.h"
 #include "notation_interface.h"
 #include "piece.h"
+#include "types.h"
 #include "utils/exceptions.h"
 #include "utils/str.h"
 #include <algorithm>
@@ -36,7 +37,7 @@ bool Board::operator==(const Board &other) const {
     for (int i = 0; i < 64; i++)
         if (!(game_board[i] == other.game_board[i]))
             return false;
-    if (castleinfo != other.castleinfo)
+    if (castleinfo.data != other.castleinfo.data)
         return false;
     if (turn_color != other.turn_color)
         return false;
@@ -170,21 +171,21 @@ bool Board::read_fen(const std::string &FEN) {
         success = false;
 
     // Castling rights
-    castleinfo = 0;
+    castleinfo = {};
     if (castlePart != "-") {
         for (char c : castlePart) {
             switch (c) {
             case 'K':
-                castleinfo |= castling::cast_white_kingside;
+                castleinfo.data |= Castling::cast_white_kingside;
                 break;
             case 'Q':
-                castleinfo |= castling::cast_white_queenside;
+                castleinfo.data |= Castling::cast_white_queenside;
                 break;
             case 'k':
-                castleinfo |= castling::cast_black_kingside;
+                castleinfo.data |= Castling::cast_black_kingside;
                 break;
             case 'q':
-                castleinfo |= castling::cast_black_queenside;
+                castleinfo.data |= Castling::cast_black_queenside;
                 break;
             default:
                 success = false;
@@ -395,8 +396,7 @@ template <bool is_white> bool Board::is_move_pseudolegal(const Move move) {
     case Move::MOVEFLAG_long_castling:
         [[fallthrough]];
     case Move::MOVEFLAG_short_castling:
-        if (piece.type() == PieceType::KING &&
-            (target_bb & movegen::king_castle_moves(source_bb, occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
+        if (piece.type() == PieceType::KING && (target_bb & movegen::king_castle_moves(occupancy(), get_atk_bb<!is_white, false>(), castleinfo, turn_color))) {
             return true;
         }
         break;

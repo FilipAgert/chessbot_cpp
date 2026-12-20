@@ -1,7 +1,6 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
-#include "core/notation_interface.h"
 #include "utils/attribute.h"
 #include <array>
 #include <bit>
@@ -169,7 +168,7 @@ static constexpr uint64_t black_squares = []() {
         bool c0black = row % 2 == 0;
         for (int col = 0; col < 8; col++) {
             if (c0black)
-                out |= BitBoard::one_high(NotationInterface::idx(row, col));
+                out |= BitBoard::one_high(row * 8 + col);
             c0black = !c0black;
         }
     }
@@ -272,6 +271,13 @@ alignas(64) extern const std::array<BB, 128> NS_wall_lookup;
  * @param[in] to to square. included in mask.
  */
 alignas(64) extern const std::array<std::array<BB, 64>, 64> rect_lookup;
+/**
+ * @brief Mask of squares across entire board (edge-to-edge) from defined by points a,b. if not in a line, returns 0
+ *
+ * @param[in] from from square. not included in mask
+ * @param[in] to to square. included in mask.
+ */
+alignas(64) extern const std::array<std::array<BB, 64>, 64> line_lookup;
 
 // 3x3 blob on top of square.
 alignas(64) extern const std::array<BB, 64> three_x_three;
