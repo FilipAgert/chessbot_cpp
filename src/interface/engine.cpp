@@ -142,11 +142,13 @@ Move Engine::get_bestmove() const {
 }
 Move Engine::get_pondermove() const {
     std::lock_guard<std::mutex> lock(last_result_mutex);
-    if (last_result) {
-        auto pv = (*last_result).pv;
-        if (pv.size() > 1)
-            return pv[1];
-    }
+    if (!last_result)
+        return Move();
+    const auto &r = *last_result;
+    if (r.pv.size() > 1)
+        return r.pv[1];
+    if (r.previous_pv.size() > 1 && r.previous_pv[0] == r.pv[0])
+        return r.previous_pv[1];
     return Move();
 }
 void Engine::push_msg(InfoMsg &&msg) {
