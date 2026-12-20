@@ -130,7 +130,7 @@ bool Searcher::report_iteration(int depth, bool timed_out) {
     const int info_depth = fresh ? depth : depth - 1;
     const bool lower = fresh ? rm.inexact_lower : rm.prev_inexact_lower;
     const bool upper = fresh ? rm.inexact_upper : rm.prev_inexact_upper;
-    const RootPvMoves &pv = (fresh && !upper) ? rm.pv : rm.previous_pv;
+    const RootPvMoves &pv = fresh ? rm.pv : rm.previous_pv;
     if (pv.empty() || info_depth < 1)
         return false;
 
@@ -426,6 +426,10 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     //
     while (auto picked = picker.template next<true>()) {
         const auto [i, moveres] = *picked;
+        if constexpr (is_root) {
+            if (i == 0)
+                assert(moveres.move == root_moves[0].pv[0]);
+        }
         bool move_quiet = board.is_move_quiet(moveres.move);
         stats.nodes_search++;
         make_move<is_white>(moveres.move, ply);
