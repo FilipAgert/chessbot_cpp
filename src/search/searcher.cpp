@@ -293,6 +293,10 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     stack[ply].pv.length = 0;
     stats.seldepth = std::max(ply, stats.seldepth);
 
+    if (is_draw(ply, false)) {
+        return {0, Bound::Exact}; // Checks if position is a repeat.
+    }
+
     if (depth <= 0) {
         if constexpr (!is_mate_search) {
             return qsearch<is_white, false>(ply, alpha, beta);
@@ -314,9 +318,6 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     }
     long node_count = stats.nodes_evaluated;
 
-    if (is_draw(ply, false)) {
-        return {0, Bound::Exact}; // Checks if position is a repeat.
-    }
     if (ply >= MAX_PLY - 1) {
         return {eval.evaluate(board), Bound::Exact};
     };
