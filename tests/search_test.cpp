@@ -17,6 +17,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <optional>
 #include <set>
@@ -91,9 +92,11 @@ struct SearchHarness {
         return result;
     }
 
-    SearchResult search(Searcher &searcher, const Board &board, int depth, std::optional<long> nodes = std::nullopt) {
+    SearchResult search(Searcher &searcher, const Board &board, int depth, std::optional<long> nodes = std::nullopt,
+                        std::optional<int> movetime = std::nullopt) {
         TimeControl tc{1000, 1000, 0, 0, false, false, std::nullopt};
-        tc.infinite = true;
+        tc.infinite = !movetime.has_value();
+        tc.movetime = movetime;
         time_manager.init_search(tc, board.get_turn_color() == Color::WHITE);
         StateStack stack;
         push_root(stack, board);
@@ -569,6 +572,113 @@ TEST(SearcherTest, FindsMateInOne) {
     board.do_move<true>(*result.bestmove);
     EXPECT_TRUE(board.king_checked<false>());
     EXPECT_TRUE(legal_moves(board).empty());
+}
+
+TEST(SearcherTest, FindsPublishedMatesInOneThroughSix) {
+    struct MateTest {
+        const char *fen;
+        int mate_number;
+        const char *puzzle_id;
+    };
+
+    // Source vectors: https://lichess.org/training/<puzzle_id>
+    const MateTest mates[] = {
+        {"4b3/2r1k2p/1p5R/p2Kpp2/8/1BP1P1P1/P4P2/8 b - - 5 40", 1, "o5HAM"},
+        {"5rk1/R4p1p/1p4p1/2p5/P1Q1b3/4Pq2/1P5P/3R1BK1 b - - 1 31", 1, "D5oqr"},
+        {"5r1k/pb5B/1p1p3Q/3q2p1/8/1P6/P5PP/6RK w - - 0 31", 2, "4bhTX"},
+        {"r3kbnr/1Q3p1p/p3p1p1/2p1q3/3p4/1P3B1P/P5P1/n4K1R w kq - 0 22", 2, "AQmIp"},
+        {"8/3Q1p1k/5q1b/3p4/3Pp3/P3P1pP/4R1P1/6K1 b - - 3 34", 3, "GprCK"},
+        {"r1b5/1p4k1/p2q1r2/3Pbp1Q/P7/7R/6PP/R6K w - - 0 29", 3, "oDT3h"},
+        {"r3k1nr/pp1nb1pp/4Q3/6N1/3P1B2/2P1P3/P3KPPP/1q6 w kq - 2 16", 4, "AEJov"},
+        {"6k1/1bp4p/1p1r1B2/p4p2/P4P2/2P5/3q1QPP/6K1 w - - 2 35", 5, "S3GCU"},
+        {"2r5/5p1k/p3pBp1/1p4QP/3Pp3/4P2P/7q/4K3 w - - 3 32", 5, "NIBnK"},
+        {"r1bq2k1/6p1/p2bprB1/1p4pR/3P4/2P5/5PPP/R2Q2K1 w - - 0 22", 6, "64I7t"},
+    };
+
+    for (const MateTest &mate : mates) {
+        SCOPED_TRACE(mate.puzzle_id);
+        SearchHarness harness;
+        Searcher searcher = harness.make_searcher();
+        Board board;
+        ASSERT_TRUE(board.read_fen(mate.fen)) << mate.puzzle_id;
+
+        const SearchResult result = harness.search(searcher, board, 2 * mate.mate_number + 2);
+        ASSERT_TRUE(result.bestmove.has_value()) << mate.puzzle_id;
+        EXPECT_GT(result.score, Eval::MATE_SCORE - 512) << mate.puzzle_id;
+        const auto moves_to_mate = Eval::moves_to_mate(result.score);
+        ASSERT_TRUE(moves_to_mate.has_value()) << mate.puzzle_id;
+        EXPECT_EQ(std::abs(*moves_to_mate), mate.mate_number) << mate.puzzle_id;
+
+        ASSERT_FALSE(harness.messages.empty()) << mate.puzzle_id;
+        const auto info = std::find_if(harness.messages.rbegin(), harness.messages.rend(), [](const InfoMsg &msg) { return !msg.stringmsg; });
+        ASSERT_NE(info, harness.messages.rend()) << mate.puzzle_id;
+        ASSERT_FALSE(info->pv.empty()) << mate.puzzle_id;
+        EXPECT_EQ(info->pv.front(), *result.bestmove) << mate.puzzle_id;
+    }
+}
+
+TEST(SearcherTest, FindsLowMaterialStalemates) {
+    const std::array<std::string, 4> stalemates = {
+        "8/8/8/8/8/8/2Q5/k1K5 b - - 0 1",
+        "8/8/8/8/8/8/1R6/k1K5 b - - 0 1",
+        "8/8/8/8/8/8/8/kBK5 b - - 0 1",
+        "8/8/8/8/8/2N5/8/k1K5 b - - 0 1",
+    };
+
+    for (const std::string &fen : stalemates) {
+        SCOPED_TRACE(fen);
+        SearchHarness harness;
+        Searcher searcher = harness.make_searcher();
+        Board board;
+        ASSERT_TRUE(board.read_fen(fen));
+        ASSERT_FALSE(board.king_checked<false>());
+        EXPECT_TRUE(legal_moves(board).empty());
+
+        const SearchResult result = harness.search(searcher, board, 3);
+        EXPECT_FALSE(result.bestmove.has_value());
+        ASSERT_FALSE(harness.messages.empty());
+        EXPECT_TRUE(harness.messages.back().stringmsg);
+    }
+}
+
+TEST(SearcherTest, Arasan2026SuiteFixedTimeSmokeTest) {
+    std::ifstream suite("tests/testdata/arasan2026_uci.txt");
+    ASSERT_TRUE(suite.is_open());
+
+    int positions = 0;
+    int matches = 0;
+    std::string line;
+    while (std::getline(suite, line)) {
+        if (line.empty())
+            continue;
+        const size_t first = line.find('|');
+        const size_t second = line.find('|', first + 1);
+        const size_t third = line.find('|', second + 1);
+        ASSERT_NE(first, std::string::npos);
+        ASSERT_NE(second, std::string::npos);
+        ASSERT_NE(third, std::string::npos);
+
+        const std::string id = line.substr(0, first);
+        const std::string fen = line.substr(first + 1, second - first - 1);
+        const std::string expected = line.substr(second + 1, third - second - 1);
+
+        SearchHarness harness;
+        Searcher searcher = harness.make_searcher();
+        Board board;
+        ASSERT_TRUE(board.read_fen(fen)) << id;
+
+        const SearchResult result = harness.search(searcher, board, MAX_PLY, std::nullopt, 30);
+        ++positions;
+        if (!result.bestmove.has_value())
+            continue;
+
+        ASSERT_TRUE(board.is_move_legal_expensive(*result.bestmove)) << id;
+        if (result.bestmove->toString() == expected)
+            ++matches;
+    }
+
+    EXPECT_EQ(positions, 197);
+    EXPECT_GT(matches, 0);
 }
 
 TEST(SearcherTest, TakesAnAvailableFreeCapture) {
