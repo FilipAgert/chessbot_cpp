@@ -82,7 +82,7 @@ TEST(NNUE, TestUpdateMove) {
             w ? board.get_moves<full_search, true>(work, checked) : board.get_moves<full_search, false>(work, checked);
             RestoreMoveInfo info = w ? board.do_move_no_flag<true>(work[0]) : board.do_move_no_flag<false>(work[0]);
 
-            ASSERT_NO_FATAL_FAILURE(eval->push_move(info.delta, work[0]));
+            ASSERT_NO_FATAL_FAILURE(eval->push_move(info.delta, work[0], board));
 
             w = !w;
         }

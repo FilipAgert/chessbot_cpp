@@ -66,7 +66,7 @@ class MaterialEval final : public Eval::Eval {
         return board.get_turn_color() == Color::WHITE ? white_score : -white_score;
     }
 
-    void push_move(const HashDelta &, Move) override {}
+    void push_move(const HashDelta &, Move, const Board&) override {}
     void pop_move() override {}
     void init(Board &) override {}
     void reset() override {}
