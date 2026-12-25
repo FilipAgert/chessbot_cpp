@@ -3,6 +3,7 @@
 #include "countermove_history.h"
 #include "eval/eval.h"
 #include "killers.h"
+#include "eval/interior_node_detection.h"
 #include "move.h"
 #include "moveorder.h"
 #include "piece.h"

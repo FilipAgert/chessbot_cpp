@@ -35,14 +35,6 @@ bool forced_draw_ply(const Board &board);
  * @return std::optional<int>
  */
 std::optional<int> moves_to_mate(int score);
-/**
- * @brief CHecks if draw by insufficient mating material
- *
- * @param board
- * @return true
- * @return false
- */
-bool insufficient_mating_material(const Board &board);
 
 template <bool is_white> bool side_cannot_win(const Board &board);
 template <bool is_white> bool can_zugzwang(const Board &board) {
