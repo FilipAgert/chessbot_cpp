@@ -9,7 +9,10 @@ class Eval {
   public:
     virtual ~Eval() = default;
 
-    virtual int evaluate(const Board &board) = 0;
+    /**
+     * @brief evaluates board and applies drawish post-processing.
+     */
+    int evaluate(const Board& board);
     virtual void push_move(const HashDelta &delta, Move move, const Board &board) = 0;
     virtual void pop_move() = 0;
     /**
@@ -18,6 +21,8 @@ class Eval {
      */
     virtual void init(const Board &board) = 0;
     virtual void reset() = 0;
+    private:
+    virtual int evaluate_impl(const Board &board) = 0;
 };
 
 /**
@@ -44,7 +49,6 @@ std::optional<int> moves_to_mate(int score);
  */
 bool insufficient_mating_material(const Board &board);
 
-template <bool is_white> bool side_cannot_win(const Board &board);
 template <bool is_white> bool can_zugzwang(const Board &board) {
     return board.occupancy<is_white>() == (board.get_piece_bb<is_white>(PieceType::KING) | board.get_piece_bb<is_white>(PieceType::PAWN));
 }

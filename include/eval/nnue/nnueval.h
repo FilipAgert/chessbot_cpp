@@ -17,6 +17,8 @@ class NNUEval : public Eval {
      * @brief We use type erasure to encapsualte a template NNUE into this class.
      *
      */
+  private:
+      int evaluate_impl(const Board &board) override { return impl->evaluate(board); }
   public:
     template <typename NNUEType> static NNUEval create(NetworkReader &reader) {
         auto model = std::make_unique<Model<NNUEType>>();
@@ -24,7 +26,7 @@ class NNUEval : public Eval {
         return NNUEval(std::move(model));
     }
 
-    int evaluate(const Board &board) override { return impl->evaluate(board); }
+   
     void push_move(const HashDelta &delta, Move move, const Board &board) override { impl->push_move(delta, move, board); }
     void pop_move() override { impl->pop_move(); }
     void init(const Board &board) override { impl->init(board); }

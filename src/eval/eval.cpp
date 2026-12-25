@@ -1,4 +1,6 @@
 #include "eval/eval.h"
+#include "bitboard.h"
+#include "piece.h"
 namespace Eval {
 bool forced_draw_ply(const Board &board) {
     if (board.get_ply_moves() >= 100)
@@ -15,17 +17,6 @@ std::optional<int> moves_to_mate(int score) {
     } else {
         return {};
     }
-}
-template <bool is_white> bool side_cannot_win(const Board &board) {
-    int num_pieces = board.get_num_pieces<is_white>();
-    if (num_pieces > 2)
-        return false; // can win
-
-    if (num_pieces == 1)
-        return true; // with king only
-
-    return (board.get_piece_bb<is_white>(PieceType::BISHOP) | board.get_piece_bb<is_white>(PieceType::KNIGHT)) > 0;
-    // if our only piece is a knight or a bishop, we cannot mate.
 }
 bool insufficient_mating_material(const Board &board) {
     int black_num_pieces = board.get_num_pieces<false>();
@@ -58,6 +49,67 @@ bool insufficient_mating_material(const Board &board) {
     }
 }
 
-template bool side_cannot_win<true>(const Board &board);
-template bool side_cannot_win<false>(const Board &board);
+bool heuristic_drawn(const Board& board){
+    if(!BitBoard::bb_empty(board.get_piece_bb(PieceType::PAWN)) || !BitBoard::bb_empty(board.get_piece_bb(PieceType::ROOK)) || !BitBoard::bb_empty(board.get_piece_bb(PieceType::QUEEN)))
+        return false;
+    // now no pawns guaranteed
+    // no rooks nor queens guaranteed
+    int black_num_pieces = board.get_num_pieces<false>();
+    int white_num_pieces = board.get_num_pieces<true>();
+
+    bool white_weaker = white_num_pieces < black_num_pieces;
+
+    int stronger_n, stronger_b, weaker_n, weaker_b;
+    if(white_weaker){
+        stronger_n = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::KNIGHT));
+        stronger_b = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::BISHOP));
+        weaker_n  = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::KNIGHT));
+        weaker_b = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::BISHOP));
+    } else{
+        stronger_n = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::KNIGHT));
+        stronger_b = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::BISHOP));
+        weaker_n  = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::KNIGHT));
+        weaker_b = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::BISHOP));
+    }
+    
+    int stronger_minor = stronger_n + stronger_b;
+    if (stronger_minor > 2)
+        return false; 
+    int weaker_minor = weaker_n + weaker_b;
+    
+    if (weaker_minor == 0){
+        if (stronger_minor == stronger_n && stronger_n <= 2)
+            return true;
+        // KNN vs K
+    }
+    else if (weaker_minor == 1){
+        if (stronger_minor == 1)
+            return true;
+        // KM vs KM
+        
+        if (stronger_minor == 2){
+            if (stronger_b == 2 && weaker_b == 1)
+                return true;
+            //KBB vs KB
+            else if (stronger_b != 2)
+                return true;
+            // KM vs KMM if KMM != 2 bishops
+        }
+
+    }
+    // KNN vs K = drawn
+    // K + minor piece vs king + minor piece =drawn
+    // Minor piece vs 2N = drawn
+    // 2B vs B = drawn
+    // 2 minor piece vs 1 = draw (unless 2 bishop)
+    return false;
+}
+
+int Eval::evaluate(const Board&board){
+    int eval = evaluate_impl(board);
+
+    bool drawish = heuristic_drawn(board);
+
+    return drawish ? eval/16: eval;
+}
 } // namespace Eval

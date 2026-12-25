@@ -56,7 +56,7 @@ Move find_move(const std::vector<Move> &moves, const std::string &uci) {
 
 class MaterialEval final : public Eval::Eval {
   public:
-    int evaluate(const Board &board) override {
+    int evaluate_impl(const Board &board) override {
         constexpr std::array<int, 7> value = {0, 0, 900, 500, 300, 300, 100};
         int white_score = 0;
         for (PieceType piece : PieceType::ALL) {
