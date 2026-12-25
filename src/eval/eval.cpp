@@ -104,11 +104,34 @@ bool heuristic_drawn(const Board& board){
     // 2 minor piece vs 1 = draw (unless 2 bishop)
     return false;
 }
+// checks if winning side really can win?
+bool is_winning_side_drawish(const Board&board, int eval){
+    Color turn_color = board.get_turn_color();
+    Color winning_color = eval >0 ? turn_color : turn_color.other();
+    Color losing_color = winning_color.other();
+    
+    // 1 minor piece cannot win against any # of pawns
+    if (board.get_piece_cnt(PieceType::PAWN, winning_color) > 0 || board.get_piece_cnt(PieceType::ROOK, winning_color) > 0 || board.get_piece_cnt(PieceType::QUEEN, winning_color) > 0)
+        return false;
+    // winning side only has minor piece.
+    
+    if (board.get_piece_cnt(PieceType::BISHOP, winning_color) + board.get_piece_cnt(PieceType::KNIGHT, winning_color) == 1){
+        // winning side only has one minor piece
+        
+        // losing side only has pawns
+        if (board.get_piece_cnt(PieceType::BISHOP, losing_color) == 0 && board.get_piece_cnt(PieceType::ROOK, losing_color) == 0 && board.get_piece_cnt(PieceType::KNIGHT, losing_color) == 0 && board.get_piece_cnt(PieceType::QUEEN, losing_color) == 0 && board.get_piece_cnt(PieceType::PAWN, losing_color) >= 1)
+            return true;
+    }
+    return false; 
+}
 
 int Eval::evaluate(const Board&board){
     int eval = evaluate_impl(board);
 
     bool drawish = heuristic_drawn(board);
+    if (!drawish)
+        drawish = is_winning_side_drawish(board, eval);
+
 
     return drawish ? eval/16: eval;
 }
