@@ -52,7 +52,7 @@ class TimeManager {
     /**
      * @brief Gets time elapsed at latest update of time clock.
      *
-     * @return Time elapsed.
+     * @return Time elapsed in ms.
      */
     int get_time_elapsed() const;
 

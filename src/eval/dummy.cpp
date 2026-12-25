@@ -6,5 +6,5 @@ void DummyEval::push_move(const HashDelta &, Move, const Board &) {}
 void DummyEval::pop_move() {}
 
 void DummyEval::reset() {}
-void DummyEval::init(Board &) {}
+void DummyEval::init(const Board &) {}
 } // namespace Eval::Dummy

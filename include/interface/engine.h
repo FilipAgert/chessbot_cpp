@@ -30,7 +30,7 @@ class Engine {
     std::unique_ptr<Searcher> searcher; // after everything it references
     TimeManager time_manager;
     mutable std::mutex last_result_mutex;
-    SearchResult last_result;
+    std::optional<RootMove> last_result;
     std::jthread search_thread_; // LAST: destroyed first
     void push_msg(InfoMsg &&);
     void reset_state_stack();

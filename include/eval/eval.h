@@ -16,7 +16,7 @@ class Eval {
      * @brief ready evaler for new search. reset state stack and push state of board onto stack.
      *
      */
-    virtual void init(Board &board) = 0;
+    virtual void init(const Board &board) = 0;
     virtual void reset() = 0;
 };
 

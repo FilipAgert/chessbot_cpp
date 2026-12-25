@@ -1033,14 +1033,7 @@ struct alignas(64) Board {
      * board.
      *
      * @param[in] from index of from square
-     * @param[in] to index of to square c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6 g5h4
-info depth 13 seldepth 16 score cp -19 time 22 nodes 43506 nps 1977545 hashfull 578 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6 g5h4 f8b4
-info depth 14 seldepth 16 score cp -22 time 28 nodes 55925 nps 1997321 hashfull 578 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6 g5h4 f8b4 b1c3
-info depth 15 seldepth 16 score cp -22 time 48 nodes 85599 nps 1783312 hashfull 578 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6 g5h4 f8b4 b1c3
-g7g5 info depth 16 seldepth 18 score cp -22 time 92 nodes 152290 nps 1655326 hashfull 578 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6 g5h4 f8b4
-b1c3 g7g5 h4g3 info depth 17 seldepth 20 score cp -22 time 209 nodes 347227 nps 1661373 hashfull 578 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5 b8d7 e2e3 h7h6
-g5h4 f8b4 b1c3 g7g5 h4g3 f6e4 info depth 18 seldepth 21 score cp -22 time 285 nodes 475738 nps 1669256 hashfull 579 pv d7d5 d2d4 g8f6 c2c4 e7e6 c4d5 e6d5 c1g5
-b8d7 e2e3 h7h6 g5h4 f8b4 b1c3 g7g5 h4g3 f6e4 d1c2
+     * @param[in] to index of to square
      */
     template <bool is_white> constexpr inline void bb_move(PieceType p, const Square from, const Square to) {
         assert(p.v <= PieceType::PAWN);

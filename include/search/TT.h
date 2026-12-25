@@ -118,15 +118,6 @@ struct TranspositionTable {
     int load_factor() const;
 
     /**
-     * @brief Gets the principal variation for as long as the table has it.
-     *
-     * @param board
-     * @param depth
-     * @return std::vector<Move>
-     */
-    std::vector<Move> get_pv(Board &board, Move bestmove, int depth, StateStack &stack);
-
-    /**
      * @brief Fetches the hash from cache. to be done immediately after Zobrist hashes on do_move.
      * 0: read 1: low temporal locality.
      * @param hash

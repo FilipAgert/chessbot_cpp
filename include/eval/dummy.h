@@ -8,6 +8,6 @@ class DummyEval : public Eval {
     void pop_move() override;
 
     void reset() override;
-    void init(Board &) override;
+    void init(const Board &) override;
 };
 } // namespace Eval::Dummy

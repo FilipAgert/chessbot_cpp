@@ -27,7 +27,7 @@ class NNUEval : public Eval {
     int evaluate(const Board &board) override { return impl->evaluate(board); }
     void push_move(const HashDelta &delta, Move move, const Board &board) override { impl->push_move(delta, move, board); }
     void pop_move() override { impl->pop_move(); }
-    void init(Board &board) override { impl->init(board); }
+    void init(const Board &board) override { impl->init(board); }
     void reset() override { impl->reset(); }
 
   private:
@@ -36,7 +36,7 @@ class NNUEval : public Eval {
         virtual int evaluate(const Board &board) = 0;
         virtual void push_move(const HashDelta &delta, Move move, const Board &board) = 0;
         virtual void pop_move() = 0;
-        virtual void init(Board &board) = 0;
+        virtual void init(const Board &board) = 0;
         virtual void reset() = 0;
     };
 
@@ -117,7 +117,7 @@ class NNUEval : public Eval {
         }
 
         void pop_move() override { acc_stack.pop(); }
-        void init(Board &board) override {
+        void init(const Board &board) override {
             acc_stack.reset();
             auto &top = acc_stack.push();
             nnue.feature_transformer.refresh(top.accumulator, board);

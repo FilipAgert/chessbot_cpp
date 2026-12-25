@@ -68,7 +68,7 @@ class MaterialEval final : public Eval::Eval {
 
     void push_move(const HashDelta &, Move, const Board&) override {}
     void pop_move() override {}
-    void init(Board &) override {}
+    void init(const Board &) override {}
     void reset() override {}
 };
 
@@ -80,6 +80,9 @@ struct SearchHarness {
     std::atomic<bool> stop_requested{false};
     std::vector<InfoMsg> messages;
 
+    Searcher make_searcher(EvaluationType type = EvaluationType::Material){
+    return Searcher(get_eval(type),table, time_manager, stop_requested, [&](InfoMsg&& msg) {messages.push_back(msg);},SearchSettings{});
+    }
     Eval::Eval &get_eval(EvaluationType type) {
         if (type == EvaluationType::Material)
             return eval;
@@ -93,21 +96,31 @@ struct SearchHarness {
         return *nnue_eval;
     }
 
-    Searcher make_searcher(EvaluationType type = EvaluationType::Material) {
-        return Searcher(get_eval(type), table, time_manager, stop_requested, [this](InfoMsg &&msg) { messages.push_back(std::move(msg)); }, SearchSettings{});
+    SearchResult get_result(Searcher &searcher) {
+        SearchResult result;
+        try {
+            const RootMove &best = searcher.get_bestmove();
+            if (!best.pv.empty())
+                result.bestmove = best.pv.front();
+            if (best.pv.size() > 1)
+                result.pondermove = best.pv[1];
+            result.score = best.score != -INF ? best.score : best.prev_score;
+        } catch (const std::runtime_error &) {
+        }
+        return result;
     }
 
-    SearchResult search(Searcher &searcher, const Board &board, int depth, std::optional<long> nodes = std::nullopt, std::optional<int> movetime = std::nullopt,
-                        EvaluationType type = EvaluationType::Material) {
+    SearchResult search(Searcher &searcher, const Board &board, int depth, std::optional<long> nodes = std::nullopt,
+                        std::optional<int> movetime = std::nullopt) {
         TimeControl tc{1000, 1000, 0, 0, false, false, std::nullopt};
         tc.infinite = !movetime.has_value();
         tc.movetime = movetime;
-        Board eval_board = board;
-        get_eval(type).init(eval_board);
         time_manager.init_search(tc, board.get_turn_color() == Color::WHITE);
         StateStack stack;
         push_root(stack, board);
-        return searcher.search(board, stack, Limits{tc, depth, nodes, false});
+        searcher.new_game();
+        searcher.search(board, stack, Limits{tc, depth, nodes, false});
+        return get_result(searcher);
     }
 };
 
@@ -302,7 +315,7 @@ TEST(TranspositionTableTest, MoveOperationsTransferOwnershipAndRemainUsable) {
     EXPECT_FALSE(destination.get(hash).has_value());
 }
 
-TEST(TranspositionTableTest, BuildsLegalPvAndRestoresBoardAndStateStack) {
+TEST(PVMovesTest, BuildsPvAcrossPlyAndRestoresBoardAndStateStack) {
     Board board;
     ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
     const Board original = board;
@@ -312,42 +325,37 @@ TEST(TranspositionTableTest, BuildsLegalPvAndRestoresBoardAndStateStack) {
 
     const Move first(Square::E2, Square::E4, Move::MOVEFLAG_pawn_double_push);
     const auto first_info = board.do_move<true>(first);
-    const uint64_t after_first = board_hash(board);
     const Move second(Square::E7, Square::E5, Move::MOVEFLAG_pawn_double_push);
     const auto second_info = board.do_move<false>(second);
-    const uint64_t after_second = board_hash(board);
     board.undo_move<false>(second_info, second);
     board.undo_move<true>(first_info, first);
 
-    TranspositionTable table(kTableSizeMb);
-    table.store(after_first, second, 0, Bound::Exact, 2);
-    const std::vector<Move> pv = table.get_pv(board, first, 2, stack);
-    ASSERT_EQ(pv.size(), 2);
-    EXPECT_EQ(pv[0], first);
-    EXPECT_EQ(pv[1], second);
+    std::array<PVMoves, 2> pv;
+    pv[1].update(second, nullptr);
+    pv[0].update(first, &pv[1]);
+    ASSERT_EQ(pv[0].length, 2);
+    EXPECT_EQ(pv[0].moves[0], first);
+    EXPECT_EQ(pv[0].moves[1], second);
+    EXPECT_EQ(std::vector<Move>(pv[0].begin(), pv[0].end()), (std::vector<Move>{first, second}));
     EXPECT_EQ(board, original);
     EXPECT_EQ(stack.len(), original_stack_size);
     EXPECT_EQ(stack.top().hash, board_hash(original));
-
-    (void)after_second;
 }
 
-TEST(TranspositionTableTest, StopsPvAtAnIllegalStaleEntry) {
+TEST(PVMovesTest, DoesNotCopyMovesFromAnEmptyChildPv) {
     Board board;
     ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
     StateStack stack;
     push_root(stack, board);
     const Move first(Square::E2, Square::E4, Move::MOVEFLAG_pawn_double_push);
     const auto info = board.do_move<true>(first);
-    const uint64_t after_first = board_hash(board);
     board.undo_move<true>(info, first);
 
-    TranspositionTable table(kTableSizeMb);
-    table.store(after_first, Move("a1a8"), 0, Bound::Exact, 2);
     const Board original = board;
-    const auto pv = table.get_pv(board, first, 2, stack);
-    ASSERT_EQ(pv.size(), 1);
-    EXPECT_EQ(pv.front(), first);
+    std::array<PVMoves, 2> pv;
+    pv[0].update(first, &pv[1]);
+    ASSERT_EQ(pv[0].length, 1);
+    EXPECT_EQ(pv[0].begin()[0], first);
     EXPECT_EQ(board, original);
     EXPECT_EQ(stack.len(), 1);
 }
@@ -677,9 +685,11 @@ TEST(SearcherTest, Arasan2026SuiteFixedTimeNNUETest) {
 
         Board board;
         ASSERT_TRUE(board.read_fen(fen)) << id;
+        
+        
         harness.table.clear();
-
-        const SearchResult result = harness.search(searcher, board, MAX_PLY, std::nullopt, 30, EvaluationType::NNUE);
+        harness.get_eval(EvaluationType::NNUE).init(board);
+        const SearchResult result = harness.search(searcher, board, MAX_PLY, std::nullopt, 30);
         ++positions;
         if (!result.bestmove.has_value())
             continue;
@@ -773,7 +783,8 @@ TEST(SearcherTest, PonderingWaitsForPonderhitThenReturnsConsistentMoves) {
     std::optional<SearchResult> result;
     std::atomic<bool> returned{false};
     std::thread worker([&] {
-        result = searcher.search(board, stack, Limits{tc, 2, std::nullopt, true});
+        searcher.search(board, stack, Limits{tc, 2, std::nullopt, true});
+        result = harness.get_result(searcher);
         returned = true;
     });
     const auto info_deadline = std::chrono::steady_clock::now() + 2s;
