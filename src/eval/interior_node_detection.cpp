@@ -41,7 +41,7 @@ bool blockage(const Board& board){
     if (piece_cnt - 2 != BitBoard::bitcount(wpawns | bpawns))
         return false;
     // number of wpawns + pawns + 2 = number of pieces: K + pawn vs K + pawn endgame
-
+    
     return false; 
 }
 }
