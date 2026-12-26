@@ -3,11 +3,38 @@
 #include <gtest/gtest.h>
 #include <string>
 
-TEST(interior_node, pawn_blockage){
-    std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P5P/5P2/3K4/8 w - -";
+TEST(interior_node, pawn_blockage_1){
+    std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
     Board board(fen);
 
     bool blocked = Eval::blockage(board);
 
     ASSERT_TRUE(blocked);
+}
+
+TEST(interior_node, pawn_blockage_2){
+    std::string fen = "4k3/8/3p1p2/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
+    Board board(fen);
+
+    bool blocked = Eval::blockage(board);
+
+    ASSERT_TRUE(blocked);
+}
+
+TEST(interior_node, pawn_blockage_3){
+    std::string fen = "4k3/8/3p4/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
+    Board board(fen);
+
+    bool blocked = Eval::blockage(board);
+
+    ASSERT_FALSE(blocked);
+}
+
+TEST(interior_node, pawn_blockage_4){
+    std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P6/5P2/3K4/8 w - - 0 1";
+    Board board(fen);
+
+    bool blocked = Eval::blockage(board);
+
+    ASSERT_FALSE(blocked);
 }
