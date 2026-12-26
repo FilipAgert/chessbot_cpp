@@ -1,4 +1,5 @@
 #include "eval/interior_node_detection.h"
+#include "bitboard.h"
 namespace Eval{
     bool insufficient_mating_material(const Board &board) {
     int black_num_pieces = board.get_num_pieces<false>();
@@ -29,5 +30,18 @@ namespace Eval{
         }
         return (board.get_piece_bb<true>(PieceType::BISHOP) | board.get_piece_bb<true>(PieceType::KNIGHT)) > 0;
     }
+}
+
+bool blockage(const Board& board){
+    // first: is it a pawn endgame?
+    uint8_t piece_cnt = board.get_piece_cnt();
+    BB wpawns = board.get_piece_bb<true>(PieceType::PAWN);
+    BB bpawns = board.get_piece_bb<false>(PieceType::PAWN);
+    
+    if (piece_cnt - 2 != BitBoard::bitcount(wpawns | bpawns))
+        return false;
+    // number of wpawns + pawns + 2 = number of pieces: K + pawn vs K + pawn endgame
+
+    return false; 
 }
 }
