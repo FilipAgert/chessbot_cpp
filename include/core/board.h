@@ -747,6 +747,12 @@ struct alignas(64) Board {
      * @return Number of pieces
      */
     template <PieceType piece, bool is_white> constexpr inline uint8_t get_piece_cnt() const { return BitBoard::bitcount(get_piece_bb<is_white>(piece)); }
+    /**
+     * @brief Gets number of pieces on the board (both colors)
+     * 
+     * @return Number of pieces
+     */
+    inline uint8_t get_piece_cnt() const {return BitBoard::bitcount(color_bb[0] | color_bb[1]);}
 
     constexpr inline BB occupancy() const { return occupancy<true>() | occupancy<false>(); }
     template <bool is_white> constexpr inline BB occupancy() const {
