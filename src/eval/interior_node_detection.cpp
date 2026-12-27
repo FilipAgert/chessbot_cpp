@@ -36,6 +36,8 @@ namespace Eval{
 inline BB white_rams(BB w_pawns, BB b_pawns){
     return (b_pawns >> 8) & w_pawns;
 }
+// we want blockage function to:
+// maybe miss blockages, but NEVER give blockage to non-blocked position.
 bool blockage(const Board& board, bool is_white){
     // first: is it a pawn endgame?
     uint8_t piece_cnt = board.get_piece_cnt();
