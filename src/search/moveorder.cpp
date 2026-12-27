@@ -12,7 +12,7 @@
 #include <array>
 namespace MoveOrder {
 
-template <bool is_white> std::pair<int16_t, bool> see_bb(Move move, Board &board) {
+template <bool is_white> std::pair<int16_t, bool> see(Move move, Board &board) {
     PieceType captured = move.flag() != Move::MOVEFLAG_pawn_ep_capture ? board.get_piece_at(move.to()).type() : PieceType::PAWN;
     PieceType moved = board.get_piece_at(move.from()).type();
     PieceType piece_on_square = !move.is_promotion() ? moved : move.get_promotion();
@@ -168,7 +168,7 @@ template <bool is_white> template <bool destructive> std::optional<next_val> Mov
                     i--;
                     continue; // recheck.
                 }
-                auto [score, _] = see_bb<is_white>(move, board);
+                auto [score, _] = see<is_white>(move, board);
                 uint8_t flag = 0;
                 if (score > 0)
                     flag = ScoreType::SEE;
@@ -339,6 +339,6 @@ template std::optional<next_val> MovePicker<true>::next<true>(bool);
 template std::optional<next_val> MovePicker<false>::next<true>(bool);
 template std::optional<next_val> MovePicker<true>::next<false>(bool);
 template std::optional<next_val> MovePicker<false>::next<false>(bool);
-template std::pair<int16_t, bool> see_bb<true>(Move, Board &);
-template std::pair<int16_t, bool> see_bb<false>(Move, Board &);
+template std::pair<int16_t, bool> see<true>(Move, Board &);
+template std::pair<int16_t, bool> see<false>(Move, Board &);
 } // namespace MoveOrder
