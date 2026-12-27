@@ -12,6 +12,7 @@ using BitBoard::all_bits_above;
 using BitBoard::all_bits_below;
 using BitBoard::bitscan_backward;
 using BitBoard::bitscan_forward;
+using BitBoard::flip_180;
 
 constexpr BB rank_mask(int rank) {
     return static_cast<BB>(0xFFULL) << (rank * 8);
@@ -203,4 +204,56 @@ TEST(BitBoardTopmostMaskTest, SameRankMultipleBits) {
 
     EXPECT_EQ(all_bits_above(input), expected_all_bits_above_topmost(input));
     EXPECT_EQ(all_bits_below(input), expected_all_bits_below_bottommost(input));
+}
+// Reference 180-degree rotation: square sq -> 63 - sq.
+BB expected_flip_180(BB bb) {
+    BB expected = 0;
+    BitLoop(bb){
+        Square lsb = BitBoard::lsbsq(bb);
+        expected |= lsb.rotation_180().bitboard();
+    }
+    return expected;
+}
+
+TEST(BitBoardFlip180Test, EmptyAndFullBoard) {
+    constexpr BB full = ~BB{0};
+
+    EXPECT_EQ(flip_180(BB{0}), BB{0});
+    EXPECT_EQ(flip_180(full), full);
+}
+
+TEST(BitBoardFlip180Test, SingleBitAllSquares) {
+    for (int sq = 0; sq < 64; ++sq) {
+        const BB input = BB{1} << sq;
+        EXPECT_EQ(flip_180(input), expected_flip_180(input)) << "Failed for sq " << sq;
+    }
+}
+
+TEST(BitBoardFlip180Test, Corners) {
+    EXPECT_EQ(flip_180(BB{1} << 0), BB{1} << 63);   // a1 -> h8
+    EXPECT_EQ(flip_180(BB{1} << 7), BB{1} << 56);   // h1 -> a8
+    EXPECT_EQ(flip_180(BB{1} << 56), BB{1} << 7);   // a8 -> h1
+    EXPECT_EQ(flip_180(BB{1} << 63), BB{1} << 0);   // h8 -> a1
+}
+
+TEST(BitBoardFlip180Test, SameRankMultipleBits) {
+    const BB input = (BB{1} << 24) | (BB{1} << 31);     // a4 and h4
+    const BB expected = (BB{1} << 32) | (BB{1} << 39);  // a5 and h5
+
+    EXPECT_EQ(flip_180(input), expected);
+    EXPECT_EQ(flip_180(input), expected_flip_180(input));
+}
+
+TEST(BitBoardFlip180Test, EdgeRanksAndFiles) {
+    EXPECT_EQ(flip_180(rank_mask(0)), rank_mask(7));
+    EXPECT_EQ(flip_180(rank_mask(7)), rank_mask(0));
+    EXPECT_EQ(flip_180(file_mask(0)), file_mask(7));
+    EXPECT_EQ(flip_180(file_mask(7)), file_mask(0));
+}
+
+TEST(BitBoardFlip180Test, MultipleBitsAndInvolution) {
+    const BB input = (BB{1} << 9) | (BB{1} << 27) | (BB{1} << 42) | (BB{1} << 61);
+
+    EXPECT_EQ(flip_180(input), expected_flip_180(input));
+    EXPECT_EQ(flip_180(flip_180(input)), input);
 }
