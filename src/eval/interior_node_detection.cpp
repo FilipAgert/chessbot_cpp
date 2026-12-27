@@ -67,6 +67,7 @@ bool blockage(const Board& board, bool is_white){
     // if white can capture any of the rams, return false.
     if ((w_rams << 8) & movegen::pawn_atk_bb<true>(wpawns))
         return false;
+
     auto make_fence = [](BB w_rams, BB wpawns, BB bpawns) -> BB {
         BB fence = w_rams;
         fence |= wpawns & BitBoard::south_one(fence);
@@ -82,6 +83,14 @@ bool blockage(const Board& board, bool is_white){
         return false;
     if (!(bking & BitBoard::bitscan_forward(fence)))
         return false;
+
+    
+    // TODO: make check in loop as may be overly restrictive.
+    // may mark non-blocked to actually blocked.
+    // this is because even if a ram is removed, it may not unblock the position.
+    // algorithm: fill push all white pawns forward push. if they can capture any of the rams from there, position is not blocked.
+    
+
 
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
     BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
