@@ -51,18 +51,39 @@ bool blockage(const Board& board){
         return false;
     // at least 3 rams present.
     // need to check they are 
-    BB fence = wpawns & BitBoard::south_one(w_rams);
-    fence |= wpawns & BitBoard::south_one(fence);
-    fence |= wpawns & BitBoard::south_one(fence);
-    fence |= wpawns & BitBoard::south_one(fence);
-    fence |= movegen::pawn_atk_bb<false>(bpawns);
+    auto make_fence = [](BB w_rams, BB wpawns, BB bpawns) -> BB {
+        BB fence = wpawns & BitBoard::south_one(w_rams);
+        fence |= wpawns & BitBoard::south_one(fence);
+        fence |= wpawns & BitBoard::south_one(fence);
+        fence |= wpawns & BitBoard::south_one(fence);
+        fence |= movegen::pawn_atk_bb<false>(bpawns);
+        return fence;
+    };
+    BB fence = make_fence(w_rams, wpawns, bpawns);
+
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
     BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
     BB above = BitBoard::all_bits_above(fence);
     // is this right? maybe not. all bits above/below is just entire rows. 
-
+    while (true){
+        BB temp = flood;
+        flood |= BitBoard::east_one(flood) | BitBoard::west_one(flood);
+        flood |= BitBoard::north_one(flood) | BitBoard::south_one(flood);
+        flood &= ~fence;
+        if (flood == temp)
+            break; // stopped moving: blocked.
+        if (flood & above)
+            return false; // broken through: no blockage.
+        if (flood & bpawns){
+            // capture black pawns and recompute fence.
+            bpawns &= ~flood;
+            w_rams = white_rams(wpawns, bpawns);
+            if (BitBoard::bitcount(w_rams) < 3)
+                return false;
+            fence = make_fence(w_rams, wpawns, bpawns);
+        }
+    }
     
-    
-    return false; 
+    return true; 
 }
 }
