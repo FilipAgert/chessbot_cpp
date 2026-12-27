@@ -7,7 +7,7 @@ TEST(interior_node, pawn_blockage_1){
     std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_TRUE(blocked);
 }
@@ -15,7 +15,7 @@ TEST(interior_node, pawn_blockage_kings_same_side){
     std::string fen = "8/8/3pPp2/1p1P1P1p/1P5P/5P2/k2K4/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_FALSE(blocked);
 }
@@ -24,7 +24,7 @@ TEST(interior_node, pawn_blockage_2){
     std::string fen = "4k3/8/3p1p2/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_TRUE(blocked);
 }
@@ -32,7 +32,7 @@ TEST(interior_node, pawn_blockage_2_same_side){
     std::string fen = "8/8/3p1p2/1p1P1P1p/1P5P/5P2/3K2k1/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_FALSE(blocked);
 }
@@ -40,7 +40,7 @@ TEST(interior_node, pawn_blockage_3){
     std::string fen = "4k3/8/3p4/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_FALSE(blocked);
 }
@@ -49,7 +49,7 @@ TEST(interior_node, pawn_blockage_4){
     std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P6/5P2/3K4/8 w - - 0 1";
     Board board(fen);
 
-    bool blocked = Eval::blockage(board);
+    bool blocked = Eval::blockage(board, true);
 
     ASSERT_FALSE(blocked);
 }

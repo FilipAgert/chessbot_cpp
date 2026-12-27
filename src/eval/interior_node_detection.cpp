@@ -36,7 +36,7 @@ namespace Eval{
 inline BB white_rams(BB w_pawns, BB b_pawns){
     return (b_pawns >> 8) & w_pawns;
 }
-bool blockage(const Board& board){
+bool blockage(const Board& board, bool is_white){
     // first: is it a pawn endgame?
     uint8_t piece_cnt = board.get_piece_cnt();
     BB wpawns = board.get_piece_bb<true>(PieceType::PAWN);
@@ -45,7 +45,16 @@ bool blockage(const Board& board){
     if (piece_cnt - 2 != BitBoard::bitcount(wpawns | bpawns))
         return false;
     // number of wpawns + pawns + 2 = number of pieces: K + pawn vs K + pawn endgame
-    
+    BB wking = board.get_piece_bb<true>(PieceType::KING);
+    BB bking = board.get_piece_bb<false>(PieceType::KING);
+    if (!is_white){
+        BB tmp = bpawns;
+        bpawns = BitBoard::flip_180(wpawns);
+        wpawns = BitBoard::flip_180(tmp);
+        tmp = bking;
+        bking = BitBoard::flip_180(wking);
+        wking = BitBoard::flip_180(tmp);
+    }
     BB w_rams = white_rams(wpawns, bpawns);
     if (BitBoard::bitcount(w_rams) < 3)
         return false;
@@ -62,9 +71,9 @@ bool blockage(const Board& board){
     BB fence = make_fence(w_rams, wpawns, bpawns);
     
     // require white king south of fence & black king north of it.
-    if (! (board.get_piece_bb<true>(PieceType::KING) & BitBoard::bitscan_backward(fence)))
+    if (!(wking & BitBoard::bitscan_backward(fence)))
         return false;
-    if (! (board.get_piece_bb<false>(PieceType::KING) & BitBoard::bitscan_forward(fence)))
+    if (!(bking & BitBoard::bitscan_forward(fence)))
         return false;
 
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
