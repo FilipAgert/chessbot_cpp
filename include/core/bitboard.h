@@ -86,6 +86,9 @@ inline constexpr int lsb(uint64_t bb) {
     return std::countr_zero(bb);
 #endif
 }
+inline constexpr Square lsbsq(BB bb){
+    return Square(static_cast<Square::S>(lsb(bb)));
+}
 inline int msb(BB bb){
     return 63 - std::countl_zero(bb);
 }
@@ -203,6 +206,17 @@ inline BB north_one(BB bb){
 }
 inline BB south_one(BB bb){
     return (bb & ~Rank(Rank::FIRST).bitboard()) >>8;
+}
+
+inline BB flip_180(BB bb) {
+    // Swap 32-bit halves, then 16-bit, 8-bit, 4-bit, 2-bit, 1-bit.
+    bb = ((bb & 0xFFFFFFFF00000000ULL) >> 32) | ((bb & 0x00000000FFFFFFFFULL) << 32);
+    bb = ((bb & 0xFFFF0000FFFF0000ULL) >> 16) | ((bb & 0x0000FFFF0000FFFFULL) << 16);
+    bb = ((bb & 0xFF00FF00FF00FF00ULL) >>  8) | ((bb & 0x00FF00FF00FF00FFULL) <<  8);
+    bb = ((bb & 0xF0F0F0F0F0F0F0F0ULL) >>  4) | ((bb & 0x0F0F0F0F0F0F0F0FULL) <<  4);
+    bb = ((bb & 0xCCCCCCCCCCCCCCCCULL) >>  2) | ((bb & 0x3333333333333333ULL) <<  2);
+    bb = ((bb & 0xAAAAAAAAAAAAAAAAULL) >>  1) | ((bb & 0x5555555555555555ULL) <<  1);
+    return bb;
 }
 /**
  * @brief Gets bitboard as a string of 0 and 1.
