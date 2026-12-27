@@ -114,6 +114,30 @@ template <typename T> inline constexpr bool bb_onebit(T bb) { return std::has_si
 template <typename T> inline constexpr bool bb_atleast_twobit(T bb) { return (bb & (bb - 1)) != 0; }
 
 /**
+ * @brief Floods bitboard forward to edge of board.
+ * 
+ * @param bitboard 
+ * @return BB 
+ */
+inline BB bitscan_forward(BB bitboard){
+    bitboard |= bitboard << 8;
+    bitboard |= bitboard << 16;
+    bitboard |= bitboard << 32;
+    return bitboard;
+}
+/**
+ * @brief Floods bitboard backward to edge of board.
+ * 
+ * @param bitboard 
+ * @return BB 
+ */
+inline BB bitscan_backward(BB bitboard){
+    bitboard |= bitboard >> 8;
+    bitboard |= bitboard >> 16;
+    bitboard |= bitboard >> 32;
+    return bitboard;
+}
+/**
  * @brief Gets bitboard as a string of 0 and 1.
  */
 inline std::string bb_str(uint64_t bb) {
