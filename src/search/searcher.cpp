@@ -637,7 +637,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     const bool may_zugwang = Eval::can_zugzwang<is_white>(board);
     int standing_pat;
     if (!in_check) {
-        standing_pat = eval.evaluate(board);
+        standing_pat = probe.bound == Bound::Exact ? probe.score : eval.evaluate(board);
         if (!may_zugwang && standing_pat >= beta) {
             return {beta, Bound::LB};
         }
