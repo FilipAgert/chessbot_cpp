@@ -669,8 +669,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
             int extra = piecevals[board.get_piece_at(moveres.move.to()).type().v];
-            extra += piecevals[moveres.move.get_promotion().v]; // doesn't detract pawn
-                                                                // value if promotion...
+            extra += moveres.move.is_promotion() ? piecevals[moveres.move.get_promotion().v]-piecevals[PieceType::PAWN] : 0;
             extra += moveres.move.flag() == Move::MOVEFLAG_pawn_ep_capture ? piecevals[PieceType::PAWN] : 0;
             assert(extra > 0);
 
