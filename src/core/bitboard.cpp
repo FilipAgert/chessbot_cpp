@@ -34,7 +34,7 @@ std::string to_string_bb(uint64_t bb) {
     return ss.str();
 }
 
-void print_full(uint64_t bb) { std::cout << BitBoard::to_string_bb(bb) << "\n"; }
+void print_full(uint64_t bb, std::string_view title) { std::cout << title <<"\n"<< BitBoard::to_string_bb(bb) << "\n"; }
 } // namespace BitBoard
 namespace masks {
 alignas(64) const std::array<std::array<BB, 64>, 64> line_lookup = [] {
