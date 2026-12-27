@@ -32,6 +32,9 @@ namespace Eval{
     }
 }
 
+inline BB white_rams(BB w_pawns, BB b_pawns){
+    return (w_pawns << N) & b_pawns;
+}
 bool blockage(const Board& board){
     // first: is it a pawn endgame?
     uint8_t piece_cnt = board.get_piece_cnt();
