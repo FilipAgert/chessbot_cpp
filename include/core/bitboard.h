@@ -173,6 +173,24 @@ inline BB all_bits_below(BB bb){
     Rank below = ls_r.prev_rank();
     return bitscan_backward(below.bitboard());
 }
+//Fills L/R entire rank.
+inline BB rank_fill(BB bb){
+    constexpr BB A = File(File::A).bitboard();
+    constexpr BB B = File(File::B).bitboard();
+    constexpr BB C = File(File::C).bitboard();
+    constexpr BB D = File(File::D).bitboard();
+    constexpr BB E = File(File::E).bitboard();
+    constexpr BB F = File(File::F).bitboard();
+    constexpr BB G = File(File::G).bitboard();
+    constexpr BB H = File(File::H).bitboard();
+    bb |= (bb&~A) << 1;
+    bb |= (bb&~(A|B)) << 2;
+    bb |= (bb&~(A|B|C|D)) <<4;
+    bb |= (bb&~H) >> 1;
+    bb |= (bb&~(G|H)) >> 2;
+    bb |= (bb&~(E|F|H|G)) >> 4;
+    return bb;
+}
 /**
  * @brief Gets bitboard as a string of 0 and 1.
  */
