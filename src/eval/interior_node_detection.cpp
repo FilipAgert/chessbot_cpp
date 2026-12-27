@@ -65,7 +65,7 @@ bool blockage(const Board& board, bool is_white){
         return false;
     // at least 3 rams present.
     // if white can capture any of the rams, return false.
-    if (black_rams(wpawns, bpawns) & movegen::pawn_atk_bb<true>(wpawns))
+    if ((w_rams << 8) & movegen::pawn_atk_bb<true>(wpawns))
         return false;
     auto make_fence = [](BB w_rams, BB wpawns, BB bpawns) -> BB {
         BB fence = w_rams;
