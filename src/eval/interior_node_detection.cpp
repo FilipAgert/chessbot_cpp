@@ -67,7 +67,8 @@ bool blockage(const Board& board){
     // is this right? maybe not. all bits above/below is just entire rows. 
     while (true){
         BB temp = flood;
-        flood |= BitBoard::east_one(flood) | BitBoard::west_one(flood);
+        flood |= BitBoard::east_one(flood);
+        flood |= BitBoard::west_one(flood);
         flood |= BitBoard::north_one(flood) | BitBoard::south_one(flood);
         flood &= ~fence;
         if (flood == temp)
