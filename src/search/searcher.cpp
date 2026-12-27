@@ -1,5 +1,4 @@
 #include "search/searcher.h"
-#include "core/integer_representation.h"
 #include "countermove_history.h"
 #include "eval/eval.h"
 #include "killers.h"

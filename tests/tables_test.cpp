@@ -1,7 +1,6 @@
 
 #include "coordinate.h"
 #include "core/board.h"
-#include "core/integer_representation.h"
 #include "core/move.h"
 #include "core/notation_interface.h"
 #include "core/zobrist.h"

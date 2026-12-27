@@ -5,7 +5,6 @@
 #include "core/bitboard.h"
 #include "core/color.h"
 #include "core/coordinate.h"
-#include "core/integer_representation.h"
 #include "core/move.h"
 #include "core/movegen.h"
 #include "core/piece.h"
