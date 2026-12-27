@@ -1,6 +1,7 @@
 // Copyright 2025 Filip Agert
 #ifndef BITBOARD_H
 #define BITBOARD_H
+#include "coordinate.h"
 #include "utils/attribute.h"
 #include <array>
 #include <bit>
@@ -84,6 +85,9 @@ inline constexpr int lsb(uint64_t bb) {
     return std::countr_zero(bb);
 #endif
 }
+inline int msb(BB bb){
+    return 63 - std::countl_zero(bb);
+}
 
 inline constexpr BB lsb_bb(uint64_t bb) { return bb & -bb; }
 
@@ -136,6 +140,38 @@ inline BB bitscan_backward(BB bitboard){
     bitboard |= bitboard >> 16;
     bitboard |= bitboard >> 32;
     return bitboard;
+}
+/**
+ * @brief Sets bits high that are north of the bits high in input board.
+ * 
+ * @param bb 
+ * @return BB 
+ */
+inline BB all_bits_above(BB bb){
+    if (bb == 0)[[unlikely]]
+        return 0;
+    Square ms = Square(msb(bb));
+    Rank ms_r = ms.rank();
+    if (ms_r == Rank::EIGHT)[[unlikely]]
+        return 0;
+    Rank above = ms_r.next_rank();
+    return bitscan_forward(above.bitboard());
+}
+/**
+ * @brief Sets all bit high that are south of the southernmost bit.
+ * 
+ * @param bb 
+ * @return BB 
+ */
+inline BB all_bits_below(BB bb){
+    if (bb == 0)[[unlikely]]
+        return 0;
+    Square ls = Square(lsb(bb));
+    Rank ls_r = ls.rank();
+    if (ls_r == Rank::FIRST)[[unlikely]]
+        return 0;
+    Rank below = ls_r.prev_rank();
+    return bitscan_backward(below.bitboard());
 }
 /**
  * @brief Gets bitboard as a string of 0 and 1.
