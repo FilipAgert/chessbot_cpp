@@ -60,6 +60,12 @@ bool blockage(const Board& board){
         return fence;
     };
     BB fence = make_fence(w_rams, wpawns, bpawns);
+    
+    // require white king south of fence & black king north of it.
+    if (! (board.get_piece_bb<true>(PieceType::KING) & BitBoard::bitscan_backward(fence)))
+        return false;
+    if (! (board.get_piece_bb<false>(PieceType::KING) & BitBoard::bitscan_forward(fence)))
+        return false;
 
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
     BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
