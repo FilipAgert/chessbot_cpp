@@ -101,6 +101,9 @@ TEST(interior_node, blocked_because_protected){
 }
 TEST(interior_node, can_eventually_push){
     // white king can capture, then the white pawn can push up.
-    blockage_test("4k3/8/3pp1p1/p1pPP1P1/P1P2p2/5P2/3K4/8 w - - 0 1", true, false);
-    blockage_test("4k3/8/3pp1p1/p1pPP1P1/P1P2p2/5P2/3K4/8 w - - 0 1", false,true);
+    blockage_test("4k3/8/3p2p1/p1pP2P1/P1P2p2/5P2/3K4/8 w - - 0 1", true, false);
+    blockage_test("4k3/8/3p2p1/p1pP2P1/P1P2p2/5P2/3K4/8 w - - 0 1", false,true);
+}
+TEST(interior_node, fence_but_can_capture){
+    blockage_test("4k3/8/3pp1p1/p1pPP1P1/P1P5/8/3K4/8 w - - 0 1", true, false);
 }
