@@ -45,6 +45,10 @@ bool blockage(const Board& board){
         return false;
     // number of wpawns + pawns + 2 = number of pieces: K + pawn vs K + pawn endgame
     
+    BB w_rams = white_rams(wpawns, bpawns);
+    if (BitBoard::bitcount(w_rams) < 3)
+        return false;
+    // at least 3 rams present.
     
     return false; 
 }
