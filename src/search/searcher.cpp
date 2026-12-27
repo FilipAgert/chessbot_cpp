@@ -654,7 +654,9 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     MoveOrder::MovePicker<is_white> picker(MoveOrder::MoveGenContext(move_arr[ply], move_heuristic_score[ply], board, tt_move, killer_moves[ply],
                                                                      countermove_history, stack[ply - 1].move, move_history, in_check),
                                            stats.moves_generated);
-
+    Move best_curr_move;
+    Bound bound = Bound::UB;
+    int bestscore = -INF;
     while (auto picked = picker.template next<true>(gen_all)) {
         const auto [i, moveres] = *picked;
         uint8_t mt = MoveOrder::get_movetype(moveres.score);
@@ -683,14 +685,21 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
         if (eval >= beta) {
             if (board.is_move_quiet(moveres.move))
                 killer_moves[ply].insert(moveres.move);
-
+            tt.store(zob_hash, moveres.move, beta, Bound::LB, 0);
             return {beta, Bound::LB};
         }
-        alpha = std::max(eval, alpha);
+        if (eval > bestscore){
+            best_curr_move = moveres.move;
+            bestscore = eval;
+        }
+        if (eval > alpha){
+            bound = Bound::Exact;
+            alpha = eval;
+        }
     }
     if (picker.processed_count() == 0 && in_check)
         return {-Eval::MATE_SCORE + ply, Bound::Exact};
-
+    tt.store(zob_hash, best_curr_move,score_to_tt(alpha, ply), bound, 0);
     return {alpha, Bound::UB};
 }
 template <bool is_white> void Searcher::make_nullmove(int ply) {
