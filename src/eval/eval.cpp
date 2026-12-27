@@ -36,7 +36,7 @@ bool insufficient_mating_material(const Board &board) {
         BB bbishop = board.get_piece_bb<false>(PieceType::BISHOP);
         // if both are on white squares (or neither) we have a forced draw.
         BB both = wbishop | bbishop;
-        if (wbishop == 0 | bbishop == 0)
+        if (wbishop == 0 || bbishop == 0)
             return false;
         return BitBoard::bitcount(both & masks::white_squares) % 2 == 0;
     } else {
@@ -61,15 +61,15 @@ bool heuristic_drawn(const Board& board){
 
     int stronger_n, stronger_b, weaker_n, weaker_b;
     if(white_weaker){
-        stronger_n = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::KNIGHT));
-        stronger_b = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::BISHOP));
-        weaker_n  = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::KNIGHT));
-        weaker_b = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::BISHOP));
+        stronger_n = board.get_num_pieces<false>(PieceType::KNIGHT);
+        stronger_b = board.get_num_pieces<false>(PieceType::BISHOP);
+        weaker_n  = board.get_num_pieces<true>(PieceType::KNIGHT);
+        weaker_b = board.get_num_pieces<true>(PieceType::BISHOP);
     } else{
-        stronger_n = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::KNIGHT));
-        stronger_b = BitBoard::bitcount(board.get_num_pieces<true>(PieceType::BISHOP));
-        weaker_n  = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::KNIGHT));
-        weaker_b = BitBoard::bitcount(board.get_num_pieces<false>(PieceType::BISHOP));
+        stronger_n =board.get_num_pieces<true>(PieceType::KNIGHT);
+        stronger_b = board.get_num_pieces<true>(PieceType::BISHOP);
+        weaker_n  = board.get_num_pieces<false>(PieceType::KNIGHT);
+        weaker_b = board.get_num_pieces<false>(PieceType::BISHOP);
     }
     
     int stronger_minor = stronger_n + stronger_b;
