@@ -25,6 +25,14 @@ struct Rank {
     char as_char() const;
     auto operator<=>(const Rank &) const = default;
     constexpr inline uint64_t bitboard() const { return 0xFFULL << rank * 8; }
+    Rank next_rank() const {
+        assert(rank != EIGHT);
+        return Rank(static_cast<R>(rank + 1));
+    }
+    Rank prev_rank() const {
+        assert(rank != FIRST);
+        return Rank(static_cast<R>(rank - 1));
+    }
 };
 struct Square {
     // clang-format off

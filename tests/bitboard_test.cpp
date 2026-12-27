@@ -3,9 +3,13 @@
 #include <cstdint>
 
 #include "core/bitboard.h"
+#include "core/coordinate.h"
+#include <ranges>
 
 namespace {
 
+using BitBoard::all_bits_above;
+using BitBoard::all_bits_below;
 using BitBoard::bitscan_backward;
 using BitBoard::bitscan_forward;
 
@@ -47,6 +51,43 @@ BB expected_backward_fill(BB bb) {
     return expected;
 }
 
+BB expected_all_bits_above_topmost(BB bb) {
+    if (bb == 0) {
+        return 0;
+    }
+    Rank top_rank= Rank::FIRST;
+    bool set = false;
+    for (Rank rank : ALL_RANKS | std::views::reverse) {
+        if (bb & rank.bitboard()) {
+            set = true;
+            top_rank = rank;
+            break;
+        }
+    }
+    if (!set || top_rank  == Rank::EIGHT) {
+        return 0;
+    }
+    return expected_forward_fill(top_rank.next_rank().bitboard());
+}
+
+BB expected_all_bits_below_bottommost(BB bb) {
+    if (bb == 0) {
+        return 0;
+    }
+    Rank bottom_rank = Rank::EIGHT;
+    bool set = false;
+    for (Rank rank : ALL_RANKS) {
+        if (bb & rank.bitboard()) {
+            set = true;
+            bottom_rank = rank;
+            break;
+        }
+    }
+    if (!set || bottom_rank == Rank::FIRST) {
+        return 0;
+    }
+    return expected_backward_fill(bottom_rank.prev_rank().bitboard());
+}
 }  // namespace
 
 TEST(BitBoardScanTest, EmptyBoard) {
@@ -118,4 +159,48 @@ TEST(BitBoardScanTest, IsIdempotent) {
 
     const BB bwd_once = bitscan_backward(input);
     EXPECT_EQ(bitscan_backward(bwd_once), bwd_once);
+}
+TEST(BitBoardTopmostMaskTest, EmptyAndFullBoard) {
+    constexpr BB full = ~BB{0};
+
+    EXPECT_EQ(all_bits_above(BB{0}), BB{0});
+    EXPECT_EQ(all_bits_below(BB{0}), BB{0});
+
+    EXPECT_EQ(all_bits_above(full), BB{0});
+    EXPECT_EQ(all_bits_below(full), BB{0});
+}
+
+TEST(BitBoardTopmostMaskTest, SingleBitAllSquares) {
+    for (int sq = 0; sq < 64; ++sq) {
+        const BB input = BB{1} << sq;
+        static_assert(std::is_same_v<decltype(all_bits_above(BB{1} << 63)), uint64_t>);
+        static_assert(std::is_same_v<decltype(expected_all_bits_above_topmost(BB{1} << 63)), uint64_t>);
+        EXPECT_EQ(all_bits_above(input), expected_all_bits_above_topmost(input))
+            << "above failed for sq " << sq;
+        EXPECT_EQ(all_bits_below(input), expected_all_bits_below_bottommost(input))
+            << "below failed for sq " << sq;
+    }
+}
+
+TEST(BitBoardTopmostMaskTest, EdgeRanks) {
+    EXPECT_EQ(all_bits_above(rank_mask(0)), ~rank_mask(0));
+    EXPECT_EQ(all_bits_below(rank_mask(0)), BB{0});
+
+    EXPECT_EQ(all_bits_above(rank_mask(7)), BB{0});
+    EXPECT_EQ(all_bits_below(rank_mask(7)), ~rank_mask(7));
+}
+
+TEST(BitBoardTopmostMaskTest, MultipleBitsSpanningRanksAndFiles) {
+    // b2 (rank 1), d4 (rank 3), g6 (rank 5)
+    const BB input = (BB{1} << 9) | (BB{1} << 27) | (BB{1} << 46);
+
+    EXPECT_EQ(all_bits_above(input), rank_mask(6) | rank_mask(7));
+    EXPECT_EQ(all_bits_below(input), rank_mask(0));
+}
+
+TEST(BitBoardTopmostMaskTest, SameRankMultipleBits) {
+    const BB input = (BB{1} << 24) | (BB{1} << 31);  // a4 and h4
+
+    EXPECT_EQ(all_bits_above(input), expected_all_bits_above_topmost(input));
+    EXPECT_EQ(all_bits_below(input), expected_all_bits_below_bottommost(input));
 }
