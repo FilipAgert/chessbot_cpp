@@ -364,6 +364,19 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             // losing mate search enteres quiesence!
         }
     }
+
+    // checks if position is blocked. 
+    // if it is, the best we can do is a draw.
+
+    if (beta > 0){
+        if (Eval::blockage(board, is_white)) {
+            if (alpha >= 0)
+                return {0, Bound::Exact};
+
+            beta = 0;
+        }
+    }
+
     long node_count = stats.nodes_evaluated;
 
     if (ply >= MAX_PLY - 1) {
