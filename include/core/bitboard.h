@@ -133,6 +133,25 @@ inline BB bitscan_forward(BB bitboard){
     bitboard |= bitboard << 32;
     return bitboard;
 }
+
+/**
+ * @brief Bitscans forward filling board, stopping once a blocker is hit.
+ * 
+ * @param bitboard 
+ * @param blockers 
+ * @return BB 
+ */
+inline BB bitscan_forward(BB bitboard, BB blockers){
+    BB nblock = ~blockers;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    bitboard |= (bitboard << 8) & nblock;
+    return bitboard;
+}
 /**
  * @brief Floods bitboard backward to edge of board.
  * 
