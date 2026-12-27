@@ -68,8 +68,7 @@ bool blockage(const Board& board, bool is_white){
     BB b_rams = w_rams << 8;
     if (b_rams & movegen::pawn_atk_bb<true>(wpawns))
         return false;
-    // TODO: make check in loop as may be overly restrictive.
-    // may mark non-blocked to actually blocked.
+    // FIXME: may mark non-blocked to actually blocked.
     // this is because even if a ram is removed, it may not unblock the position.
     // algorithm: fill push all white pawns forward push. if they can capture any of the rams from there, position is not blocked.
     BB forward_pushed_pawns = BitBoard::bitscan_forward(wpawns, b_rams);
