@@ -72,3 +72,17 @@ TEST(interior_node, pawn_blockage_4){
 
     ASSERT_FALSE(blocked);
 }
+
+TEST(interior_node, can_break_block_white){
+    blockage_test("4k3/8/3p1p2/1p1P1P1p/1P5P/6P1/3K4/8 w - - 0 1",true,false);
+
+    // white can choose not to push the pawn.
+    blockage_test("4k3/8/3p1p2/1p1P1P1p/1P5P/6P1/3K4/8 w - - 0 1",false,true);
+}
+
+TEST(interior_node, can_break_block_black){
+    blockage_test("4k3/6p1/3p1p2/1p1P1P1p/1P5P/8/3K4/8 w - - 0 1",false,false);
+
+    // black can choose not to push the pawn.
+    blockage_test("4k3/6p1/3p1p2/1p1P1P1p/1P5P/8/3K4/8 w - - 0 1",true,true);
+}
