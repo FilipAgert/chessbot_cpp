@@ -8,6 +8,7 @@
 #include <bitset>
 #include <cassert>
 #include <cstdint>
+#include <string_view>
 #if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
 #include <immintrin.h>
 #endif
@@ -192,10 +193,10 @@ inline BB rank_fill(BB bb){
     return bb;
 }
 inline BB east_one(BB bb){
-    return (bb & ~File(File::H).bitboard()) >> 1;
+    return (bb & ~File(File::H).bitboard()) << 1;
 }
 inline BB west_one(BB bb){
-    return (bb & ~File(File::A).bitboard()) << 1;
+    return (bb & ~File(File::A).bitboard()) >> 1;
 }
 inline BB north_one(BB bb){
     return (bb & ~Rank(Rank::EIGHT).bitboard()) << 8;
@@ -218,7 +219,7 @@ inline void print(uint64_t bb) { std::cout << bb_str(bb) << "\n"; }
  * @param[[TODO:direction]] bb [TODO:description]
  */
 std::string to_string_bb(uint64_t bb);
-void print_full(uint64_t bb);
+void print_full(uint64_t bb, std::string_view title = "");
 [[nodiscard("The return value should be handled as a uint64_t.")]]
 static inline constexpr uint64_t bb_from_array(std::array<uint8_t, 64> arr) {
     uint64_t bb = 0;
