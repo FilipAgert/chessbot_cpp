@@ -52,7 +52,7 @@ bool blockage(const Board& board){
     // at least 3 rams present.
     // need to check they are 
     auto make_fence = [](BB w_rams, BB wpawns, BB bpawns) -> BB {
-        BB fence = wpawns & BitBoard::south_one(w_rams);
+        BB fence = w_rams;
         fence |= wpawns & BitBoard::south_one(fence);
         fence |= wpawns & BitBoard::south_one(fence);
         fence |= wpawns & BitBoard::south_one(fence);
