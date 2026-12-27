@@ -632,7 +632,7 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     if (probe.cutoff)
         return {probe.score, probe.bound};
     std::optional<Move> tt_move = probe.tt_move;
-
+    const int original_alpha = alpha;
     const bool in_check = board.king_checked<is_white>();
     const bool may_zugwang = Eval::can_zugzwang<is_white>(board);
     int standing_pat;
@@ -655,7 +655,6 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
                                                                      countermove_history, stack[ply - 1].move, move_history, in_check),
                                            stats.moves_generated);
     Move best_curr_move = Move();
-    Bound bound = Bound::UB;
     int bestscore = -INF;
     while (auto picked = picker.template next<true>(gen_all)) {
         const auto [i, moveres] = *picked;
@@ -692,12 +691,11 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
             best_curr_move = moveres.move;
             bestscore = eval;
         }
-        if (eval > alpha){          
-            alpha = eval;
-        }
+        alpha = std::max(alpha, eval);
     }
     if (picker.processed_count() == 0 && in_check)
         return {-Eval::MATE_SCORE + ply, Bound::Exact};
+    Bound bound = (bestscore > original_alpha) ? Bound::Exact : Bound::UB;
     tt.store(zob_hash, best_curr_move,score_to_tt(alpha, ply), bound, 0);
     return {alpha, Bound::UB};
 }
