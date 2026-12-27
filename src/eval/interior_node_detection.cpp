@@ -32,7 +32,7 @@ namespace Eval{
     }
 }
 
-inline BB white_rams(BB w_pawns, BB b_pawns){
+inline BB black_rams(BB w_pawns, BB b_pawns){
     return (w_pawns << N) & b_pawns;
 }
 bool blockage(const Board& board){
