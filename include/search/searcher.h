@@ -135,9 +135,14 @@ struct SearchSettings {
     int mc_r = Parameters::MC_R;
     int mc_m = Parameters::MC_M;
     int mc_c = Parameters::MC_C;
+    
+    // see quiet pruning
+    int see_quiet_prune_lin = Parameters::see_quiet_prune_lin;
+    int see_quiet_prune_const = Parameters::see_quiet_prune_const;
 
     // q search parameters
     int delta_futility_threshold = Parameters::DELTA_THRESHHOLD;
+
 };
 
 class Searcher {

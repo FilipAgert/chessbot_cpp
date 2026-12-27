@@ -496,17 +496,25 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
             constexpr NodeType child_node = is_pv ? NodeType::PV : (node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT);
             res = search<!is_white, is_zw, is_mate_search, child_node>(depth - 1 + extension, ply + 1, -beta, -alpha, num_extensions + extension);
         } else {
-            // futility pruning:
-            //  if move is quiet, and standing pat + margin*depth < alpha,
-            //  if move does not check, it will likely not raise alpha.
             if constexpr (node_type != NodeType::PV && !is_root) {
+                // futility pruning:
+                //  if move is quiet, and standing pat + margin*depth < alpha,
+                //  if move does not check, it will likely not raise alpha.
                 uint8_t mt = MoveOrder::get_movetype(moveres.score);
                 int margin = settings.futility_pruning_margin;
+                const bool is_quiet = (mt & (MoveOrder::ScoreType::QUIET_SAFE | MoveOrder::ScoreType::QUIET_UNSAFE)) > 0;
                 if (depth <= 4 && !king_checked && !enemy_king_checked && (standing_pat + margin * depth <= alpha) &&
-                    ((mt & (MoveOrder::ScoreType::QUIET_SAFE | MoveOrder::ScoreType::QUIET_UNSAFE)) > 0)) {
+                    is_quiet) {
                     undo_move<is_white>(ply);
                     continue;
                 }
+                
+                // SEE pruning on quiets
+                if (is_quiet && !king_checked && !enemy_king_checked && MoveOrder::see<is_white>(moveres.move, board).first < depth * settings.see_quiet_prune_lin + settings.see_quiet_prune_constant){
+                    undo_move<is_white>(ply);
+                    continue;
+                }
+            
             }
 
             constexpr NodeType child_node = node_type == NodeType::CUT ? NodeType::ALL : NodeType::CUT;

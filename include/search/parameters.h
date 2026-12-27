@@ -18,4 +18,7 @@ inline const int FUTILITY_PRUNING_MARGIN = 74;
 inline const int RFP_DEPTH_SCALE = 142;
 inline size_t const NUM_KILLER_MOVES = 2;
 
+inline const int see_quiet_prune_lin = -50;
+inline const int see_quiet_prune_const = -50;
+
 }; // namespace Parameters
