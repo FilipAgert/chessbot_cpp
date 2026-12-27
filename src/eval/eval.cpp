@@ -18,92 +18,118 @@ std::optional<int> moves_to_mate(int score) {
         return {};
     }
 }
-bool insufficient_mating_material(const Board &board) {
-    int black_num_pieces = board.get_num_pieces<false>();
-    int white_num_pieces = board.get_num_pieces<true>();
-    if (black_num_pieces > 2 || white_num_pieces > 2)
-        return false;
-    // K vs K is drawn
-    // K + B vs K is drawn
-    // K + N vs K is drawn
-    // K + B vs K + B is drawn if both bishop are same color.
-    if (black_num_pieces == white_num_pieces) {
-        if (black_num_pieces == 1)
-            return true;
+struct SideMaterial {
+    int total;      // including king
+    int minors;     // N + B
+    int knights;
+    int bishops;
+    bool king_on_edge;
+    BB bishop_bb;
+};
 
-        // 2 pieces each: check if both are same color bishops
-        BB wbishop = board.get_piece_bb<true>(PieceType::BISHOP);
-        BB bbishop = board.get_piece_bb<false>(PieceType::BISHOP);
-        // if both are on white squares (or neither) we have a forced draw.
-        BB both = wbishop | bbishop;
-        if (wbishop == 0 || bbishop == 0)
-            return false;
-        return BitBoard::bitcount(both & masks::white_squares) % 2 == 0;
-    } else {
-        // one has 1 one has 2
-        // drawn if the second piece is a bishop or knight.
-        if (white_num_pieces == 1) {
-            return (board.get_piece_bb<false>(PieceType::BISHOP) | board.get_piece_bb<false>(PieceType::KNIGHT)) > 0;
-        }
-        return (board.get_piece_bb<true>(PieceType::BISHOP) | board.get_piece_bb<true>(PieceType::KNIGHT)) > 0;
-    }
+inline bool is_on_edge(BB king_bb) {
+    return !BitBoard::bb_empty(king_bb & masks::around);
 }
 
-bool heuristic_drawn(const Board& board){
-    if(!BitBoard::bb_empty(board.get_piece_bb(PieceType::PAWN)) || !BitBoard::bb_empty(board.get_piece_bb(PieceType::ROOK)) || !BitBoard::bb_empty(board.get_piece_bb(PieceType::QUEEN)))
+inline SideMaterial summarize_side(const Board& board, bool white) {
+    BB knights = white ? board.get_piece_bb<true>(PieceType::KNIGHT)
+                         : board.get_piece_bb<false>(PieceType::KNIGHT);
+    BB bishops = white ? board.get_piece_bb<true>(PieceType::BISHOP)
+                         : board.get_piece_bb<false>(PieceType::BISHOP);
+    BB king    = white ? board.get_piece_bb<true>(PieceType::KING)
+                         : board.get_piece_bb<false>(PieceType::KING);
+
+    int n = BitBoard::bitcount(knights);
+    int b = BitBoard::bitcount(bishops);
+    int total = white ? board.get_num_pieces<true>() : board.get_num_pieces<false>();
+
+    return SideMaterial{
+        .total = total,
+        .minors = n + b,
+        .knights = n,
+        .bishops = b,
+        .king_on_edge = is_on_edge(king),
+        .bishop_bb = bishops,
+    };
+}
+inline bool same_color_bishops(BB w_bishop, BB b_bishop) {
+    BB both = w_bishop | b_bishop;
+    bool w_light = !BitBoard::bb_empty(w_bishop & masks::white_squares);
+    bool b_light = !BitBoard::bb_empty(b_bishop & masks::white_squares);
+    return (w_light == b_light) && (BitBoard::bitcount(both) == 2);
+}
+bool insufficient_mating_material(const Board &board) {
+    if (!BitBoard::bb_empty(board.get_piece_bb(PieceType::PAWN)) ||
+        !BitBoard::bb_empty(board.get_piece_bb(PieceType::ROOK)) ||
+        !BitBoard::bb_empty(board.get_piece_bb(PieceType::QUEEN))) {
         return false;
-    // now no pawns guaranteed
-    // no rooks nor queens guaranteed
-    int black_num_pieces = board.get_num_pieces<false>();
-    int white_num_pieces = board.get_num_pieces<true>();
-
-    bool white_weaker = white_num_pieces < black_num_pieces;
-
-    int stronger_n, stronger_b, weaker_n, weaker_b;
-    if(white_weaker){
-        stronger_n = board.get_num_pieces<false>(PieceType::KNIGHT);
-        stronger_b = board.get_num_pieces<false>(PieceType::BISHOP);
-        weaker_n  = board.get_num_pieces<true>(PieceType::KNIGHT);
-        weaker_b = board.get_num_pieces<true>(PieceType::BISHOP);
-    } else{
-        stronger_n =board.get_num_pieces<true>(PieceType::KNIGHT);
-        stronger_b = board.get_num_pieces<true>(PieceType::BISHOP);
-        weaker_n  = board.get_num_pieces<false>(PieceType::KNIGHT);
-        weaker_b = board.get_num_pieces<false>(PieceType::BISHOP);
     }
-    
-    int stronger_minor = stronger_n + stronger_b;
-    if (stronger_minor > 2)
-        return false; 
-    int weaker_minor = weaker_n + weaker_b;
-    
-    if (weaker_minor == 0){
-        if (stronger_minor == stronger_n && stronger_n <= 2)
-            return true;
-        // KNN vs K
-    }
-    else if (weaker_minor == 1){
-        if (stronger_minor == 1)
-            return true;
-        // KM vs KM
-        
-        if (stronger_minor == 2){
-            if (stronger_b == 2 && weaker_b == 1)
-                return true;
-            //KBB vs KB
-            else if (stronger_b != 2)
-                return true;
-            // KM vs KMM if KMM != 2 bishops
-        }
 
-    }
-    // KNN vs K = drawn
-    // K + minor piece vs king + minor piece =drawn
-    // Minor piece vs 2N = drawn
-    // 2B vs B = drawn
-    // 2 minor piece vs 1 = draw (unless 2 bishop)
+    SideMaterial w = summarize_side(board, true);
+    SideMaterial b = summarize_side(board, false);
+
+    if (w.total > 2 || b.total > 2)
+        return false;
+
+    // K vs K
+    if (w.minors == 0 && b.minors == 0)
+        return true;
+
+    // K+minor vs K
+    if (w.minors + b.minors == 1)
+        return true;
+
+    // K+B vs K+B (draw if same color)
+    if (same_color_bishops(w.bishop_bb, b.bishop_bb))
+        return true;
+
+    // Is drawn if white & black king not on edge and both pieces are minor.
+    if (w.minors + b.minors == 2 && !w.king_on_edge && !b.king_on_edge)
+        return true;
+
     return false;
 }
+bool heuristic_drawn(const Board& board) {
+    if (!BitBoard::bb_empty(board.get_piece_bb(PieceType::PAWN)) ||
+        !BitBoard::bb_empty(board.get_piece_bb(PieceType::ROOK)) ||
+        !BitBoard::bb_empty(board.get_piece_bb(PieceType::QUEEN))) {
+        return false;
+    }
+
+    SideMaterial w = summarize_side(board, true);
+    SideMaterial b = summarize_side(board, false);
+
+    const SideMaterial& strong = (w.minors >= b.minors) ? w : b;
+    const SideMaterial& weak   = (w.minors >= b.minors) ? b : w;
+
+    if (strong.minors > 2)
+        return false;
+
+    // Minor vs minor: if neither king is on the edge, treat as drawn in heuristic mode.
+    if (strong.minors == 1 && weak.minors == 1) {
+        if (!strong.king_on_edge && !weak.king_on_edge)
+            return true;
+        if (strong.bishops == 1 && weak.bishops == 1)
+            return same_color_bishops(w.bishop_bb, b.bishop_bb);
+        return false;
+    }
+
+    if (weak.minors == 0 && !weak.king_on_edge) {
+        // K+N+N vs K has no forced mate (heuristic draw)
+        return strong.minors == 2 && strong.knights == 2;
+    }
+
+    if (weak.minors == 1) {
+        if (strong.minors == 2) {
+            // K+B+B vs K+B can still mate; K+N+N vs K+N / K+B+N vs K+N are heuristic draws
+            if (strong.bishops == 2 && weak.bishops == 1)
+                return false;
+            return strong.bishops != 2;
+        }
+    }
+
+    return false;
+}   
 // checks if winning side really can win?
 bool is_winning_side_drawish(const Board&board, int eval){
     Color turn_color = board.get_turn_color();
