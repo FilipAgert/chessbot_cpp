@@ -414,7 +414,7 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     // doing nothing (worst possible move) is good.
     if constexpr (node_type != NodeType::CUT && !is_mate_search) {
         const int reduction = settings.nullmove_r;
-        if (!(king_checked | may_zugzwang) && (depth > reduction + 1) && !in_null) {
+        if (!(king_checked || may_zugzwang) && (depth > reduction + 1) && !in_null) {
             in_null = true;
             make_nullmove<is_white>(ply);
             std::pair<int, Bound> res =
