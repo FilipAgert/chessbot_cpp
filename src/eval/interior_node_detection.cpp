@@ -80,6 +80,7 @@ bool blockage(const Board& board, bool is_white){
     BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
     BB above = BitBoard::all_bits_above(fence);
     // is this right? maybe not. all bits above/below is just entire rows. 
+    BB undefended_black_pawns = (~movegen::pawn_atk_bb<false>(bpawns)) & bpawns;
     while (true){
         BB temp = flood;
         flood |= BitBoard::east_one(flood);
@@ -90,9 +91,12 @@ bool blockage(const Board& board, bool is_white){
             break; // stopped moving: blocked.
         if (flood & above)
             return false; // broken through: no blockage.
-        if (flood & bpawns){
+        
+        if (flood & undefended_black_pawns){
             // capture black pawns and recompute fence.
-            bpawns &= ~flood;
+            BB captured = undefended_black_pawns & flood;
+            bpawns &= ~captured;
+            undefended_black_pawns &= ~captured;
             w_rams = white_rams(wpawns, bpawns);
             if (BitBoard::bitcount(w_rams) < 3)
                 return false;
