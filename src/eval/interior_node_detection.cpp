@@ -118,6 +118,14 @@ bool blockage(const Board& board, bool is_white){
             w_rams = white_rams(wpawns, bpawns);
             if (BitBoard::bitcount(w_rams) < 3)
                 return false;
+
+            // after capture, maybe can push pawns...
+            // MAY BE OVERLY RESTRICTIVE???
+            b_rams = w_rams << 8;
+            forward_pushed_pawns = BitBoard::bitscan_forward(wpawns, b_rams);
+            if (b_rams & movegen::pawn_atk_bb<true>(forward_pushed_pawns))
+                return false; 
+
             fence = make_fence(w_rams, wpawns, bpawns);
         }
     }
