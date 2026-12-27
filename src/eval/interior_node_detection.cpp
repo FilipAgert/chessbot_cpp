@@ -51,10 +51,10 @@ bool blockage(const Board& board){
         return false;
     // at least 3 rams present.
     // need to check they are 
-    BB fence = wpawns & (w_rams >> 8);
-    fence |= wpawns & (fence >> 8);
-    fence |= wpawns & (fence >> 8);
-    fence |= wpawns & (fence >> 8);
+    BB fence = wpawns & BitBoard::north_one(w_rams);
+    fence |= wpawns & BitBoard::north_one(fence);
+    fence |= wpawns & BitBoard::north_one(fence);
+    fence |= wpawns & BitBoard::north_one(fence);
     fence |= movegen::pawn_atk_bb<false>(bpawns);
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
     BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
