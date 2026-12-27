@@ -32,8 +32,8 @@ namespace Eval{
     }
 }
 
-inline BB black_rams(BB w_pawns, BB b_pawns){
-    return (w_pawns << N) & b_pawns;
+inline BB white_rams(BB w_pawns, BB b_pawns){
+    return (b_pawns >> 8) & w_pawns;
 }
 bool blockage(const Board& board){
     // first: is it a pawn endgame?
@@ -44,6 +44,7 @@ bool blockage(const Board& board){
     if (piece_cnt - 2 != BitBoard::bitcount(wpawns | bpawns))
         return false;
     // number of wpawns + pawns + 2 = number of pieces: K + pawn vs K + pawn endgame
+    
     
     return false; 
 }
