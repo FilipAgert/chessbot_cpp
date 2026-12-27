@@ -97,7 +97,7 @@ TEST(interior_node, not_blocked_no_ram){
     blockage_test("4k3/8/3pp1p1/p1pPP1P1/2P5/8/3K4/8 w - - 0 1", true, false);
 }
 TEST(interior_node, blocked_because_protected){
-    blockage_test("4k3/8/3pp1p1/p1pPP1P1/P1Pp4/3P4/3K4/8 w - - 0 1", true, true);
+    blockage_test("4k3/8/3p1p1p/p1pP1P1P/P1Pp4/3P4/3K4/8 w - - 0 1", true, true);
 }
 TEST(interior_node, can_eventually_push){
     // white king can capture, then the white pawn can push up.
