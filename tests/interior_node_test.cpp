@@ -3,6 +3,14 @@
 #include <gtest/gtest.h>
 #include <string>
 
+void blockage_test(std::string fen, bool is_white, bool blocked){
+    Board board(fen);
+    bool is_blocked = Eval::blockage(board, is_white);
+    if (blocked)
+        ASSERT_TRUE(is_blocked);
+    else
+        ASSERT_FALSE(is_blocked);
+}
 TEST(interior_node, pawn_blockage_1){
     std::string fen = "4k3/8/3pPp2/1p1P1P1p/1P5P/5P2/3K4/8 w - - 0 1";
     Board board(fen);
@@ -48,7 +56,8 @@ TEST(interior_node, pawn_blockage_3){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
-
+    ASSERT_FALSE(blocked);
+    blocked = Eval::blockage(board, false);
     ASSERT_FALSE(blocked);
 }
 
@@ -57,6 +66,9 @@ TEST(interior_node, pawn_blockage_4){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
+
+    ASSERT_FALSE(blocked);
+    blocked = Eval::blockage(board, false);
 
     ASSERT_FALSE(blocked);
 }
