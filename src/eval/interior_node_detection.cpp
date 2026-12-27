@@ -57,9 +57,10 @@ bool blockage(const Board& board){
     fence |= wpawns & (fence >> 8);
     fence |= movegen::pawn_atk_bb<false>(bpawns);
     // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
-    BB flood = Rank(Rank::FIRST).bitboard() | (BitBoard::bitscan_backward(fence) & ~fence);
-    BB above = BitBoard::bitscan_forward(fence) & ~fence;
+    BB flood = Rank(Rank::FIRST).bitboard() | BitBoard::all_bits_below(fence);
+    BB above = BitBoard::all_bits_above(fence);
     // is this right? maybe not. all bits above/below is just entire rows. 
+
     
     
     return false; 
