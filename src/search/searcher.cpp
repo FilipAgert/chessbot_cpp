@@ -659,12 +659,6 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
         uint8_t mt = MoveOrder::get_movetype(moveres.score);
         if (!in_check && mt <= MoveOrder::ScoreType::SEE_BAD)
             break; // do not consider bad captures.
-#ifndef NDEBUG
-        if (!(in_check ||
-              (board.get_piece_at(moveres.move.to()) != Piece::NONE || moveres.move.flag() == Move::MOVEFLAG_pawn_ep_capture || moveres.move.is_promotion()))) {
-            picked = picker.template next<true>(gen_all);
-        }
-#endif
         // delta pruning:
         //  check if delta threshhold is reached
         if ((!in_check) && !(may_zugwang)) {
