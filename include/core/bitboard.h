@@ -191,6 +191,18 @@ inline BB rank_fill(BB bb){
     bb |= (bb&~(E|F|H|G)) >> 4;
     return bb;
 }
+inline BB east_one(BB bb){
+    return (bb & ~File(File::H).bitboard()) >> 1;
+}
+inline BB west_one(BB bb){
+    return (bb & ~File(File::A).bitboard()) << 1;
+}
+inline BB north_one(BB bb){
+    return (bb & ~Rank(Rank::EIGHT).bitboard()) << 8;
+}
+inline BB south_one(BB bb){
+    return (bb & ~Rank(Rank::FIRST).bitboard()) >>8;
+}
 /**
  * @brief Gets bitboard as a string of 0 and 1.
  */
