@@ -782,8 +782,7 @@ void Searcher::ponderhit() { time_manager.ponderhit(); }
 
 template <bool can_cutoff> TTProbeResult Searcher::probe_tt(uint64_t hash, int depth, int ply, int &alpha, int &beta) {
     TTProbeResult res;
-    std::optional<TranspositionEntry> maybe_entry = tt.get(hash);
-    if (maybe_entry) {
+    if (auto maybe_entry = tt.get(hash)) {
         const TranspositionEntry &entry = maybe_entry.value();
         if (entry.is_valid_move())
             res.tt_move = entry.bestmove;
