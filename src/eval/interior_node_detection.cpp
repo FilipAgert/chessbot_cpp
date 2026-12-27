@@ -1,5 +1,6 @@
 #include "eval/interior_node_detection.h"
 #include "bitboard.h"
+#include "movegen.h"
 namespace Eval{
     bool insufficient_mating_material(const Board &board) {
     int black_num_pieces = board.get_num_pieces<false>();
@@ -49,6 +50,14 @@ bool blockage(const Board& board){
     if (BitBoard::bitcount(w_rams) < 3)
         return false;
     // at least 3 rams present.
+    // need to check they are 
+    BB fence = wpawns & (w_rams >> 8);
+    fence |= wpawns & (fence >> 8);
+    fence |= wpawns & (fence >> 8);
+    fence |= wpawns & (fence >> 8);
+    fence |= movegen::pawn_atk_bb<false>(bpawns);
+    // This is the 'fence' which must be proved separates the two sides. white king cannot move on the fence.
+    
     
     return false; 
 }
