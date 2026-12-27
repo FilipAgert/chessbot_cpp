@@ -64,7 +64,9 @@ bool blockage(const Board& board, bool is_white){
     if (BitBoard::bitcount(w_rams) < 3)
         return false;
     // at least 3 rams present.
-    // need to check they are 
+    // if white can capture any of the rams, return false.
+    if (black_rams(wpawns, bpawns) & movegen::pawn_atk_bb<true>(wpawns))
+        return false;
     auto make_fence = [](BB w_rams, BB wpawns, BB bpawns) -> BB {
         BB fence = w_rams;
         fence |= wpawns & BitBoard::south_one(fence);
