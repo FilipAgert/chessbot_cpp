@@ -92,3 +92,7 @@ TEST(interior_node, can_capture_but_blocked){
     blockage_test("4k3/8/3pp1p1/2pPP1P1/2P5/1p6/1P1K4/8 w - - 0 1", true, false);
     blockage_test("4k3/8/3pp1p1/2pPP1P1/2P5/1p6/1P1K4/8 w - - 0 1", false, false);
 }
+
+TEST(interior_node, not_blocked_no_ram){
+    blockage_test("4k3/8/3pp1p1/p1pPP1P1/2P5/8/3K4/8 w - - 0 1", true, false);
+}
