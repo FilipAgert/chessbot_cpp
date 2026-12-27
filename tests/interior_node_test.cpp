@@ -8,7 +8,8 @@ TEST(interior_node, pawn_blockage_1){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
-
+    ASSERT_TRUE(blocked);
+    blocked = Eval::blockage(board, false);
     ASSERT_TRUE(blocked);
 }
 TEST(interior_node, pawn_blockage_kings_same_side){
@@ -16,7 +17,8 @@ TEST(interior_node, pawn_blockage_kings_same_side){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
-
+    ASSERT_FALSE(blocked);
+    blocked = Eval::blockage(board, false);
     ASSERT_FALSE(blocked);
 }
 
@@ -25,7 +27,8 @@ TEST(interior_node, pawn_blockage_2){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
-
+    ASSERT_TRUE(blocked);
+    blocked = Eval::blockage(board, false);
     ASSERT_TRUE(blocked);
 }
 TEST(interior_node, pawn_blockage_2_same_side){
@@ -33,6 +36,10 @@ TEST(interior_node, pawn_blockage_2_same_side){
     Board board(fen);
 
     bool blocked = Eval::blockage(board, true);
+
+    ASSERT_FALSE(blocked);
+    
+    blocked = Eval::blockage(board, false);
 
     ASSERT_FALSE(blocked);
 }
