@@ -1,9 +1,11 @@
 #include "tables/kpk.h"
+#include "coordinate.h"
+#include "types.h"
 namespace Tables{
     enum class KPKResult: uint8_t{WIN, DRAW};
-    static constexpr size_t PAWN_UNIQUE = (64-16)/2;
-    static constexpr size_t NUM_ENTRIES = 64*64*2*PAWN_UNIQUE;
-    static constexpr size_t BATCHED_NUM_ENTRIES = NUM_ENTRIES / 8;
+    static constexpr int PAWN_UNIQUE = (64-16)/2;
+    static constexpr int NUM_ENTRIES = 64*64*2*PAWN_UNIQUE;
+    static constexpr int BATCHED_NUM_ENTRIES = NUM_ENTRIES / 8;
     struct BatchedResult{
         KPKResult r1:1;
         KPKResult r2:1;
@@ -59,6 +61,8 @@ namespace Tables{
     struct BoardSetup{
         Square wking, bking, wpawn;
         bool is_white;
+
+
     };
 
     BoardSetup from_idx(int key){
@@ -76,7 +80,51 @@ namespace Tables{
         Square wking(key%64);
 
         return BoardSetup{.wking=wking, .bking=bking, .wpawn=wpawn, .is_white=white_to_move};
+    }
 
+    Board as_board(Square wking, Square bking, Square piece, PieceType piece_t, bool is_white){
+        Board test;
+        test.clear_board();
+        test.add_piece<true>(PieceType::KING, wking);
+        test.add_piece<true>(piece_t, piece);
+        test.add_piece<false>(PieceType::KING, bking);
+        if(test.get_turn_color() == Color::WHITE && !is_white)
+            test.change_turn();
+        return test;
+    }
 
+    DataArr compute_table(){
+        enum ComputationStatus{WIN, DRAW, UNDECIDED};
+        std::array<ComputationStatus, NUM_ENTRIES> work;
+        work.fill(UNDECIDED);
+        std::array<Move, 64> bla;
+        for(int i = 0; i < NUM_ENTRIES; i++){
+            BoardSetup s = from_idx(i);
+            ComputationStatus res = UNDECIDED;
+            // black can capture?
+            if (s.wpawn.adjacent(s.bking) && !s.wpawn.adjacent(s.bking) && !s.is_white)
+                res = DRAW;
+            else if (s.wpawn.rank() == Rank::SEVENTH){
+                Square promo = Square(s.wpawn.file(), s.wpawn.rank().next_rank());
+
+                if(s.is_white){
+                    if (!promo.adjacent(s.bking)){
+                        // need to check promotion does not cause stalemate...
+                        Board board = as_board(s.wking, s.bking, promo, PieceType::QUEEN, true);
+                        
+                        if (board.get_moves<full_search,false>(bla, board.king_checked<false>()))
+                            res = WIN;
+                        else
+                            res=DRAW;
+                    }
+                    else if (promo.adjacent(s.wking)){
+                        res = WIN;
+                    }
+                }
+
+                
+            }
+                
+        }
     }
 }
