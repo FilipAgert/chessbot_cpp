@@ -9,7 +9,7 @@ namespace Tables{
     class KPKTable : public EGTable {
         private: 
         static constexpr size_t PAWN_UNIQUE = (64-16)/2;
-        static constexpr size_t NUM_ENTRIES = 64*64*PAWN_UNIQUE;
+        static constexpr size_t NUM_ENTRIES = 64*64*2*PAWN_UNIQUE;
         enum class KPKResult: uint8_t{WIN, DRAW};
         struct BatchedResult{
             KPKResult r1:1;
@@ -59,8 +59,8 @@ namespace Tables{
             File f = wpawn.file();
             return (r.rank-1) * 4 + std::min(static_cast<int>(f.file), 7-f.file);
         }
-        inline int key(Square wking, Square bking, Square wpawn){
-            return wking.square * 64 * PAWN_UNIQUE + bking.square * PAWN_UNIQUE + pawn_key(wpawn);
+        inline int key(Square wking, Square bking, Square wpawn, bool white_to_move){
+            return wking.square * 64 * PAWN_UNIQUE * 2+ bking.square * PAWN_UNIQUE*2 + static_cast<int>(white_to_move) * PAWN_UNIQUE + pawn_key(wpawn);
         }
 
         inline KPKResult get(int key){
