@@ -44,7 +44,9 @@ namespace Tables{
             }
         };
         static constexpr size_t BATCHED_NUM_ENTRIES = NUM_ENTRIES / 8;
-        std::array<BatchedResult, BATCHED_NUM_ENTRIES> data;
+
+        using ResultArr = std::array<BatchedResult, BATCHED_NUM_ENTRIES>;
+        const ResultArr &get_arr() const;
         
         /**
          * @brief Pawn key using symmetry left/right.
@@ -65,7 +67,7 @@ namespace Tables{
 
         inline KPKResult get(int key){
             assert(key < NUM_ENTRIES);
-            const BatchedResult batched = data[key/8];
+            const BatchedResult batched = get_arr()[key/8];
             return batched.get(key);
         }
     };
