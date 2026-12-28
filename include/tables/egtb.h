@@ -4,7 +4,7 @@
 #include "core/move.h"
 #include <optional>
 
-namespace Eval::EGTB{
+namespace Tables{
 enum class Result{WIN, LOSS, DRAW};
 struct EGTBProbe{
     Result res;
