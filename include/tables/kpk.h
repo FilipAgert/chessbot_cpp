@@ -65,7 +65,7 @@ namespace Tables{
 
         inline KPKResult get(int key){
             assert(key < NUM_ENTRIES);
-            const BatchedResult batched = data[key/4];
+            const BatchedResult batched = data[key/8];
             return batched.get(key);
         }
     };
