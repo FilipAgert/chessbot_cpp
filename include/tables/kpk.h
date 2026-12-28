@@ -44,9 +44,10 @@ namespace Tables{
             }
         };
         static constexpr size_t BATCHED_NUM_ENTRIES = NUM_ENTRIES / 8;
-
-        using ResultArr = std::array<BatchedResult, BATCHED_NUM_ENTRIES>;
-        const ResultArr &get_arr() const;
+        public:
+        using DataArr = std::array<BatchedResult, BATCHED_NUM_ENTRIES>;
+        private:
+        const DataArr &get_arr() const;
         
         /**
          * @brief Pawn key using symmetry left/right.
