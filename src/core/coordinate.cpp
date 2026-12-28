@@ -48,3 +48,13 @@ std::string Square::to_string() const {
 
 Square::Square(std::string_view str)
     : Square((str.size() >= 2) ? File(str.substr(0, 1)) : throw std::runtime_error("Square string must have at least 2 characters"), Rank(str.substr(1, 1))) {}
+
+bool Square::adjacent(Square other) const{
+    int r = rank().rank;
+    int f = file().file;
+
+    int ro = other.rank().rank;
+    int fo = other.file().file;
+
+    return std::abs(r-ro) <= 1 && std::abs(f-fo) <=1;
+}

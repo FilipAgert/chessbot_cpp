@@ -65,6 +65,8 @@ enum S : uint8_t {
 
     constexpr File file() const { return File(static_cast<File::Fl>(static_cast<uint8_t>(square) & 0b111)); }
     constexpr Rank rank() const { return Rank(static_cast<Rank::R>(static_cast<uint8_t>(square) / 8)); }
+    
+    bool adjacent(Square other) const;
 
     /**
      * @brief Returns the square of the other perspective. E.g. A1 becomes A8
