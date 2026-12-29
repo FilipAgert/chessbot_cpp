@@ -6,9 +6,6 @@ namespace Tables{
 
     
     
-    class KPKTable : public EGTable {
-        
-
-    };
+    void precompute();
 
 }

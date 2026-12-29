@@ -1,6 +1,8 @@
 #include "tables/kpk.h"
 #include "coordinate.h"
 #include "types.h"
+#include <sstream>
+#include <stdexcept>
 namespace Tables{
     enum class KPKResult: uint8_t{WIN, DRAW};
     static constexpr int PAWN_UNIQUE = (64-16)/2;
@@ -274,12 +276,23 @@ namespace Tables{
                 } else {
                     BoardSetup s = from_idx(key);
                     if (!illegal_pos(s.wking, s.bking, s.wpawn)){
-                        std::cerr << "Illegal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN:" << s.wpawn.to_string() << std::endl;
+                        std::ostringstream oss;
+                        oss << "Illegal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN:" << s.wpawn.to_string() << std::endl;
+                        throw std::runtime_error(oss.str());
                     }
                 }
             }
 
         }
         return res;
+    }
+
+    const DataArr& get_arr(){
+        static DataArr arr = compute_table();
+        return arr;
+    }
+
+    void precompute(){
+        (void) get_arr();
     }
 }
