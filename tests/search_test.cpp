@@ -711,7 +711,7 @@ TEST(SearcherTest, TakesAnAvailableFreeCapture) {
     SearchHarness harness;
     Searcher searcher = harness.make_searcher();
     Board board;
-    ASSERT_TRUE(board.read_fen("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1"));
+    ASSERT_TRUE(board.read_fen("8/7k/8/3p4/4P3/4K3/8/8 w - - 0 1"));
 
     const SearchResult result = harness.search(searcher, board, 1);
     ASSERT_TRUE(result.bestmove.has_value());
