@@ -2,8 +2,6 @@
 #include "core/coordinate.h"
 #include "types.h"
 #include "core/bitboard.h"
-#include <sstream>
-#include <stdexcept>
 namespace Tables{
     enum class KPKResult: uint8_t{WIN, DRAW};
     static constexpr int PAWN_UNIQUE = (64-16)/2;
