@@ -16,13 +16,6 @@ class EGTable{
     public:
     virtual ~EGTable() = default;
     /**
-     * @brief Probes bestmove and result from a board position
-     * 
-     * @param board 
-     * @return EGTBProbe 
-     */
-    virtual std::optional<EGTBProbe> probe(const Board&board) const = 0;
-    /**
      * @brief Probes result from a board position
      * 
      * @param board 
