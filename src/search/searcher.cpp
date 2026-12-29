@@ -344,10 +344,12 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (is_draw(ply, false)) {
         return {0, Bound::Exact}; // Checks if position is a repeat.
     }
-    if (eg_table){
-        auto probe = eg_table->probe_res(board);
-        if (probe && *probe == Tables::Result::DRAW)
-            return {0, Bound::Exact};
+    if constexpr (!is_root){
+        if (eg_table){
+            auto probe = eg_table->probe_res(board);
+            if (probe && *probe == Tables::Result::DRAW)
+                return {0, Bound::Exact};
+        }
     }
     if (depth <= 0) {
         if constexpr (!is_mate_search) {
@@ -628,6 +630,15 @@ template <bool is_white, bool is_mate_search> std::pair<int, Bound> Searcher::qs
     }
     if (is_draw(ply, true))
         return {0, Bound::Exact};
+
+    // probe EG tablebase.
+    // only for draws. for wins/losses we use heuristic.
+    if (eg_table){
+        auto probe = eg_table->probe_res(board);
+        if (probe && *probe == Tables::Result::DRAW)
+            return {0, Bound::Exact};
+    }
+
     if (ply >= MAX_PLY - 1) {
         return {eval.evaluate(board), Bound::Exact};
     }
