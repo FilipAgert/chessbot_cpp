@@ -1,6 +1,7 @@
 #include "tables/kpk.h"
-#include "coordinate.h"
+#include "core/coordinate.h"
 #include "types.h"
+#include "core/bitboard.h"
 #include <sstream>
 #include <stdexcept>
 namespace Tables{
@@ -279,9 +280,11 @@ namespace Tables{
                 } else {
                     BoardSetup s = from_idx(key);
                     if (!illegal_pos(s.wking, s.bking, s.wpawn)){
-                        std::ostringstream oss;
-                        oss << "Undetermined legal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN: " << s.wpawn.to_string() << " wtm: " << s.is_white;
-                        throw std::runtime_error(oss.str());
+                        // if we can not force a win, its a draw.
+                        batched.set(key, KPKResult::DRAW);
+                        // std::ostringstream oss;
+                        // oss << "Undetermined legal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN: " << s.wpawn.to_string() << " wtm: " << s.is_white;
+                        // throw std::runtime_error(oss.str());
                     }
                 }
             }
@@ -298,5 +301,46 @@ namespace Tables{
 
     void precompute(){
         (void) get_arr();
+    }
+
+    std::optional<Result> probe(const Board& board){
+        if (board.get_num_pieces() != 3)
+            return std::nullopt;
+        BB wpawn_bb = board.get_piece_bb<true>(PieceType::PAWN);
+        BB wking_bb = board.get_piece_bb<true>(PieceType::KING);
+        BB bking_bb = board.get_piece_bb<false>(PieceType::KING);
+        Color stm = board.get_turn_color();
+        bool white_perspective=true;
+    wpawn_set:
+        if ( !wpawn_bb){
+            BB bpawn_bb = board.get_piece_bb<false>(PieceType::PAWN);
+            if (bpawn_bb){
+                wpawn_bb = BitBoard::flip_180(bpawn_bb);
+                BB tmp = wking_bb;
+                wking_bb = BitBoard::flip_180(bking_bb);
+                bking_bb = BitBoard::flip_180(tmp);
+                white_perspective = false;
+                stm = stm.other();
+                goto wpawn_set;
+            } else{
+                return std::nullopt;
+            }
+        }
+        assert(wking_bb);
+        assert(bking_bb);
+        Square wpawn = BitBoard::lsbsq(wpawn_bb);
+        Square wking = BitBoard::lsbsq(wking_bb);
+        Square bking = BitBoard::lsbsq(bking_bb);
+
+        const DataArr& table = get_arr();
+        int k = key(wking, bking, wpawn, stm == Color::WHITE);
+
+        KPKResult res = table[k].get(k);
+
+        if (res == KPKResult::DRAW)
+            return {Result::DRAW};
+        if (white_perspective)
+            return {Result::WHITE};
+        return {Result::BLACK}; 
     }
 }

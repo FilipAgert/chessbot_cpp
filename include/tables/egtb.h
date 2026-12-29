@@ -5,7 +5,7 @@
 #include <optional>
 
 namespace Tables{
-enum class Result : uint8_t{WIN, LOSS, DRAW};
+enum class Result : uint8_t{WHITE, DRAW, BLACK};
 struct EGTBProbe{
     Result res;
     Move bestmove;
