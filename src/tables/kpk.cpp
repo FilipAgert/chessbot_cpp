@@ -151,7 +151,7 @@ namespace Tables{
                 ComputationStatus res = UNDECIDED;
                 if (!s.is_white){
                     // black can capture pawn: draw
-                    if (s.wpawn.adjacent(s.bking) && !s.wpawn.adjacent(s.bking)){
+                    if (s.wpawn.adjacent(s.bking) && !s.wpawn.adjacent(s.wking)){
                         res = DRAW;
                     } else {
                         Board board = as_board(s.wking, s.bking, s.wpawn, PieceType::PAWN,false);
