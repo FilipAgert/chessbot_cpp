@@ -278,7 +278,7 @@ namespace Tables{
                     BoardSetup s = from_idx(key);
                     if (!illegal_pos(s.wking, s.bking, s.wpawn)){
                         std::ostringstream oss;
-                        oss << "Undetermined legal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN:" << s.wpawn.to_string() << std::endl;
+                        oss << "Undetermined legal position\n" << "WKING: "<<s.wking.to_string() << " BKING: " << s.bking.to_string() << " WPAWN:" << s.wpawn.to_string() << " wtm:" << s.is_white << std::endl;
                         throw std::runtime_error(oss.str());
                     }
                 }
