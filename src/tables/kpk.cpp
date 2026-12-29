@@ -100,7 +100,7 @@ namespace Tables{
     BoardSetup from_idx(int key){
         int pawn = key%PAWN_UNIQUE;
         File pf(static_cast<File::Fl>(pawn%4));
-        Rank pr(static_cast<Rank::R>(pawn/4));
+        Rank pr(static_cast<Rank::R>(pawn/4+1));
         Square wpawn(pf,pr);
 
         key = key / PAWN_UNIQUE;
