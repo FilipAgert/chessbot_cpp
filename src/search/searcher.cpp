@@ -344,13 +344,19 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (is_draw(ply, false)) {
         return {0, Bound::Exact}; // Checks if position is a repeat.
     }
-    if constexpr (!is_root){
-        if (eg_table){
-            auto probe = eg_table->probe_res(board);
-            if (probe && *probe == Tables::Result::DRAW)
+    std::optional<Tables::Result> table_res;
+    bool eg_table_has_forced_win = false; // are any of the moves forcing?
+    if (eg_table){
+        if constexpr(is_root)
+            eg_table_has_forced_win = eg_table->has_forced_win(board);
+            
+        table_res = eg_table->probe_res(board);
+        if constexpr (!is_root){
+            if (table_res && *table_res == Tables::Result::DRAW)
                 return {0, Bound::Exact};
         }
     }
+    
     if (depth <= 0) {
         if constexpr (!is_mate_search) {
             return qsearch<is_white, false>(ply, alpha, beta);
@@ -477,7 +483,6 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     }
 
     // Normal move generation.
-    //
     while (auto picked = picker.template next<true>()) {
         const auto [i, moveres] = *picked;
         if constexpr (is_root) {
@@ -487,6 +492,38 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         bool move_quiet = board.is_move_quiet(moveres.move);
         stats.nodes_search++;
         make_move<is_white>(moveres.move, ply);
+        
+        // EG-TABLE: If root, only allow moves that don't degrade result. 
+        if constexpr (is_root){
+            std::optional<Tables::Result> move_res = eg_table ? eg_table->probe_res(board) : std::nullopt;
+            Tables::Result winning = is_white ? Tables::Result::WHITE : Tables::Result::BLACK;
+            bool skip_move = false;
+            if (move_res){
+                if (table_res){
+                    if (*move_res != *table_res){
+                        skip_move = true;
+                        // if we are in table, and this move is worse than current board, do not allow to explore it. There must be at least one move which is viable.
+                    }
+                } else if (eg_table_has_forced_win && *move_res != winning)
+                    skip_move = true;
+                    // a move may enter a eg-table without this board state being one. 
+                    // Optimally, we disallow any move which is not winning. how?
+                    // If any move is winning, we force to take only winning moves.
+                    // If drawing or losing, we allow all moves to be explored. 
+                    // We can iterate over all moves & see... 
+            } else if (!table_res && eg_table_has_forced_win)
+                skip_move = true;
+            // this else if triggers if at least one move is in table and winning, 
+            // AND we are currently NOT in a eg-tablebase. 
+            // If we are in a tablebase, we must allow unconditionally to leave it.
+            // E.g. pawn promote to queen leaving KPK table.
+
+            if (skip_move){
+                undo_move<is_white>(ply);
+                continue;
+            }
+        }
+
         bool enemy_king_checked = board.king_checked<!is_white>();
 
         int extension = 0;

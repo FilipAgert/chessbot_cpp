@@ -27,5 +27,15 @@ class EGTable{
      * 
      */
     virtual void init() = 0;
+    
+    /**
+     * @brief For use when a board state is not in a table, but some of the legal moves may be. 
+     * 
+     * @param board 
+     * @return true 
+     * @return false 
+     */
+    bool has_forced_win(Board & board) const;
 };
+
 }
