@@ -218,6 +218,7 @@ namespace Tables{
                             res=DRAW;
                         } else{
                             bool any_undecided = false;
+                            bool any_non_promo = false;
                             for (int m = 0; m < num_moves; m++){
                                 Square wking = s.wking;
                                 Square wpawn = s.wpawn;
@@ -235,6 +236,7 @@ namespace Tables{
                                 else{
                                     assert(false);
                                 }
+                                any_non_promo = true;
                                 
                                 int moved_key = key(wking, s.bking, wpawn, false);
                                 ComputationStatus stat = work.at(moved_key);
@@ -245,7 +247,7 @@ namespace Tables{
                                     any_undecided = true;
                                 }
                             }
-                            if (res == UNDECIDED && !any_undecided){
+                            if (res == UNDECIDED && (!any_undecided || !any_non_promo)){
                                 res = DRAW; // DRAW: no win and no undecided => draw
                             }
                         }
