@@ -211,7 +211,7 @@ namespace Tables{
                     if (res != UNDECIDED){
                         Board board = as_board(s.wking, s.bking, s.wpawn, PieceType::PAWN,true);
                         bool king_checked = board.king_checked<true>();
-                        int num_moves = board.get_moves<full_search, false>(move_work_arr, king_checked);
+                        int num_moves = board.get_moves<full_search, true>(move_work_arr, king_checked);
                         assert(!king_checked);
 
                         if (num_moves == 0){
