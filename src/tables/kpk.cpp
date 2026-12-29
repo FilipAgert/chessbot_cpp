@@ -335,7 +335,7 @@ namespace Tables{
         const DataArr& table = get_arr();
         int k = key(wking, bking, wpawn, stm == Color::WHITE);
 
-        KPKResult res = table[k].get(k);
+        KPKResult res = table[k/8].get(k);
 
         if (res == KPKResult::DRAW)
             return {Result::DRAW};
