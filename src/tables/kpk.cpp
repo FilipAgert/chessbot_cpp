@@ -81,7 +81,7 @@ namespace Tables{
         */
     inline int pawn_key(Square wpawn) {
         assert(wpawn.square > 7);
-        assert(wpawn.square <= Square::A7);
+        assert(wpawn.square < Square::A8);
         Rank r= wpawn.rank();
         File f = wpawn.file();
         return (r.rank-1) * 4 + std::min(static_cast<int>(f.file), 7-f.file);
