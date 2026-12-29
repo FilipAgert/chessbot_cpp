@@ -201,7 +201,7 @@ namespace Tables{
                             
                         }
                         // this path its adjacent to black king & white king
-                        else if (promo.adjacent(s.wking)){ 
+                        else if (promo.adjacent(s.wking) && promo.adjacent(s.bking)){ 
                             // we guarantee a promotion. queen can not be recaptured since white king is there.
                             // stalemate can not happen since a queen promotion guarantees a check.
                             res = WIN;
