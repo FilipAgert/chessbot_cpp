@@ -285,6 +285,7 @@ namespace Tables{
                     }
                 }
             }
+            res[key/8] = batched;
 
         }
         return res;
