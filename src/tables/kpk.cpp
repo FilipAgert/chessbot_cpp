@@ -222,9 +222,10 @@ namespace Tables{
                                 Square wking = s.wking;
                                 Square wpawn = s.wpawn;
                                 Move move = move_work_arr[m];
-                                if (move.from() == wking)
+                                Square from = move.from();
+                                if (from == wking)
                                     wking = move.to();
-                                else if (move.from() == wpawn){
+                                else if (from == wpawn){
                                     wpawn = move.to();
                                     if (move.to().rank() == Rank::EIGHT)
                                     // to be here, the promo square must be adjacent to black king but not white king: 
