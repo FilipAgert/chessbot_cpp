@@ -98,7 +98,7 @@ TEST(NNUE, TestUpdateMove) {
 
 TEST(NNUE, EvaluateAfterGuiMove) {
     auto eval = load_nnue_from_file(base_nnuefile);
-    Engine engine(ConfigSettings{}, SearchSettings{}, *eval, std::weak_ptr<Tables::EGTable>());
+    Engine engine(ConfigSettings{}, SearchSettings{}, *eval, std::shared_ptr<Tables::EGTable>());
 
     ASSERT_TRUE(engine.set_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"));
     engine.gui_make_move(Move("e2e4"));
