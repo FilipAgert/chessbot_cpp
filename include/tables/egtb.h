@@ -22,6 +22,10 @@ class EGTable{
      * @return Result 
      */
     virtual std::optional<Result> probe_res(const Board& board) const = 0;
-
+    /**
+     * @brief Initializes and precomputes endgame table. This could e.g. be loading a file, or computing the table.
+     * 
+     */
+    virtual void init() = 0;
 };
 }

@@ -29,7 +29,7 @@ void fen_test(const std::string& fen, const std::string& res) {
 } // namespace
 
 TEST(KPK_TABLE, generation) {
-    ASSERT_NO_THROW(Tables::precompute());
+    ASSERT_NO_THROW(Tables::precompute_kpk());
 }
 
 TEST(KPK_TABLE, WHITE_WINS) {

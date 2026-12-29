@@ -15,6 +15,7 @@
 #include <queue>
 #include <spanstream>
 #include <stdexcept>
+#include "tables/kpk.h"
 class ThreadSafeCommandQueue {
   private:
     std::queue<std::string> queue_;
@@ -60,13 +61,14 @@ int main(int argc, char *argv[]) {
         if (eval_owner != nullptr)
             std::cerr << "Warning: Dummy eval loaded" << std::endl;
     }
-
-    Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt);
+    std::shared_ptr<Tables::KPKTable> eg_tablebase = std::make_shared<Tables::KPKTable>(Tables::KPKTable());
+    Engine engine(settings, default_search_settings, eval_owner != nullptr ? std::make_optional(std::ref(*eval_owner)) : std::nullopt, eg_tablebase);
 
     if (argc > 1 && std::string(argv[1]) == "bench") {
         run_bench(engine);
         return 0;
     }
+    eg_tablebase->init(); // init eg-tables before uci ok.
 
     UCIInterface uci(engine);
     uci.process_position_command("startpos"); // set startpos

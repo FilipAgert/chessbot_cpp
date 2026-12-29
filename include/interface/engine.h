@@ -19,6 +19,7 @@
 class Engine {
   private:
     std::optional<std::reference_wrapper<Eval::Eval>> eval;
+    std::weak_ptr<Tables::EGTable> eg_table; // endgame tablebase
     ConfigSettings settings_;
     SearchSettings search_settings;
     Board board;
@@ -37,7 +38,7 @@ class Engine {
     void build_searcher();
 
   public:
-    Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval);
+    Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval, std::weak_ptr<Tables::EGTable> eg_table);
     Engine() = delete;
     void set_settings(ConfigSettings settings);
     void set_settings(SearchSettings settings);

@@ -297,7 +297,7 @@ namespace Tables{
         return arr;
     }
 
-    void precompute(){
+    void precompute_kpk(){
         (void) get_arr();
     }
 
@@ -343,5 +343,8 @@ namespace Tables{
     }
     std::optional<Result>  KPKTable::probe_res(const Board& board) const{
         return probe(board);
+    }
+    void KPKTable::init(){
+        precompute_kpk();
     }
 }

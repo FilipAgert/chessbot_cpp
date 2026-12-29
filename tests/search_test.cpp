@@ -14,6 +14,8 @@
 #include "search/state_history.h"
 #include "search/time_manager.h"
 #include "search/types.h"
+#include "tables/egtb.h"
+#include "tables/kpk.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -79,9 +81,10 @@ struct SearchHarness {
     TimeManager time_manager{{0, 20}};
     std::atomic<bool> stop_requested{false};
     std::vector<InfoMsg> messages;
+    std::shared_ptr<Tables::KPKTable> eg_table = std::make_shared<Tables::KPKTable>(Tables::KPKTable());
 
     Searcher make_searcher(EvaluationType type = EvaluationType::Material){
-    return Searcher(get_eval(type),table, time_manager, stop_requested, [&](InfoMsg&& msg) {messages.push_back(msg);},SearchSettings{});
+    return Searcher(get_eval(type),eg_table,table, time_manager, stop_requested, [&](InfoMsg&& msg) {messages.push_back(msg);},SearchSettings{});
     }
     Eval::Eval &get_eval(EvaluationType type) {
         if (type == EvaluationType::Material)
@@ -742,7 +745,7 @@ TEST(SearcherTest, AspirationSettingsAndWarmTranspositionTableKeepResultLegal) {
     SearchSettings settings;
     settings.enable_aspiration = false;
     Searcher searcher(
-        harness.eval, harness.table, harness.time_manager, harness.stop_requested, [&harness](InfoMsg &&msg) { harness.messages.push_back(std::move(msg)); },
+        harness.eval, harness.eg_table, harness.table, harness.time_manager, harness.stop_requested, [&harness](InfoMsg &&msg) { harness.messages.push_back(std::move(msg)); },
         settings);
     Board board;
     ASSERT_TRUE(board.read_fen(NotationInterface::starting_FEN()));
@@ -766,7 +769,7 @@ TEST(SearcherTest, PonderingWaitsForPonderhitThenReturnsConsistentMoves) {
     SearchHarness harness;
     std::atomic<int> info_count{0};
     Searcher searcher(
-        harness.eval, harness.table, harness.time_manager, harness.stop_requested,
+        harness.eval, harness.eg_table,harness.table, harness.time_manager, harness.stop_requested,
         [&harness, &info_count](InfoMsg &&msg) {
             harness.messages.push_back(std::move(msg));
             info_count.fetch_add(1);

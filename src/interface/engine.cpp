@@ -17,8 +17,8 @@
 #include <string>
 #include <thread>
 #include <utility>
-Engine::Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval_)
-    : eval(eval_), settings_(settings), search_settings(search_settings), tt(settings.tt_size_mb), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
+Engine::Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval_, std::weak_ptr<Tables::EGTable> eg_table)
+    : eval(eval_),eg_table(eg_table), settings_(settings), search_settings(search_settings), tt(settings.tt_size_mb), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
     board.read_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     start_game();
 }
@@ -53,7 +53,7 @@ void Engine::build_searcher() {
     if (eval) {
         auto on_info = [this](InfoMsg &&msg) { this->push_msg(std::move(msg)); };
 
-        searcher = std::make_unique<Searcher>((*eval).get(), tt, time_manager, stop_requested_, on_info, search_settings);
+        searcher = std::make_unique<Searcher>((*eval).get(),eg_table, tt, time_manager, stop_requested_, on_info, search_settings);
     } else {
         std::cerr << "Eval not initialized. Please load a network" << std::endl;
     }
