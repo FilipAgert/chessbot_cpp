@@ -288,7 +288,7 @@ namespace Tables{
                     }
                 }
             }
-            res[key/8] = batched;
+            res.at((key-1)/8) = batched;
 
         }
         return res;
