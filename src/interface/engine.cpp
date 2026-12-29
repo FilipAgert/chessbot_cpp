@@ -17,7 +17,7 @@
 #include <string>
 #include <thread>
 #include <utility>
-Engine::Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval_, std::weak_ptr<Tables::EGTable> eg_table)
+Engine::Engine(ConfigSettings settings, SearchSettings search_settings, std::optional<std::reference_wrapper<Eval::Eval>> eval_, std::shared_ptr<Tables::EGTable> eg_table)
     : eval(eval_),eg_table(eg_table), settings_(settings), search_settings(search_settings), tt(settings.tt_size_mb), time_manager({STANDARD_TIME_BUFFER, STANDARD_TIME_FRAC}) {
     board.read_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     start_game();

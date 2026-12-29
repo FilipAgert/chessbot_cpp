@@ -187,7 +187,7 @@ void Searcher::search(const Board &root, const StateStack &state_stack_, const L
     is_white ? iterative_deepening<true>(limits) : iterative_deepening<false>(limits);
 }
 // member methods
-Searcher::Searcher(Eval::Eval &eval, std::weak_ptr<Tables::EGTable> eg_table, TranspositionTable &tt, TimeManager &time_manager, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info,
+Searcher::Searcher(Eval::Eval &eval, std::shared_ptr<Tables::EGTable> eg_table, TranspositionTable &tt, TimeManager &time_manager, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info,
                    SearchSettings settings)
     : stop_requested(stop), on_info(std::move(on_info)), eval(eval),eg_table(eg_table), tt(tt), time_manager(time_manager), settings(settings) {
     precompute_reduction();
@@ -344,7 +344,11 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (is_draw(ply, false)) {
         return {0, Bound::Exact}; // Checks if position is a repeat.
     }
-
+    if (eg_table){
+        auto probe = eg_table->probe_res(board);
+        if (probe && *probe == Tables::Result::DRAW)
+            return {0, Bound::Exact};
+    }
     if (depth <= 0) {
         if constexpr (!is_mate_search) {
             return qsearch<is_white, false>(ply, alpha, beta);

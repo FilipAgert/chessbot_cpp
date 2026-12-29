@@ -144,7 +144,7 @@ struct SearchSettings {
 
 class Searcher {
   public:
-    Searcher(Eval::Eval &,std::weak_ptr<Tables::EGTable> endgame_table, TranspositionTable &, TimeManager &, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info, SearchSettings);
+    Searcher(Eval::Eval &,std::shared_ptr<Tables::EGTable> endgame_table, TranspositionTable &, TimeManager &, const std::atomic<bool> &stop, std::function<void(InfoMsg &&)> on_info, SearchSettings);
     void search(const Board &root, const StateStack &state_stack, const Limits &limits);
     void ponderhit();
     void new_game(); // clears move_history, killers; called on ucinewgame
@@ -247,7 +247,7 @@ class Searcher {
 
     // private members
     Eval::Eval &eval;
-    std::weak_ptr<Tables::EGTable> eg_table;
+    std::shared_ptr<Tables::EGTable> eg_table;
     TranspositionTable &tt;
     const Zobrist &hasher = Zobrist::instance();
     TimeManager &time_manager;
