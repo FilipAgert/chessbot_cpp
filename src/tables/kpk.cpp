@@ -341,4 +341,7 @@ namespace Tables{
             return {Result::WHITE};
         return {Result::BLACK}; 
     }
+    std::optional<Result>  KPKTable::probe_res(const Board& board) const{
+        return probe(board);
+    }
 }
