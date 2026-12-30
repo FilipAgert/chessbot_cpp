@@ -83,10 +83,16 @@ namespace Tables{
         assert(wpawn.square < Square::A8);
         Rank r= wpawn.rank();
         File f = wpawn.file();
-        return (r.rank-1) * 4 + std::min(static_cast<int>(f.file), 7-f.file);
+        return (r.rank-1) * 4 + f.file;
     }
     inline int key(Square wking, Square bking, Square wpawn, bool white_to_move){
-        return wking.square * 64 * PAWN_UNIQUE * 2+ bking.square * PAWN_UNIQUE*2 + static_cast<int>(white_to_move) * PAWN_UNIQUE + pawn_key(wpawn);
+        if (static_cast<int>(wpawn.file().file) > 3) {
+            wking = Square(wking.square ^ 7);
+            bking = Square(bking.square ^ 7);
+            wpawn = Square(wpawn.square ^ 7);
+        }
+        return wking.square * 64 * PAWN_UNIQUE * 2 + bking.square * PAWN_UNIQUE * 2
+            + static_cast<int>(white_to_move) * PAWN_UNIQUE + pawn_key(wpawn);
     }
 
     struct BoardSetup{
@@ -185,10 +191,10 @@ namespace Tables{
                     if (s.wpawn.rank() == Rank::SEVENTH){
                         Square promo = Square(s.wpawn.file(), s.wpawn.rank().next_rank());
                         // if it's the turn of white, 
-                        if (!promo.adjacent(s.bking)){
+                        if (!promo.adjacent(s.bking) && (!(promo == s.wking) || ! (promo ==s.bking) )){
                             // promo square can not be directly captured by black
                             // need to check promotion does not cause stalemate...
-                            Board board = as_board(s.wking, s.bking, promo, PieceType::QUEEN, true);
+                            Board board = as_board(s.wking, s.bking, promo, PieceType::QUEEN, false);
                             bool king_checked = board.king_checked<false>();
                             if (board.get_moves<full_search,false>(move_work_arr, king_checked))
                                 res = WIN;
