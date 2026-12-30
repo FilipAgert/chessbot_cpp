@@ -219,6 +219,42 @@ template <bool is_white> void Searcher::iterative_deepening(const Limits &limits
             return;
         }
     }
+    // endgame table:
+    // As the endgame table only gives if position is winning, losing, or drawn ( but not bestmove) we need to still search
+    // all moves. We restrict the search to be in the best possible.
+    // If current board state is in a table, and e.g. is winning, we only allow to search for moves that are also winning.
+    // Our heuristic eval will find the path to mate. 
+    auto keep = root_moves;
+    bool eg_table_has_forced_win = eg_table ? eg_table->has_forced_win(board) : false;
+    std::optional<Tables::Result> table_res = eg_table ? eg_table->probe_res(board) : std::nullopt;
+    std::erase_if(keep, [&](const RootMove& rm) {
+        auto info = board.do_move<is_white>(rm.pv[0]);
+        std::optional<Tables::Result> move_res = eg_table ? eg_table->probe_res(board) : std::nullopt;
+        board.undo_move<is_white>(info, rm.pv[0]);
+        Tables::Result winning = is_white ? Tables::Result::WHITE : Tables::Result::BLACK;
+        if (move_res){ // move has a table entry
+            if (table_res){ 
+                if (*move_res != *table_res)
+                    return true;
+                    // if we are in table, and this move is worse than current board, do not allow to explore it. There must be at least one move which is viable.
+            } else if (eg_table_has_forced_win && *move_res != winning)
+                return true;
+                // a move may enter a eg-table without this board state being one. 
+                // Optimally, we disallow any move which is not winning. 
+                // If any move is winning, we force to take only winning moves.
+                // If drawing or losing, we allow all moves to be explored. 
+                // As drawn entries show up in search, we should not stumble into a loss unless our heuristic gives positive eval for a forced loss position,
+                // in which case the search will avoid to take the forced draw.
+        } else if (!table_res && eg_table_has_forced_win)
+            return true;
+        // this else if triggers if at least one move is in table and winning, 
+        // AND we are currently NOT in a eg-tablebase. 
+        // If we are in a tablebase, we must allow unconditionally to leave it.
+        // E.g. pawn promote to queen leaving KPK table
+        return false;
+    });
+    if(!keep.empty())
+        root_moves = std::move(keep);
 
     int max_depth = limits.depth.has_value() ? limits.depth.value() + 1 : MAX_PLY;
     nodes_cap = limits.nodes.has_value() ? limits.nodes.value() : std::numeric_limits<long>::max();
@@ -344,14 +380,9 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     if (is_draw(ply, false)) {
         return {0, Bound::Exact}; // Checks if position is a repeat.
     }
-    std::optional<Tables::Result> table_res;
-    bool eg_table_has_forced_win = false; // are any of the moves forcing?
-    if (eg_table){
-        if constexpr(is_root)
-            eg_table_has_forced_win = eg_table->has_forced_win(board);
-            
-        table_res = eg_table->probe_res(board);
-        if constexpr (!is_root){
+    if constexpr (!is_root){
+        if (eg_table){
+            std::optional<Tables::Result> table_res= eg_table->probe_res(board);
             if (table_res && *table_res == Tables::Result::DRAW)
                 return {0, Bound::Exact};
         }
@@ -486,6 +517,8 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
     while (auto picked = picker.template next<true>()) {
         const auto [i, moveres] = *picked;
         if constexpr (is_root) {
+            if (std::find(root_moves.begin(), root_moves.end(), moveres.move) == root_moves.end())
+                continue; // a move may be pruned from EGTablebase probing before iterative deepening.
             if (i == 0)
                 assert(moveres.move == root_moves[0].pv[0]);
         }
@@ -493,36 +526,6 @@ std::pair<int, Bound> Searcher::search(int depth, int ply, int alpha, int beta, 
         stats.nodes_search++;
         make_move<is_white>(moveres.move, ply);
         
-        // EG-TABLE: If root, only allow moves that don't degrade result. 
-        if constexpr (is_root){
-            std::optional<Tables::Result> move_res = eg_table ? eg_table->probe_res(board) : std::nullopt;
-            Tables::Result winning = is_white ? Tables::Result::WHITE : Tables::Result::BLACK;
-            bool skip_move = false;
-            if (move_res){
-                if (table_res){
-                    if (*move_res != *table_res){
-                        skip_move = true;
-                        // if we are in table, and this move is worse than current board, do not allow to explore it. There must be at least one move which is viable.
-                    }
-                } else if (eg_table_has_forced_win && *move_res != winning)
-                    skip_move = true;
-                    // a move may enter a eg-table without this board state being one. 
-                    // Optimally, we disallow any move which is not winning. how?
-                    // If any move is winning, we force to take only winning moves.
-                    // If drawing or losing, we allow all moves to be explored. 
-                    // We can iterate over all moves & see... 
-            } else if (!table_res && eg_table_has_forced_win)
-                skip_move = true;
-            // this else if triggers if at least one move is in table and winning, 
-            // AND we are currently NOT in a eg-tablebase. 
-            // If we are in a tablebase, we must allow unconditionally to leave it.
-            // E.g. pawn promote to queen leaving KPK table.
-
-            if (skip_move){
-                undo_move<is_white>(ply);
-                continue;
-            }
-        }
 
         bool enemy_king_checked = board.king_checked<!is_white>();
 
