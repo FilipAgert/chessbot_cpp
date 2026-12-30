@@ -37,6 +37,16 @@ Board kpk_board(int wking, int bking, int wpawn, bool white_to_move) {
     return board;
 }
 
+bool is_legal_kpk(int wking, int bking, int wpawn, bool white_to_move) {
+    if (wking == wpawn || bking == wpawn) return false;
+
+    // Kings on the same or adjacent squares.
+    if (Square(wking).adjacent(Square(bking))) return false;
+
+    // White to move while Black is already in check from the pawn.
+    const bool pawn_checks = bking / 8 - wpawn / 8 == 1 && std::abs(bking % 8 - wpawn % 8) == 1;
+    return !(white_to_move && pawn_checks);
+}
 } // namespace
 
 TEST(KPK_TABLE, generation) {
