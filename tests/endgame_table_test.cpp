@@ -26,12 +26,44 @@ void fen_test(const std::string& fen, const std::string& res) {
     }
 }
 
+Board kpk_board(int wking, int bking, int wpawn, bool white_to_move) {
+    Board board;
+    board.clear_board();
+    board.add_piece<true>(PieceType::KING, Square(wking));
+    board.add_piece<true>(PieceType::PAWN, Square(wpawn));
+    board.add_piece<false>(PieceType::KING, Square(bking));
+    if ((board.get_turn_color() == Color::WHITE) != white_to_move)
+        board.change_turn();
+    return board;
+}
+
 } // namespace
 
 TEST(KPK_TABLE, generation) {
     ASSERT_NO_THROW(Tables::precompute_kpk());
 }
 
+TEST(KPK_TABLE, FILE_MIRRORING) {
+    for (int wpawn = 8; wpawn < 56; ++wpawn) {
+        if (wpawn % 8 > 3) continue; // e-h are covered by the mirror
+
+        for (int wking = 0; wking < 64; ++wking) {
+            for (int bking = 0; bking < 64; ++bking) {
+                for (bool wtm : {true, false}) {
+                    if (!is_legal_kpk(wking, bking, wpawn, wtm)) continue;
+
+                    const auto a = Tables::probe(kpk_board(wking, bking, wpawn, wtm));
+                    const auto b = Tables::probe(kpk_board(wking ^ 7, bking ^ 7, wpawn ^ 7, wtm));
+
+                    ASSERT_TRUE(a.has_value() && b.has_value());
+                    ASSERT_TRUE(*a == *b)
+                        << "wking=" << wking << " bking=" << bking
+                        << " wpawn=" << wpawn << " wtm=" << wtm;
+                }
+            }
+        }
+    }
+}
 TEST(KPK_TABLE, WHITE_WINS) {
     // Basic pawn marches & king support
     fen_test("8/8/8/8/8/8/P1k5/K7 w - - 0 1", "w");
